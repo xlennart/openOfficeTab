@@ -28,7 +28,7 @@ for(const name of ['README.md','docs/installation.en.md']){
  const text=await readFile(new URL('../'+name,import.meta.url),'utf8');
  assert(!/\p{Script=Han}/u.test(text.replace(/\]\([^\n)]*\)/g,']').replaceAll('简体中文','')),`Chinese interface labels in English documentation: ${name}`);
 }
-for(const name of ['center.js','index.html','update.js','update.html']){
+for(const name of ['center.js','guide.js','index.html','update.js','update.html']){
  const source=await readFile(new URL('../desktop/src/'+name,import.meta.url),'utf8');
  const strings=name.endsWith('.js')?[...source.matchAll(/'([^'\n]*[\p{Script=Han}][^'\n]*)'/gu)].map(m=>m[1]):[...source.matchAll(/>([^<>]*[\p{Script=Han}][^<>]*)</gu)].map(m=>m[1].trim()).concat([...source.matchAll(/(?:alt|title|aria-label)="([^"]*[\p{Script=Han}][^"]*)"/gu)].map(m=>m[1]));
  for(const text of strings)assert(Object.hasOwn(messages,text),`Missing desktop translation: ${text}`);

@@ -10,11 +10,12 @@ mod service;
 // External navigation stays limited to the links visible in the approved UI.
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
-    const LINKS: [&str; 5] = [
+    const LINKS: [&str; 6] = [
         "https://github.com/xlennart",
         "https://github.com/xlennart/openOfficetab",
         "https://github.com/xlennart/openOfficetab/releases",
         "https://github.com/xlennart/openOfficetab/issues",
+        "https://github.com/xlennart/openOfficeTab/issues/new/choose",
         "https://afdian.com/a/xlennart?utm_source=copylink&utm_medium=link",
     ];
     if !LINKS.contains(&url.as_str()) {

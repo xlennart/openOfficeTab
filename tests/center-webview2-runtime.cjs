@@ -71,6 +71,23 @@ let page,browser;
    await page.locator('.o-nav [data-route="updates"]').click();await idle();
   }
  }
+ await page.locator('.o-nav [data-route="overview"]').click();await idle();
+ await page.locator('#oot-page-overview [data-route="guide"]').click();
+ await page.locator('[data-guide-mode][value="separate"]').check();
+ assert.equal(await page.locator('[data-guide-window]:visible').count(),4);
+ await page.locator('[data-guide-mode][value="application"]').check();
+ assert.equal(await page.locator('[data-guide-window]:visible').count(),3);
+ await page.locator('[data-guide-mode][value="mixed"]').check();
+ assert.equal(await page.locator('[data-guide-window]:visible').count(),1);
+ await page.locator('[data-guide-tab]').nth(2).click();
+ assert((await page.locator('[data-guide-name]').textContent()).startsWith('Excel'));
+ for(let i=0;i<3;i++)await page.locator('[data-guide-next]').click();
+ assert(await page.locator('[data-guide-summary]').isVisible());
+ await page.screenshot({path:path.join(jobRoot,'guide-minimum.png')});
+ await page.locator('[data-guide-exit]').click();
+ const feedback=page.locator('a[href="https://github.com/xlennart/openOfficeTab/issues/new/choose"]');
+ assert.equal(await feedback.count(),3);
+ report.guidePreviewPassed=true;
  await page.locator('#oot-language').selectOption('0');await idle();const automatic=await state();
  assert.equal(automatic.language.mode,0);assert.equal(await page.evaluate(()=>document.documentElement.lang),automatic.language.locale);
  report.autoLanguagePassed=true;

@@ -1,5 +1,6 @@
 import {t,setLocale,currentLocale,resolveLanguage,errorText,bindStaticTranslations} from './localization.js';
 import {createIcons,ArrowUpRight,Check,CircleArrowUp,CircleCheck,CodeXml,House,Info,Minus,PackageCheck,SlidersHorizontal,Square,Star,Wrench,X} from 'lucide';
+import {bindGuide} from './guide.js';
 
 const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
@@ -52,13 +53,22 @@ async function operation(action,request={},message=t('正在处理…')){
  if(busy)return null;setBusy(true);toast(message);
  try{return await invoke('service',{action,request});}catch(error){toast(String(error),true);return null;}finally{setBusy(false);}
 }
+const guide=bindGuide($('oot-page-guide'),async changes=>{
+ const result=await operation('appearance',{changes},t('正在保存外观设置…'));
+ if(result)setSnapshot(result,true);
+ return Boolean(result);
+},mixed=>{
+ route('overview');
+ if(mixed)$('oot-mixed-open').focus();
+});
 function route(name){
- if(!['installer','overview','appearance','repair','updates'].includes(name))return;
+ if(!['installer','overview','appearance','repair','updates','guide'].includes(name))return;
  state.route=name;$('oot-installer').hidden=name!=='installer';$('oot-center').hidden=name==='installer';$('oot-caption').textContent=name==='installer'?t('安装与恢复'):t('管理中心');
  refreshCaption();
  placeLanguage();
  root.querySelectorAll('[id^="oot-page-"]').forEach(page=>page.hidden=page.id!=='oot-page-'+name);
  root.querySelectorAll('[data-route]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.route===name));if(button.closest('.o-nav')){if(button.dataset.route===name)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}});
+ if(name==='guide')guide.open(snapshot?.appearance);
  toast('');if(name==='repair')void diagnostics();
 }
 function renderPreview(){
@@ -94,7 +104,7 @@ function setSnapshot(value,loadAppearance=false){
  for(const [key,id] of [['autoCheck','oot-auto-check'],['autoDownload','oot-auto-download'],['autoInstall','oot-auto-install']])$(id).checked=Boolean(value.preferences[key]);
  $('oot-update-channel').value=value.preferences.updateChannel==='beta'?'beta':'stable';
  if(loadAppearance){savedNative={...value.appearance};savedAppearance=appearanceFromNative(value.appearance);Object.assign(state,savedAppearance);renderPreview();}
- renderEnvironment();if(localeChanged){renderPreview();renderUpdateResult();renderToast();if(lastDiagnostics)renderDiagnostics(lastDiagnostics);}
+ renderEnvironment();if(localeChanged){renderPreview();guide.refreshLanguage();renderUpdateResult();renderToast();if(lastDiagnostics)renderDiagnostics(lastDiagnostics);}
  if(installedHosts){$('oot-installed-list').textContent=t('{hosts} 组件已安装',{hosts:installedHosts.join(', ')});$('oot-finish-install').textContent=$('oot-open-center').checked?t('完成并打开管理中心'):t('完成');}
 }
 async function refreshState(){const result=await operation('state',{},t('正在读取状态…'));if(result){setSnapshot(result);toast(t('状态已更新。'));}return result;}
@@ -120,11 +130,23 @@ $('oot-language').addEventListener('change',async()=>{
 });
 $('oot-install-button').addEventListener('click',async()=>{
  if(snapshot?.officeRunning){await refreshState();return;}
+ $('oot-install-help').hidden=true;
+ const firstInstall=!snapshot?.installed&&!snapshot?.centerInstalled;
  root.querySelectorAll('.o-step').forEach(step=>step.classList.toggle('active',step.dataset.step==='2'));
  const hosts=[...root.querySelectorAll('[data-install-host]:checked')].map(input=>input.dataset.installHost);
  const result=await operation('install',{hosts,shortcut:$('oot-desktop-shortcut').checked},t('正在安装组件与管理中心，请稍候…'));
  root.querySelectorAll('.o-step').forEach(step=>step.classList.toggle('active',step.dataset.step===(result?'3':'1')));
- if(!result)return;installedHosts=hosts;setSnapshot(result,true);$('oot-install-ready').hidden=true;$('oot-install-done').hidden=false;placeLanguage();$('oot-installed-list').textContent=t('{hosts} 组件已安装',{hosts:hosts.join(', ')});$('oot-finish-install').textContent=$('oot-open-center').checked?t('完成并打开管理中心'):t('完成');toast(t('安装结果已校验。'));
+ if(!result){$('oot-install-help').hidden=false;return;}
+ installedHosts=hosts;
+ setSnapshot(result,true);
+ const warnings=result.integrationWarnings??[];
+ $('oot-start-menu-installed').hidden=warnings.includes('install-start-menu');
+ $('oot-install-warning').hidden=warnings.length===0;
+ $('oot-start-guide').hidden=!firstInstall;
+ $('oot-install-ready').hidden=true;
+ $('oot-install-done').hidden=false;
+ placeLanguage();
+ toast(t('安装结果已校验。'));
 });
 $('oot-finish-install').addEventListener('click',()=>{$('oot-open-center').checked?route('overview'):frame.close();});
 root.querySelectorAll('[data-preview-host]').forEach(button=>button.addEventListener('click',()=>{state.host=button.dataset.previewHost;renderPreview();}));
@@ -141,8 +163,15 @@ $('oot-apply-appearance').addEventListener('click',async()=>{
 });
 $('oot-apply-hosts').addEventListener('click',async()=>{const hosts=[...root.querySelectorAll('[data-enabled-host]:checked')].map(input=>input.dataset.enabledHost);const result=await operation('hosts',{hosts},t('正在保存启用状态…'));if(result){setSnapshot(result);toast(t('已保存，下次启动对应 Office 应用时生效。'));}});
 $('oot-run-diagnostics').addEventListener('click',diagnostics);
-$('oot-export-preview').addEventListener('click',async()=>{if(busy)return;setBusy(true);try{if(await invoke('export_diagnostics'))toast(t('已导出诊断与脱敏操作时间线，可作为 issue 附件。'));}catch(error){toast(String(error),true);}finally{setBusy(false);}});
-$('oot-repair').addEventListener('click',async()=>{const result=await operation('repair',{},t('正在修复组件与管理中心…'));if(result){setSnapshot(result);toast(t('修复结果已校验，请重新打开 Office。'));}});
+async function exportDiagnostics(){
+ if(busy)return;
+ setBusy(true);
+ try{if(await invoke('export_diagnostics'))toast(t('已导出诊断与脱敏操作时间线，可作为 issue 附件。'));}
+ catch(error){toast(String(error),true);}
+ finally{setBusy(false);}
+}
+for(const id of ['oot-export-preview','oot-export-install-error','oot-export-install-warning'])$(id).addEventListener('click',exportDiagnostics);
+$('oot-repair').addEventListener('click',async()=>{const result=await operation('repair',{},t('正在修复组件与管理中心…'));if(result){setSnapshot(result);toast(t(result.integrationWarnings?.length?'安装已完成，部分快捷方式或后台更新未能配置。可导出诊断查看详情。':'修复结果已校验，请重新打开 Office。'));}});
 async function savePreferences(changed){
  if(changed==='updateChannel')updateGeneration++;
  if(changed==='autoCheck'&&!$('oot-auto-check').checked){$('oot-auto-download').checked=false;$('oot-auto-install').checked=false;}

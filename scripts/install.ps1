@@ -1,14 +1,15 @@
-﻿param([ValidateSet('auto','x64','x86')][string]$Architecture='auto',[switch]$AllowSideBySideWhileRunning,[ValidateSet('auto','zh-CN','en')][string]$Language='auto',[string]$HostSelection='Word,Excel,PowerPoint',[switch]$DesktopShortcut,[string]$CenterSource)
+﻿param([ValidateSet('auto','x64','x86')][string]$Architecture='auto',[switch]$AllowSideBySideWhileRunning,[ValidateSet('auto','zh-CN','en')][string]$Language='auto',[string]$HostSelection='Word,Excel,PowerPoint',[switch]$DesktopShortcut,[string]$CenterSource,[switch]$PassThru)
 $ErrorActionPreference='Stop'
 if($env:OPENOFFICETAB_SETUP_UTF8){[Console]::OutputEncoding=New-Object Text.UTF8Encoding($false);$OutputEncoding=[Console]::OutputEncoding}
 . (Join-Path $PSScriptRoot 'localization.ps1')
 . (Join-Path $PSScriptRoot 'desktop-context.ps1')
-if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Language=$Language;Architecture=$Architecture;AllowSideBySideWhileRunning=[bool]$AllowSideBySideWhileRunning;HostSelection=$HostSelection;DesktopShortcut=[bool]$DesktopShortcut;CenterSource=$CenterSource}){return}
+if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Language=$Language;Architecture=$Architecture;AllowSideBySideWhileRunning=[bool]$AllowSideBySideWhileRunning;HostSelection=$HostSelection;DesktopShortcut=[bool]$DesktopShortcut;CenterSource=$CenterSource;PassThru=[bool]$PassThru}){return}
 . (Join-Path $PSScriptRoot 'desktop-install.ps1')
 . (Join-Path $PSScriptRoot 'office-architecture.ps1')
 $selected=if($HostSelection -eq 'None'){@()}else{@($HostSelection -split ',')}
 if(@($selected | Where-Object {$_ -notin @('Word','Excel','PowerPoint')}).Count){throw 'Select supported Office applications.'}
 $maintenance=Enter-OotMaintenance
+$stage=$null
 try {
 $taskRoot=Split-Path $PSScriptRoot -Parent
 $running=@(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue)
@@ -17,12 +18,15 @@ if($running.Count){
 }
 $Architecture=Resolve-OotInstallArchitecture $Architecture
 if([IntPtr]::Size -ne 8){throw (Get-OotText '请通过 Install.cmd 在 64 位 PowerShell 中运行安装。' 'Use Install.cmd to install from 64-bit PowerShell.')}
+$stage='install-center'
+if($CenterSource -and -not(Test-Path -LiteralPath $CenterSource -PathType Leaf)){throw [IO.FileNotFoundException]::new()}
+$stage='install-payload'
 $source=Join-Path $taskRoot "dist\$Architecture\openOfficetab.dll"
 if(-not (Test-Path -LiteralPath $source)){throw (Get-OotText "找不到插件：$source" "Add-in not found: $source")}
 if([OpenOfficeTab.Desktop.Api]::ExecutableArchitecture($source) -ne $Architecture){throw (Get-OotText '插件文件位数与 Office 不匹配，未执行注册。' 'The add-in file architecture does not match Office. Registration was not performed.')}
 $sourceHash=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
 $buildHash=$sourceHash.Substring(0,12).ToLowerInvariant()
-$destination=Join-Path $env:LOCALAPPDATA "openOfficetab\bin\0.3.0-beta.1-$buildHash\$Architecture"
+$destination=Join-Path $env:LOCALAPPDATA "openOfficetab\bin\0.3.0-beta.2-$buildHash\$Architecture"
 Assert-OotNoReparse (Join-Path $env:LOCALAPPDATA 'openOfficetab')
 New-Item -ItemType Directory -Force $destination | Out-Null
 $installed=Join-Path $destination 'openOfficetab.dll'
@@ -32,6 +36,7 @@ if(Test-Path -LiteralPath $installed){
     Copy-Item -LiteralPath $source -Destination $installed
     Unblock-File -LiteralPath $installed
 }
+$stage='install-registration'
 $regsvr=Join-Path $env:WINDIR ($(if($Architecture -eq 'x64'){'System32'}else{'SysWOW64'})+'\regsvr32.exe')
 $process=Start-Process -FilePath $regsvr -ArgumentList @('/s','/n','/i:user',('"'+$installed+'"')) -WindowStyle Hidden -Wait -PassThru
 if($process.ExitCode -ne 0){throw (Get-OotText "插件注册失败，退出码 $($process.ExitCode)。" "Add-in registration failed with exit code $($process.ExitCode).")}
@@ -42,8 +47,17 @@ $results=foreach($app in 'Word','Excel','PowerPoint'){
     if($entry.LoadBehavior -ne $(if($app -in $selected){3}else{0})){throw (Get-OotText "$app 自动加载注册未通过。" "Automatic loading registration could not be verified for $app.")}
     [pscustomobject]@{Application=$app;LoadBehavior=$entry.LoadBehavior}
 }
-Install-OotDesktop -TaskRoot $taskRoot -SourceDll $source -Architecture $Architecture -CenterSource $CenterSource -DesktopShortcut:$DesktopShortcut
-Write-Host (Get-OotText "openOfficeTab 0.3.0-beta.1 已安装到：$installed" "openOfficeTab 0.3.0-beta.1 installed to: $installed")
+$stage='install-center'
+$integration=Install-OotDesktop -TaskRoot $taskRoot -SourceDll $source -Architecture $Architecture -CenterSource $CenterSource -DesktopShortcut:$DesktopShortcut
+$stage=$null
+if($PassThru){return $integration}
+if($integration.integrationWarnings.Count){
+    Write-Warning (Get-OotText '安装已完成，但部分系统集成未配置成功。可从 Office 功能区打开管理中心查看诊断。' 'Installation finished, but some system integrations could not be configured. Open the management center from the Office ribbon to review diagnostics.')
+}
+Write-Host (Get-OotText "openOfficeTab 0.3.0-beta.2 已安装到：$installed" "openOfficeTab 0.3.0-beta.2 installed to: $installed")
 $results | Format-Table
 Write-Host (Get-OotText '重新打开 Office 后，标签会出现在功能区下方。可从 openOfficeTab 功能区隐藏、设置或恢复窗口。' 'Reopen Office to see tabs below the ribbon. Use the openOfficeTab ribbon to configure, hide, or recover tabs and windows.')
+} catch {
+    if($stage){$_.Exception.GetBaseException().Data['OotInstallStage']=$stage}
+    throw
 } finally {$maintenance.ReleaseMutex();$maintenance.Dispose()}

@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Word','Excel','PowerPoint')][string]$HostName='Word',[switch]$UseExistingFixture,[string]$ExpectedVersion='0.3.0-beta.1',[switch]$DeferProcessExitCheck)
+﻿param([ValidateSet('Word','Excel','PowerPoint')][string]$HostName='Word',[switch]$UseExistingFixture,[string]$ExpectedVersion='0.3.0-beta.2',[switch]$DeferProcessExitCheck)
 $ErrorActionPreference='Stop'
 if($env:CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY){throw 'Run outside the development process context.'}
 $taskRoot=Split-Path $PSScriptRoot -Parent
@@ -35,6 +35,9 @@ public static class TestWindows {
  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr w,uint flags);
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+ [StructLayout(LayoutKind.Sequential)] struct Rect{public int Left,Top,Right,Bottom;}
+ [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Rect rect);
+ public static int[] PhysicalCenter(long w){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));try{Rect r;if(!GetWindowRect(new IntPtr(w),out r))throw new InvalidOperationException("Missing test control.");return new[]{(r.Left+r.Right)/2,(r.Top+r.Bottom)/2};}finally{SetThreadDpiAwarenessContext(old);}}
  public static void Front(long w){var window=new IntPtr(w);SetWindowPos(window,IntPtr.Zero,0,0,0,0,0x13);SetForegroundWindow(window);}
  public static void ExposeDropTarget(long w,bool above){SetWindowPos(new IntPtr(w),new IntPtr(above?-1:-2),0,0,0,0,0x13);}
  public static object RootAt(int x,int y){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));try{return GetAncestor(WindowFromPoint(new Point{X=x,Y=y}),2).ToInt64();}finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}}
@@ -181,6 +184,12 @@ try{
     # tests the drop command, without depending on Windows foreground grants.
     [TestWindows]::ExposeDropTarget([long]$baseRoot,$true)
     try{
+        $api.Refresh()|Out-Null
+        $dropState=Wait-State {param($s)($s.paneMetrics|Where-Object viewId -eq $baseId).displayVisible}
+        $targetPane=$dropState.paneMetrics|Where-Object viewId -eq $baseId
+        $physical=[TestWindows]::PhysicalCenter([long]$targetPane.controlHwnd)
+        $dropX=$physical[0]
+        $dropY=$physical[1]
         $dropDeadline=[DateTime]::UtcNow.AddSeconds(3)
         while([long][TestWindows]::RootAt($dropX,$dropY) -ne [long]$baseRoot -and [DateTime]::UtcNow -lt $dropDeadline){Start-Sleep -Milliseconds 80}
         if([long][TestWindows]::RootAt($dropX,$dropY) -ne [long]$baseRoot){throw 'Target bar is not exposed under the test drop coordinates.'}

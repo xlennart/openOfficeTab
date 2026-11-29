@@ -1,5 +1,7 @@
 # 验证记录
 
+0.3.0-beta.2 的设置引导、安装修订及双架构证据见[验证记录](validation-v0.3.0-beta.2.md)。 / See the [0.3.0-beta.2 record](validation-v0.3.0-beta.2.md) for setup-guide, installation and dual-architecture checks.
+
 0.3.0-beta.1 混合 Office 组、双架构与管理中心验证见[本版记录](validation-v0.3.0-beta.1.md)，展示见 [Beta 截图](beta-0.3.0-gallery.md)。 / See the [0.3.0-beta.1 record](validation-v0.3.0-beta.1.md) and [beta gallery](beta-0.3.0-gallery.md).
 
 0.2.3 正式版载荷、双架构实机及限制见[本版记录](validation-v0.2.3.md)。 / See the [0.2.3 record](validation-v0.2.3.md) for payloads, dual-architecture runtime and limits.

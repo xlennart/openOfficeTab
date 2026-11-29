@@ -4,12 +4,36 @@ function Enter-OotMaintenance {
     $locked=$false
     try{try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true};if(-not $locked){throw 'Another openOfficetab maintenance operation is running.'};return $mutex}catch{$mutex.Dispose();throw}
 }
+function New-OotCenterShortcut([string]$Path,[string]$Center){
+    $shell=New-Object -ComObject WScript.Shell
+    try{
+        $link=$shell.CreateShortcut($Path)
+        $link.TargetPath=$Center
+        $link.WorkingDirectory=[IO.Path]::GetDirectoryName($Center)
+        $link.IconLocation=$Center+',0'
+        $link.Description='openOfficeTab · made by @xlennart'
+        $link.Save()
+        if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){throw [IO.FileNotFoundException]::new()}
+    }finally{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)}
+}
+function Invoke-OotInstallIntegration([string]$DataRoot,[string]$Stage,[scriptblock]$Configure){
+    try{[void](& $Configure)}
+    catch{
+        $failure=$_.Exception.GetBaseException()
+        try{[OpenOfficeTab.Desktop.Api]::RecordAction($DataRoot,$Stage,'error',$failure.HResult,0)}catch{}
+        return $Stage
+    }
+}
 function Install-OotDesktop {
     param([string]$TaskRoot,[string]$SourceDll,[string]$Architecture,[string]$CenterSource,[switch]$DesktopShortcut)
     $centerSource=$CenterSource
-    if(-not $centerSource){$centerSource=Join-Path $TaskRoot 'app\openOfficetab.Center.exe'}
-    if(-not(Test-Path -LiteralPath $centerSource)){$centerSource=Join-Path $TaskRoot 'openOfficetab.Center.exe'}
-    if(-not(Test-Path -LiteralPath $centerSource)){return}
+    if($centerSource){
+        if(-not(Test-Path -LiteralPath $centerSource -PathType Leaf)){throw [IO.FileNotFoundException]::new()}
+    }else{
+        $centerSource=Join-Path $TaskRoot 'app\openOfficetab.Center.exe'
+        if(-not(Test-Path -LiteralPath $centerSource -PathType Leaf)){$centerSource=Join-Path $TaskRoot 'openOfficetab.Center.exe'}
+        if(-not(Test-Path -LiteralPath $centerSource -PathType Leaf)){return}
+    }
     $files=@(@{Source=$centerSource;Relative='openOfficetab.Center.exe'},@{Source=$SourceDll;Relative="dist\$Architecture\openOfficetab.dll"},@{Source=(Join-Path $TaskRoot 'LICENSE');Relative='LICENSE'})
     foreach($name in 'install.ps1','uninstall.ps1','diagnose.ps1','desktop-context.ps1','desktop-install.ps1','desktop-service.ps1','localization.ps1','office-architecture.ps1'){$files+=@{Source=(Join-Path $PSScriptRoot $name);Relative=('scripts\'+$name)}}
     $files+=@{Source=(Join-Path $TaskRoot 'service\openOfficetab.Service.dll');Relative='service\openOfficetab.Service.dll'}
@@ -31,21 +55,34 @@ function Install-OotDesktop {
     $center=Join-Path $directory 'openOfficetab.Center.exe'
     $key='HKCU:\Software\openOfficetab';New-Item -Path $key -Force | Out-Null
     Set-ItemProperty -LiteralPath $key -Name CenterPath -Value $center
-    Set-ItemProperty -LiteralPath $key -Name DesktopVersion -Value '0.3.0-beta.1'
-    $shell=New-Object -ComObject WScript.Shell
-    try{
-        $menu=Join-Path ([Environment]::GetFolderPath('Programs')) 'openOfficetab'
-        New-Item -ItemType Directory -Path $menu -Force | Out-Null
-        $link=$shell.CreateShortcut((Join-Path $menu 'openOfficetab 管理中心.lnk'));$link.TargetPath=$center;$link.WorkingDirectory=$directory;$link.IconLocation=$center+',0';$link.Description='openOfficeTab · made by @xlennart';$link.Save()
-        if($DesktopShortcut){$link=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'openOfficetab.lnk'));$link.TargetPath=$center;$link.WorkingDirectory=$directory;$link.IconLocation=$center+',0';$link.Save()}
-    }finally{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)}
+    Set-ItemProperty -LiteralPath $key -Name DesktopVersion -Value '0.3.0-beta.2'
     $uninstall='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOfficetab';New-Item -Path $uninstall -Force | Out-Null
-    foreach($pair in @{DisplayName='openOfficeTab';DisplayVersion='0.3.0-beta.1';Publisher='xlennart';DisplayIcon=($center+',0');UninstallString=('"'+$center+'" --uninstall');URLInfoAbout='https://github.com/xlennart/openOfficetab';InstallLocation=$directory}.GetEnumerator()){Set-ItemProperty -LiteralPath $uninstall -Name $pair.Key -Value $pair.Value}
+    foreach($pair in @{DisplayName='openOfficeTab';DisplayVersion='0.3.0-beta.2';Publisher='xlennart';DisplayIcon=($center+',0');UninstallString=('"'+$center+'" --uninstall');URLInfoAbout='https://github.com/xlennart/openOfficetab';InstallLocation=$directory}.GetEnumerator()){Set-ItemProperty -LiteralPath $uninstall -Name $pair.Key -Value $pair.Value}
     Set-ItemProperty -LiteralPath $uninstall -Name NoModify -Value 1 -Type DWord
     Set-ItemProperty -LiteralPath $uninstall -Name NoRepair -Value 1 -Type DWord
     Add-Type -Path (Join-Path $directory 'service\openOfficetab.Service.dll')
-    $data=[OpenOfficeTab.Desktop.Api]::Read((Join-Path $env:LOCALAPPDATA 'openOfficetab')) | ConvertFrom-Json
-    Set-OotUpdateTask ($data.desktop.autoCheck -ne '0' -and $data.desktop.autoDownload -eq '1')
+    $dataRoot=Join-Path $env:LOCALAPPDATA 'openOfficetab'
+    $data=[OpenOfficeTab.Desktop.Api]::Read($dataRoot)|ConvertFrom-Json
+    $integrations=[ordered]@{
+        'install-start-menu'={
+            $programs=[Environment]::GetFolderPath('Programs')
+            if(-not $programs){throw [IO.DirectoryNotFoundException]::new()}
+            $menu=Join-Path $programs 'openOfficetab'
+            New-Item -ItemType Directory -Path $menu -Force|Out-Null
+            New-OotCenterShortcut (Join-Path $menu 'openOfficetab 管理中心.lnk') $center
+        }
+        'install-desktop-shortcut'={
+            $desktop=[Environment]::GetFolderPath('DesktopDirectory')
+            if(-not $desktop){throw [IO.DirectoryNotFoundException]::new()}
+            New-OotCenterShortcut (Join-Path $desktop 'openOfficetab.lnk') $center
+        }
+        'install-update-task'={Set-OotUpdateTask ($data.desktop.autoCheck -ne '0' -and $data.desktop.autoDownload -eq '1')}
+    }
+    $integrationWarnings=@(foreach($stage in $integrations.Keys){
+        if($stage -eq 'install-desktop-shortcut' -and -not $DesktopShortcut){continue}
+        Invoke-OotInstallIntegration $dataRoot $stage $integrations[$stage]
+    })
+    return [pscustomobject]@{integrationWarnings=$integrationWarnings}
 }
 function Assert-OotNoReparse([string]$Directory){
     if(Test-Path -LiteralPath $Directory){
@@ -82,7 +119,8 @@ function Assert-OotCenterClosed {
         $workers=@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object {
             if($_.ProcessId -eq $PID){return $false}
             if($_.CommandLine -notmatch '(?i)(?:^|\s)-File\s+(?:"(?<service>[^"]+)"|(?<service>\S+))'){return $false}
-            $servicePath=[IO.Path]::GetFullPath($Matches.service).Replace('/','\')
+            try{$servicePath=[IO.Path]::GetFullPath($Matches.service).Replace('/','\')}
+            catch [ArgumentException]{return $false}
             $servicePath.EndsWith('\scripts\desktop-service.ps1',[StringComparison]::OrdinalIgnoreCase) -and
                 ($servicePath.StartsWith($appRoot+'\',[StringComparison]::OrdinalIgnoreCase) -or $servicePath.StartsWith($cacheRoot+'\',[StringComparison]::OrdinalIgnoreCase))
         })

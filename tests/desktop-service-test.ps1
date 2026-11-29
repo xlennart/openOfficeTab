@@ -13,9 +13,19 @@ if($LASTEXITCODE -ne 0){throw 'Service regression failed.'}
 . (Join-Path $ootRoot 'scripts\desktop-service.ps1') -Library -TestRoot (Join-Path $ootOutput 'isolated-settings')
 $count=0
 function Assert($value,$label){if(-not $value){throw $label};$script:count++}
+$warning=Invoke-OotInstallIntegration $script:DataRoot 'install-start-menu' {throw [IO.FileNotFoundException]::new('PRIVATE_SHORTCUT_PROBE')}
+Assert ($warning -eq 'install-start-menu') 'Optional shortcut failure yields a warning'
+Assert (-not (Invoke-OotInstallIntegration $script:DataRoot 'install-update-task' {})) 'Successful integration yields no warning'
+$timeline=[OpenOfficeTab.Desktop.Api]::DiagnosticTimeline($script:DataRoot)|ConvertFrom-Json
+Assert (@($timeline.events|Where-Object {$_.event -eq 'service.install-start-menu.error' -and $_.hr -eq -2147024894}).Count -eq 1) 'Optional failure preserves its stage and HRESULT'
+Assert ((ConvertTo-Json $timeline -Depth 8) -notmatch 'PRIVATE_SHORTCUT_PROBE') 'Optional failure does not expose the exception message'
 $request='{"changes":{"tabWidth":184,"themeMode":2,"autoHide":true}}'|ConvertFrom-Json
 $state=Invoke-OotDesktopAction appearance $request
 Assert ($state.appearance.tabWidth -eq 184 -and $state.appearance.themeMode -eq 2 -and $state.appearance.autoHide) 'Appearance writes shared INI values'
+$guided=Invoke-OotDesktopAction appearance ('{"changes":{"group":false,"position":3,"frameCloseAction":2}}'|ConvertFrom-Json)
+Assert (-not $guided.appearance.group -and $guided.appearance.position -eq 3 -and $guided.appearance.frameCloseAction -eq 2) 'Guide choices persist through the normal service'
+$invalidDock=$false;try{[void](Invoke-OotDesktopAction appearance ('{"changes":{"position":2}}'|ConvertFrom-Json))}catch{$invalidDock=$true}
+Assert $invalidDock 'Unsupported Office docking position is rejected'
 $preferences=Invoke-OotDesktopAction preferences ('{"autoCheck":false,"autoDownload":false,"autoInstall":false}'|ConvertFrom-Json)
 Assert (-not $preferences.preferences.autoCheck) 'Update preference persistence'
 $preferences=Invoke-OotDesktopAction preferences ('{"autoCheck":false,"autoDownload":false,"autoInstall":false,"updateChannel":"beta"}'|ConvertFrom-Json)

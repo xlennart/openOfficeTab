@@ -2,7 +2,7 @@
 
 [简体中文](installation.md)
 
-## Trying 0.3.0-beta.1
+## Trying 0.3.0-beta.2
 
 This development package is a beta; the default Stable channel remains 0.2.3. Save and exit all Office applications and the center before upgrading. The installer selects x86/x64 payloads by actual Office bitness. Try disposable document copies: **openOfficeTab Ribbon** or tab bar **… → Mixed Office group (experimental)…**, choose a document in another app, then add the third. The center's **Overview** page has the same entry.
 
@@ -54,6 +54,12 @@ MIT License · https://github.com/xlennart/openOfficeTab
 Version 0.2.2 opens a separate window from **Check for updates**. It shows the new version and release notes, or **You're up to date**. Choose **Update now** to proceed. Save your work and exit Office; existing settings are kept. If Office is running, keep this window open to continue after Office exits.
 
 Use the ribbon management-center entry or Start menu shortcut. Export a JSON report from **Diagnostics & repair → Export diagnostics and logs** and attach it to the original issue with the steps and approximate time. Structured logs exclude document names, paths, content, cell values, accounts and tokens by default; nothing is uploaded automatically. Update checks select available routes automatically, verify signed metadata and installer hashes, and preserve settings. Automatic download/install are opt-in; installation waits until Office exits.
+
+If setup offers **Export redacted diagnostics**, save the JSON from that page and include the setup version and error message in your report. If the completion page reports a problem creating shortcuts or configuring background updates, you can still open the management center from the Office ribbon.
+
+Choose **Start setup guide** after a fresh installation, or open **Overview → Setup guide** in the management center. Existing preferences populate the guide. Changes take effect when confirmed. Use the Office ribbon to select the documents in a mixed group.
+
+Choose **Give feedback on GitHub** in the management center or after a setup failure to open the Issue templates. To include diagnostics, export and review the local JSON file before choosing whether to attach it to a public Issue.
 
 ## Beta update channel
 

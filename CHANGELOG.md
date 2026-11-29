@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.3.0-beta.2 · 2026-11-29
+
+- 新装及管理中心提供设置引导。可以预览窗口分组、标签栏位置、外观和关闭习惯。
+- A setup guide previews window grouping, tab placement, appearance and closing behavior.
+- 移除引发部分 Office 功能区错误的图标引用。安装失败显示环节，提供脱敏诊断导出和 GitHub 反馈入口。
+- Remove the incompatible ribbon icon reference. Setup failures identify the stage and offer redacted diagnostic export and a GitHub feedback link.
+
 ## 0.3.0-beta.1 · 2026-11-17
 
 - 实验性窗口内混合 Word、Excel、PowerPoint 标签组，整组合并、共享单标签宽度及可恢复的单窗口/任务栏呈现。

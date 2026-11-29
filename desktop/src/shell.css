@@ -66,6 +66,33 @@ html,body{overflow:hidden}
 #oot-design .o-toast{overflow-wrap:anywhere}
 #oot-design .o-preview-toolbar{flex-wrap:wrap;gap:8px}
 #oot-design .o-host-tabs{min-width:0;flex-wrap:wrap}
+#oot-design .o-flow-columns{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+#oot-design .o-flow-form{min-width:0;display:grid;gap:10px}
+#oot-design .o-flow-form fieldset{min-width:0;margin:0;padding:0;border:0}
+#oot-design .o-flow-form legend{margin-bottom:6px;font-weight:600}
+#oot-design .o-flow-form label:not(.o-checkbox){display:grid;gap:5px;margin-bottom:8px;min-width:0}
+#oot-design .o-flow-form input[type=text],#oot-design .o-flow-form textarea,#oot-design .o-flow-form select{box-sizing:border-box;width:100%;min-width:0;border:1px solid var(--o-line);border-radius:6px;padding:8px;color:var(--o-text);background:var(--o-paper);font:inherit}
+#oot-design .o-flow-form textarea{resize:vertical}
+#oot-design .o-flow-form label.o-flow-choice{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;padding:8px;border-radius:6px;border:1px solid var(--o-line);background:var(--o-paper)}
+#oot-design .o-flow-choice:has(:checked){border-color:var(--o-blue)}
+#oot-design .o-flow-choice small{display:block;color:var(--o-sub);font-size:12px}
+#oot-design .o-guide-steps{list-style:none;display:flex;flex-wrap:wrap;gap:10px;padding:0;margin:10px 0 14px;font-size:12px}
+#oot-design .o-guide-steps [aria-current]{color:var(--o-blue);border-bottom:2px solid var(--o-blue)}
+#oot-design .o-guide-preview{min-width:0;border:1px solid var(--o-line);background:var(--o-paper);border-radius:8px;overflow:hidden}
+#oot-design .o-guide-preview .o-sample{display:flex;flex-direction:column}
+#oot-design .o-guide-ribbon,#oot-design .o-guide-taskbar{display:grid;gap:5px;padding:8px}
+#oot-design .o-guide-ribbon strong,#oot-design .o-guide-ribbon span{overflow-wrap:anywhere}
+#oot-design .o-guide-preview .o-file-tabs{display:flex;flex-wrap:wrap}
+#oot-design .o-guide-preview .o-file-tab{font-size:12px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#oot-design .o-guide-preview .o-file-tab[aria-pressed=true],#oot-design .o-guide-taskbar button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--o-blue)}
+#oot-design .o-guide-preview [data-position=bottom] .o-file-tabs{order:1}
+#oot-design .o-guide-preview .o-guide-sheet{min-height:68px;background:repeating-linear-gradient(0deg,transparent 0 13px,currentColor 13px 14px);margin:8px 14px;opacity:.12}
+#oot-design .o-guide-preview [data-app=Excel] .o-guide-sheet{background:repeating-linear-gradient(0deg,transparent 0 13px,currentColor 13px 14px),repeating-linear-gradient(90deg,transparent 0 27px,currentColor 27px 28px)}
+#oot-design .o-guide-preview [data-app=PowerPoint] .o-guide-sheet{background:none;border:1px solid currentColor;box-shadow:inset 0 4px currentColor}
+#oot-design .o-guide-taskbar .o-right-actions{justify-content:flex-start;gap:4px}
+#oot-design .o-guide-taskbar .o-btn{font-size:12px;padding:4px 6px}
+#oot-design #oot-page-guide>.o-page-scroll{flex:1;min-height:0;overflow:auto}
+@media(max-width:760px){#oot-design .o-flow-columns{grid-template-columns:minmax(0,1fr)}}
 #oot-design .o-modal{max-height:100%;overflow:auto;min-width:0;max-width:430px}
 @media(max-width:680px){#oot-design .o-bar-caption{display:none}}
 @media(max-width:620px){
