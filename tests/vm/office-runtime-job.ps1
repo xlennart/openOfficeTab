@@ -103,22 +103,30 @@ function Close-Fixtures([switch]$RecoverLifecycle) {
     foreach($button in $buttons){if($button.Current.Name -match '^(取消|Cancel)(\(|$)'){$pattern=$button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern);if($pattern){$pattern.Invoke();$report.stages+=@{name='cancel-owned-Word-save-prompt';status='passed'};Report;Start-Sleep -Milliseconds 200};break}}
    }
   }
+  $app=$null;$docs=$null;$api=$null;$owned=@();$candidate=$null
+  try{
   $app=[OfficeRot]::Attach($hostName)
   if($hostName -eq 'Word'){$docs=$app.Documents}elseif($hostName -eq 'Excel'){$docs=$app.Workbooks}else{$docs=$app.Presentations}
   if($RecoverLifecycle -and $hostName -eq 'Word'){
    if($docs.Count -gt 4){throw 'Unexpected recovery document count.'}
-   $owned=@();$hasMarker=$false;$hasFixture=$false
+   $owned=@();$hasMarker=$false;$hasFixture=$false;$recoveryMarker='PRIVATE_TEST_MARKER_not_for_diagnostics'
+   $automationOwned=$false
+   foreach($recordFile in @(Get-ChildItem (Join-Path $root 'artifacts') -Filter 'owned-document.json' -Recurse -File -ErrorAction SilentlyContinue)){
+    if($recordFile.Directory.Name -notlike 'automation-cleanup-*'){continue}
+    $record=Get-Content $recordFile.FullName -Raw|ConvertFrom-Json
+    if($record.host -eq 'Word' -and $record.pid -eq $nativeProcess.Id -and ([datetime]$record.startedUtc).ToUniversalTime().Ticks -eq $nativeProcess.StartTime.ToUniversalTime().Ticks -and $record.marker -eq 'OOT_OWNED_CLEANUP_REGRESSION'){$automationOwned=$true}
+   }
    foreach($candidate in $docs){
     if($candidate.FullName -eq $expected -and $candidate.Saved){$hasFixture=$true}
-    elseif(-not $candidate.Path){$text=$candidate.Content.Text.TrimEnd([char]13,[char]10);if($text -eq 'PRIVATE_TEST_MARKER_not_for_diagnostics'){$hasMarker=$true}elseif($text){throw 'Unknown unsaved content preserved.'}}
+    elseif(-not $candidate.Path){$text=$candidate.Content.Text.TrimEnd([char]13,[char]10);if($text -eq 'PRIVATE_TEST_MARKER_not_for_diagnostics'){$hasMarker=$true}elseif($automationOwned -and $text -eq 'OOT_OWNED_CLEANUP_REGRESSION'){$hasMarker=$true;$recoveryMarker=$text}elseif($text){throw 'Unknown unsaved content preserved.'}}
     else{throw 'Unknown/edited document preserved during recovery.'}
     $owned+=,$candidate
    }
    if($docs.Count -and -not $hasMarker -and -not $hasFixture){throw 'Lifecycle ownership could not be established.'}
-   if($hasMarker){$recovered=Join-Path $jobDirectory ('recovered-lifecycle-'+[guid]::NewGuid().ToString('N')+'.txt');[IO.File]::WriteAllText($recovered,'PRIVATE_TEST_MARKER_not_for_diagnostics');$report.stages+=@{name='preserve-owned-lifecycle-marker';status='passed';file=[IO.Path]::GetFileName($recovered)};Report}
+   if($hasMarker){$recovered=Join-Path $jobDirectory ('recovered-lifecycle-'+[guid]::NewGuid().ToString('N')+'.txt');[IO.File]::WriteAllText($recovered,$recoveryMarker);$report.stages+=@{name='preserve-owned-lifecycle-marker';status='passed';file=[IO.Path]::GetFileName($recovered)};Report}
    foreach($candidate in $owned){$candidate.Close(0)}
-   try{$app.Quit(0)}catch{if(Get-Process -Id $nativeProcess.Id -ErrorAction SilentlyContinue){throw}}
-   foreach($value in @($owned)+@($docs,$app)){if($value -and [Runtime.InteropServices.Marshal]::IsComObject($value)){try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($value)}catch{}}}
+   try{Invoke-OotOfficeQuit -Application $app -HostName Word -WordSaveChanges 0}catch{if(Get-Process -Id $nativeProcess.Id -ErrorAction SilentlyContinue){throw}}
+   Release-OotOfficeReferences (@($owned)+@($docs,$app))
    $owned=@();$candidate=$null;$value=$null;$docs=$null;$app=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers()
    if(-not $nativeProcess.WaitForExit(30000)){throw 'Recovered Word process did not exit normally.'}
    $report.stages+=@{name='fixture-exit-Word';pid=$nativeProcess.Id;status='passed'};Report;continue
@@ -128,10 +136,15 @@ function Close-Fixtures([switch]$RecoverLifecycle) {
   $process=@(Get-Process @{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$hostName]);if($process.Count -ne 1){throw 'Ambiguous fixture process.'}
   $nativeProcess=$process[0];$started=$nativeProcess.StartTime.ToUniversalTime().ToString('o');$processId=$nativeProcess.Id
   $api.Close([long]$state.views[0].id)|Out-Null
-  foreach($value in @($api,$docs,$app)){if($value -and [Runtime.InteropServices.Marshal]::IsComObject($value)){[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($value)}}
+  Release-OotOfficeReferences @($api,$docs,$app)
   $api=$null;$docs=$null;$app=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers()
   if(-not $nativeProcess.WaitForExit(30000)){throw "Owned fixture did not exit normally: $hostName"}
   $report.stages+=@{name=('fixture-exit-'+$hostName);pid=$processId;startedUtc=$started;status='passed'};Report
+  }finally{
+   Release-OotOfficeReferences (@($owned)+@($candidate,$api,$docs,$app))
+   $owned=@();$candidate=$null;$api=$null;$docs=$null;$app=$null
+   [GC]::Collect();[GC]::WaitForPendingFinalizers()
+  }
  }
 }
 if($Action -eq 'RecoverFixtures'){
@@ -172,6 +185,7 @@ try{
  if(-not $installed.ok){throw 'Unified installer reported failure.'}
  $report.stages+=@{name='unified-install';pid=$setup.Id;exitCode=$setup.ExitCode;status='passed'};Report
  Run 'registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)
+ Run 'automation-cleanup' (Join-Path $root 'tests/office-automation-cleanup-runtime.ps1') @('-Architecture','x86')
  if($request.suite -ne 'mixed-office'){
  foreach($hostName in 'Word','Excel','PowerPoint'){Run ('lifecycle-'+$hostName) (Join-Path $root 'tests/lifecycle-process-runtime.ps1') @('-HostName',$hostName)}
  Run 'save' (Join-Path $root 'tests/save-suite-runtime.ps1') @('-Architecture','x86','-Root',$root)

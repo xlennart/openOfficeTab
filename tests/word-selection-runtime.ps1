@@ -112,11 +112,12 @@ try{
    $stream=$entry.Open();$stream.SetLength(0);try{$xml.Save($stream)}finally{$stream.Dispose()}
   }finally{$zip.Dispose()}
  }
- Start-Process -FilePath $office -ArgumentList @('/x','/q',('"'+(Join-Path $run 'A.docx')+'"')) -WindowStyle Hidden|Out-Null
+ $launch=Start-Process -FilePath $office -ArgumentList @('/x','/q',('"'+(Join-Path $run 'A.docx')+'"')) -WindowStyle Hidden -PassThru
+ $officePid=$launch.Id;$officeStartUtc=$launch.StartTime.ToUniversalTime().ToString('o')
  $until=[DateTime]::UtcNow.AddSeconds(16)
  do{try{$fixture=[OfficeRot]::AttachFile((Join-Path $run 'A.docx'));$app=$fixture.Application;$api=$app.COMAddIns.Item('openOfficetab.Connect').Object;$s=State}catch{};if(-not $s){Start-Sleep -Milliseconds 100}}while(-not $s -and [DateTime]::UtcNow -lt $until)
  if(-not $s -or $app.Documents.Count -ne 1 -or $fixture.FullName -ne (Join-Path $run 'A.docx')){throw 'Isolated Word fixture guard failed.'}
- $officePid=[SelectionProbe]::Process([long]$s.views[0].hwnd)
+ if([SelectionProbe]::Process([long]$s.views[0].hwnd) -ne $officePid){throw 'Fixture does not belong to the launched Word process; preserved.'}
  if($officePid -in @($baseline|ForEach-Object Id)){throw 'The owned fixture must use a separate Word process.'}
  $loaded=@((Get-Process -Id $officePid).Modules|Where-Object ModuleName -eq 'openOfficetab.dll')
  if($loaded.Count -ne 1 -or (Get-FileHash -LiteralPath $loaded[0].FileName).Hash -ne $expected){throw 'Actual loaded candidate DLL hash mismatch.'}
@@ -156,10 +157,12 @@ finally{
    $ownedNew=$newOwnedHwnd -ne 0 -and $document.Path -eq '' -and [long]$document.Windows.Item(1).Hwnd -eq $newOwnedHwnd -and $document.Content.Text.Trim() -in @('','OOTT_FIXTURE_D_CONTENT')
    if(-not ($ownedSaved -or $ownedNew) -or $document.Shapes.Count -ne 0 -or $document.InlineShapes.Count -ne 0 -or $document.Tables.Count -ne 0){$safe=$false}
   };$document=$null
-  if($safe){for($i=$app.Documents.Count;$i -ge 1;$i--){$document=$app.Documents.Item($i);$document.Close(0);$document=$null};$app.Quit(0)}
+   if($safe){for($i=$app.Documents.Count;$i -ge 1;$i--){$document=$app.Documents.Item($i);$document.Close(0);$document=$null};Invoke-OotOfficeQuit -Application $app -HostName Word -WordSaveChanges 0}
  }catch{if(-not $failure){$failure=$_|Out-String}}}
- $api=$null;$fixture=$null;$app=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers();[GC]::Collect();[GC]::WaitForPendingFinalizers()
- $until=[DateTime]::UtcNow.AddSeconds(6);do{$process=if($officePid){Get-Process -Id $officePid -ErrorAction SilentlyContinue}else{$null};if($process){Start-Sleep -Milliseconds 100}}while($process -and [DateTime]::UtcNow -lt $until);$exited=-not $process
+  Release-OotOfficeReferences @($active,$window,$document,$opened,$api,$fixture,$app)
+  $active=$null;$window=$null;$document=$null;$opened=$null;$api=$null;$fixture=$null;$app=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers();[GC]::Collect();[GC]::WaitForPendingFinalizers()
+  $cleanup=if($officePid -and $officeStartUtc){Stop-OotOwnedEmptyOffice -HostName Word -ProcessId $officePid -ProcessStartUtc $officeStartUtc}else{[pscustomobject]@{status='preserved';reason='ownership-unavailable'}}
+  $exited=$officePid -and $officeStartUtc -and (Wait-OotOfficeProcessExit -ProcessId $officePid -ProcessStartUtc $officeStartUtc -TimeoutMilliseconds 6000)
  foreach($entry in $changed){$key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($entry.Key,$true);try{if($key.GetValue('') -eq $candidate){$key.SetValue('',$entry.Before)}else{$registryRestored=$false}}finally{$key.Dispose()}}
  $others=@(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue)
  $baselinePreserved=$others.Count -eq 0
@@ -170,7 +173,7 @@ finally{
   foreach($name in $fileBackups.Keys){$path=Join-Path $dataRoot $name;if($null -ne $fileBackups[$name]){[IO.File]::WriteAllBytes($path,$fileBackups[$name])}elseif(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path}}
   $stateRestored=$true
  }
- $result=[ordered]@{Passed=(-not $failure -and $rows.Count -eq (3*$Cycles+5) -and $registryRestored -and $stateRestored -and $exited);CandidateHash=$expected;OfficeBuild=if(Test-Path -LiteralPath $office){(Get-Item -LiteralPath $office).VersionInfo.FileVersion}else{''};ProcessId=$officePid;Checks=$rows;ProcessExited=$exited;ExistingEmptyWordPreserved=$baselinePreserved;OriginalRegistrationRestored=$registryRestored;OriginalSettingsAndHistoryRestored=$stateRestored;Failure=$failure;Scope='Word native message tab/+ clicks + foreground HWND + COM document text + visible UIA editor text + NetUI content; no screenshots or manual visual acceptance'}
+  $result=[ordered]@{Passed=(-not $failure -and $rows.Count -eq (3*$Cycles+5) -and $registryRestored -and $stateRestored -and $exited);CandidateHash=$expected;OfficeBuild=if(Test-Path -LiteralPath $office){(Get-Item -LiteralPath $office).VersionInfo.FileVersion}else{''};ProcessId=$officePid;ProcessStartUtc=$officeStartUtc;Cleanup=$cleanup;Checks=$rows;ProcessExited=$exited;ExistingEmptyWordPreserved=$baselinePreserved;OriginalRegistrationRestored=$registryRestored;OriginalSettingsAndHistoryRestored=$stateRestored;Failure=$failure;Scope='Word native message tab/+ clicks + foreground HWND + COM document text + visible UIA editor text + NetUI content; no screenshots or manual visual acceptance'}
  $result|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $run 'result.json') -Encoding UTF8
  $result|ConvertTo-Json -Depth 7
 }

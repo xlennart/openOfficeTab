@@ -68,13 +68,16 @@ try{
  for($i=0;$i -lt 3;$i++){
   $path=Join-Path $run $files[$i];Copy-Item (Join-Path $PSScriptRoot ('fixtures/'+$files[$i])) $path
   $app=New-Object -ComObject ($hosts[$i]+'.Application');$apps+=,$app
+  $process=@(Get-Process @{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$hosts[$i]])
+  Assert-True ($process.Count -eq 1) 'Ambiguous automation process'
+  $pids+=@{Host=$hosts[$i];Pid=$process[0].Id;Started=$process[0].StartTime.ToUniversalTime().ToString('o')}
   if($i -lt 2){$app.Visible=$true}else{$app.Visible=-1}
   $doc=if($i -eq 0){$app.Documents.Open($path)}elseif($i -eq 1){$app.Workbooks.Open($path)}else{$app.Presentations.Open($path,0,0,-1)}
   $docs+=,$doc;$api=$app.COMAddIns.Item('openOfficetab.Connect').Object;$apis+=,$api
   $until=[DateTime]::UtcNow.AddSeconds(12)
   do{$state=Read-State $api;if($state.views.Count -eq 1 -and $state.paneMetrics.Count -eq 1){break};Start-Sleep -Milliseconds 150}while([DateTime]::UtcNow -lt $until)
   Assert-True ($state.views.Count -eq 1 -and $state.paneMetrics.Count -eq 1) 'Fixture did not load its pane'
-  $officePid=[MixedProbe]::Pid([long]$state.views[0].hwnd);$pids+=@{Pid=$officePid;Started=(Get-Process -Id $officePid).StartTime.ToUniversalTime().ToString('o')}
+  $officePid=[MixedProbe]::Pid([long]$state.views[0].hwnd);Assert-True ($officePid -eq $pids[$i].Pid) 'Fixture process ownership changed'
   $loaded=@([OpenOfficeTab.Desktop.Api]::ModulePaths($officePid)|Where-Object {[IO.Path]::GetFileName($_) -eq 'openOfficetab.dll'})
   Assert-True ($loaded.Count -eq 1 -and (Get-FileHash $loaded[0]).Hash -eq $hash) 'Loaded DLL hash mismatch'
  }
@@ -148,8 +151,17 @@ finally{
   }catch{}
  }
  for($i=0;$i -lt $docs.Count;$i++){try{if($i -eq 0){$docs[$i].Close(0)}elseif($i -eq 1){$docs[$i].Close($false)}else{$docs[$i].Close()}}catch{}}
- foreach($app in $apps){try{$app.Quit()}catch{}}
+ for($i=0;$i -lt $apps.Count;$i++){try{Invoke-OotOfficeQuit -Application $apps[$i] -HostName $hosts[$i]}catch{}}
+ Release-OotOfficeReferences (@($docs)+@($apis)+@($apps)+@($app,$doc,$api))
  $docs=@();$apis=@();$apps=@();$app=$null;$doc=$null;$api=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers()
+ $cleanup=@(foreach($entry in $pids){
+  $closed=Stop-OotOwnedEmptyOffice -HostName $entry.Host -ProcessId $entry.Pid -ProcessStartUtc $entry.Started
+  if(-not (Wait-OotOfficeProcessExit -ProcessId $entry.Pid -ProcessStartUtc $entry.Started)){
+   if(-not $errorText){$errorText='Owned Office process did not exit: '+$entry.Host}
+  }
+  $closed
+ })
+ $cleanup|ConvertTo-Json -Depth 4|Set-Content (Join-Path $run 'cleanup.json') -Encoding UTF8
  foreach($entry in $registry){$key=$hkcu.OpenSubKey($entry.Key,$true);try{if($key.GetValue('') -eq $candidate){$key.SetValue('',$entry.Before)}else{$errorText='Concurrent registration change; original registration was not overwritten'}}finally{$key.Dispose()}}
  $hkcu.Dispose()
  @{status=$(if($errorText){'failed'}else{'passed'});error=$errorText;architecture=$Architecture;dllSha256=$hash;processes=$pids;checks=$results;scope='command-driven join and foreground; not human dragging, modal save, DPI or x86 acceptance'}|ConvertTo-Json -Depth 8|Set-Content (Join-Path $run 'result.json') -Encoding UTF8

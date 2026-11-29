@@ -3,6 +3,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'scripts/desktop-context.ps1')
 if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Architecture=$Architecture}){return}
+. (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $root 'scripts/office-architecture.ps1');Initialize-OotArchitecture
 if(@(Get-Process POWERPNT -ErrorAction SilentlyContinue).Count){throw 'Existing PowerPoint preserved'}
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.IO.Compression.FileSystem
@@ -30,7 +31,10 @@ $backup=@();$checks=@();$failure=$null;$app=$null;$presentation=$null;$api=$null
 try{
  foreach($id in '{65f17021-3b6b-4c5e-b54b-512806431710}','{865f57da-724b-4f9c-a6d6-ac2065c70238}'){$path='Software\Classes\CLSID\'+$id+'\InprocServer32';$key=$hkcu.OpenSubKey($path,$true);try{if(-not $key){throw 'Existing registration required'};$backup+=@{key=$path;before=[string]$key.GetValue('')};$key.SetValue('',$candidate)}finally{if($key){$key.Dispose()}}}
  $source=Join-Path $run 'source.pptx';Copy-Item (Join-Path $root 'tests/fixtures/powerpoint-demo.pptx') $source
- $app=New-Object -ComObject PowerPoint.Application;$app.Visible=-1;$presentation=$app.Presentations.Open($source,0,0,-1)
+ $app=New-Object -ComObject PowerPoint.Application
+ $process=@(Get-Process POWERPNT);if($process.Count -ne 1){throw 'Ambiguous PowerPoint automation process.'}
+ $officePid=$process[0].Id;$officeStartUtc=$process[0].StartTime.ToUniversalTime().ToString('o')
+ $app.Visible=-1;$presentation=$app.Presentations.Open($source,0,0,-1)
  $peerPath=Join-Path $run 'peer.pptx';Copy-Item (Join-Path $root 'tests/fixtures/powerpoint-demo.pptx') $peerPath;$peer=$app.Presentations.Open($peerPath,0,0,-1);$api=$app.COMAddIns.Item('openOfficetab.Connect').Object;$initial=$api.GetState()|ConvertFrom-Json;$wasVisible=$initial.visible;if(-not $wasVisible){$api.ToggleVisible()}
  foreach($format in 24,38){
   $kind=if($format -eq 24){'regular'}else{'strict'};$old=Join-Path $run ($kind+'-source.pptx');$presentation.SaveAs($old,$format)
@@ -53,8 +57,13 @@ try{
 }catch{$failure=$_.Exception.Message}
 finally{
  if($peer){try{$peer.Close()}catch{}};if($api -and -not $wasVisible){try{$api.ToggleVisible()}catch{}};if($presentation){try{$presentation.Close()}catch{}};if($app){try{$app.Quit()}catch{}}
+ Release-OotOfficeReferences @($peer,$shape,$presentation,$api,$app)
  $peer=$null;$shape=$null;$presentation=$null;$api=$null;$app=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers()
- if($officePid){$until=[DateTime]::UtcNow.AddSeconds(8);while((Get-Process -Id $officePid -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $until){Start-Sleep -Milliseconds 150};if(Get-Process -Id $officePid -ErrorAction SilentlyContinue){$failure='Owned PowerPoint process did not exit'}}
+ if($officePid -and $officeStartUtc){
+  $cleanup=Stop-OotOwnedEmptyOffice -HostName PowerPoint -ProcessId $officePid -ProcessStartUtc $officeStartUtc
+  $cleanup|ConvertTo-Json|Set-Content (Join-Path $run 'cleanup.json') -Encoding UTF8
+  if(-not (Wait-OotOfficeProcessExit -ProcessId $officePid -ProcessStartUtc $officeStartUtc)){$failure='Owned PowerPoint process did not exit'}
+ }
  foreach($entry in $backup){$key=$hkcu.OpenSubKey($entry.key,$true);try{if($key.GetValue('') -eq $candidate){$key.SetValue('',$entry.before)}else{$failure='Concurrent registration change preserved'}}finally{$key.Dispose()}};$hkcu.Dispose()
  foreach($check in $checks){$zip=[IO.Compression.ZipFile]::OpenRead($check.path);try{
   $entry=$zip.GetEntry('ppt/slides/slide1.xml');$reader=New-Object IO.StreamReader($entry.Open());try{$text=$reader.ReadToEnd();if($text -notmatch ('OOT_LIVE_RENAME_'+$check.format)){$failure='Saved content missing'}}finally{$reader.Dispose()}

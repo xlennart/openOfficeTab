@@ -40,3 +40,19 @@ CDP availability depends on the actual WebView2 runtime. Guest runtime 156.0.431
 Run guest jobs serially in one fixed interactive executor. A trusted temporary Node runtime and the locked test library suffice; no additional browser, SSH service or security-policy changes are required. Clean temporary copies after testing. Stop repeating an unsupported interface after two attempts and choose a driver using the collected evidence. Reuse valid Office evidence only when its DLL hash still matches; frontend changes focus on the final EXE and maintenance on both systems.
 
 Driver basis: [Playwright WebView2 documentation](https://playwright.dev/dotnet/docs/webview2).
+
+## 自动化进程清理 / Automation process cleanup
+
+本次修订的双架构结果及边界见[清理验证记录](office-automation-cleanup-validation.md)。 / See the [cleanup validation record](office-automation-cleanup-validation.md) for dual-architecture results and limits.
+
+测试脚本使用 `tests/common.ps1` 的共享清理入口。Word 需要明确保存策略时通过 `Invoke-OotOfficeQuit` 传入 by-reference 参数，不直接调用 `Quit(0)`。失败路径同样释放 COM 引用；释放引用与应用退出分别验收。混合组与重命名测试在创建自动化实例后立即记录 PID、启动时间，并保存独立清理结果。
+
+Use the shared helpers in `tests/common.ps1`. When Word needs an explicit save policy, `Invoke-OotOfficeQuit` supplies its by-reference argument; do not call `Quit(0)` directly. Release COM references on failure as well as success, and verify application exit independently. Mixed-group and rename tests record PID/start time immediately after automation creation and save separate cleanup results.
+
+`Stop-OotOwnedEmptyOffice` 仅处理匹配 PID、启动时间、宿主、唯一实例且无窗口、文档或受保护视图的本轮试件。观察期间只释放本次取得的 COM 引用，避免使调用者的共享 RCW 失效。未知内容保留为 `preserved`，检查失败记录为 `failed`，不强制结束 Office。客机恢复未保存试件还需原 jobId、进程身份与精确测试标记相符。
+
+`Stop-OotOwnedEmptyOffice` only handles this run's matching PID/start time and host, with one instance and no windows, documents or protected views. Observers release only their acquired COM references, preserving a caller's shared RCW. Unknown content is `preserved`, inspection failures are `failed`, and Office is never force-terminated by this helper. Guest recovery of unsaved fixtures additionally requires the original job, process identity and exact marker.
+
+`tests/office-automation-cleanup-runtime.ps1` 在真实 Office 注入客户端异常，验证三宿主空进程退出、错误启动时间保护，以及未保存 Word 文档的保留和随后自有试件的正常关闭。它随固定 x86 QA 包传入客机。相关修订仅影响开发验证，不修改插件 DLL 或已发布安装包。
+
+`tests/office-automation-cleanup-runtime.ps1` injects client failures in real Office and checks three-host empty-process exit, mismatched-start-time protection, and preservation followed by owned cleanup of an unsaved Word fixture. It travels in the fixed x86 QA package. These changes affect development validation, not the add-in DLL or published installers.

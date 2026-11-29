@@ -244,4 +244,11 @@ try{
     [TestWindows]::DisarmCancel()
     if($api){try{$api.SetTabWidth($originalWidth,$originalMode)|Out-Null}catch{}}
     if($hook){try{$hook.Dispose()}catch{}}
+    Release-OotOfficeReferences @($batchDocument,$created,$extra,$fixture,$collection,$api,$app,$running)
+    $batchDocument=$null;$created=$null;$extra=$null;$fixture=$null;$collection=$null;$api=$null;$app=$null;$running=$null
+    [GC]::Collect();[GC]::WaitForPendingFinalizers()
+    if($officePid -and $officeStartUtc){
+        $cleanup=Stop-OotOwnedEmptyOffice -HostName $HostName -ProcessId $officePid -ProcessStartUtc $officeStartUtc
+        $cleanup|ConvertTo-Json|Set-Content (Join-Path $taskRoot ('artifacts/lifecycle-'+$HostName+'-cleanup.json')) -Encoding UTF8
+    }
 }
