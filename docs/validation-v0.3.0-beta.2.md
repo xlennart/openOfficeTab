@@ -39,10 +39,21 @@ Mixed-group members are selected by the user for the current session. Dock posit
 
 ## 发行状态 / Release status
 
-2026-11-29：实机核验完成，准备以 `v0.3.0-beta.2` 发布 GitHub/CNB prerelease。公开下载核验将在发行后记录。正式通道保持 `v0.2.3`，官网稳定版内容不变。
+2026-11-29：GitHub 与 CNB 已公开 `v0.3.0-beta.2`，均为 prerelease、非 latest，源码提交为 `34106fc8962a0bebeeb4bd00b333d8e54a971083`。主分支与标签已同步两端。
 
-2026-11-29: Runtime checks are complete for the GitHub/CNB `v0.3.0-beta.2` prerelease. Public-download verification will be recorded after publication. Stable remains `v0.2.3`; stable website content is unchanged.
+2026-11-29: GitHub and CNB publish `v0.3.0-beta.2` as a prerelease without changing latest, from source commit `34106fc8962a0bebeeb4bd00b333d8e54a971083`. Both main and the tag are synchronized.
 
-按本轮“不要产生可能的费用”要求，不新增 OSS 对象、云端反馈服务或数据库。客户端反馈仅打开 GitHub 模板，不自动上传诊断。
+- [GitHub release](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.2)
+- [CNB release](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.0-beta.2)
 
-Under this run's no-potential-cost instruction, no new OSS objects, cloud feedback service or database are retained. Feedback only opens GitHub templates and never uploads diagnostics automatically.
+两端 EXE、ZIP、SHA256SUMS.txt、Beta 更新清单共八次匿名下载均核对大小和 SHA-256 通过；两份更新清单 RSA-SHA256 验签通过，签名内容绑定本版安装器。EXE 为 5,057,024 字节，ZIP 为 2,971,812 字节。
+
+All eight anonymous artifact downloads (EXE, ZIP, SHA256SUMS.txt and Beta manifest on each platform) matched local sizes and SHA-256 values. Both update manifests passed RSA-SHA256 verification and identify this installer. EXE: 5,057,024 bytes. ZIP: 2,971,812 bytes.
+
+GitHub 与 CNB 的公开 latest 页面均指向 `v0.2.3`，官网稳定版内容未改。CNB 匿名 latest API 返回 401；稳定版以公开页面重定向与独立认证查询交叉确认，不把该 API 写成匿名成功。
+
+Both public latest pages still point to `v0.2.3`; stable website content is unchanged. CNB's anonymous latest API returns 401. Its stable version is confirmed through the public-page redirect and a separate authenticated query; the API is not claimed as anonymous success.
+
+按本轮“不要产生可能的费用”要求，不新增 OSS 对象、云端反馈服务或数据库。客户端反馈仅打开 GitHub 模板，不自动上传诊断。本机凭据和更新私钥敏感值扫描通过；治理资产保留本机，不进入公开仓库及发行包。
+
+Under this run's no-potential-cost instruction, no new OSS objects, cloud feedback service or database are retained. Feedback only opens GitHub templates and never uploads diagnostics automatically. Checks for known local credential and private-key values passed. Governance assets stay local and are excluded from the public repository and release packages.
