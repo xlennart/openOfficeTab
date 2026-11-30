@@ -148,7 +148,7 @@ try{
   $request.x86Sha256=(Get-FileHash (Join-Path $root 'dist/x86/openOfficetab.dll')).Hash
   $request.x64Sha256=(Get-FileHash (Join-Path $root 'dist/x64/openOfficetab.dll')).Hash
   $qa=Join-Path $directory 'qa';New-Item -ItemType Directory -Force "$qa/tests/fixtures","$qa/build"|Out-Null
-  foreach($name in 'common.ps1','lifecycle-runtime.ps1','lifecycle-process-runtime.ps1','office-automation-cleanup-runtime.ps1','save-runtime.ps1','save-suite-runtime.ps1','language-runtime.ps1','desktop-install-runtime.ps1','mixed-office-runtime.ps1','powerpoint-live-rename-runtime.ps1') {Copy-Item (Join-Path $root "tests/$name") "$qa/tests"}
+  foreach($name in 'common.ps1','lifecycle-runtime.ps1','lifecycle-process-runtime.ps1','office-automation-cleanup-runtime.ps1','save-runtime.ps1','save-suite-runtime.ps1','language-runtime.ps1','desktop-install-runtime.ps1','mixed-office-runtime.ps1','powerpoint-live-rename-runtime.ps1','ribbon-icons-runtime.ps1') {Copy-Item (Join-Path $root "tests/$name") "$qa/tests"}
   foreach($name in 'word-demo.docx','excel-demo.xlsx','powerpoint-demo.pptx'){Copy-Item (Join-Path $root "tests/fixtures/$name") "$qa/tests/fixtures"}
   Compress-Archive -Path "$qa/*" -DestinationPath (Join-Path $directory 'qa.zip') -Force
   $request.qaSha256=(Get-FileHash (Join-Path $directory 'qa.zip')).Hash

@@ -193,6 +193,7 @@ try{
  try{Run 'language' (Join-Path $root 'tests/language-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)}finally{Close-Fixtures}
  }
  $report.suite=if($request.suite){$request.suite}else{'full'}
+ Run 'ribbon-icons' (Join-Path $root 'tests/ribbon-icons-runtime.ps1') @('-Architecture','x86')
  Run 'mixed-office' (Join-Path $root 'tests/mixed-office-runtime.ps1') @('-Architecture','x86')
  Run 'powerpoint-live-rename' (Join-Path $root 'tests/powerpoint-live-rename-runtime.ps1') @('-Architecture','x86')
  # Entry-point integration only: full management-center UI coverage is on
@@ -216,6 +217,6 @@ try{
 finally{
  if($awake){[void][OfficeVmDesktop]::SetThreadExecutionState($awake)}
  if($held){$mutex.ReleaseMutex()};$mutex.Dispose();$report.wakeReleased=$true;$report.endedUtc=[DateTime]::UtcNow.ToString('o');Report
- $files=@(Get-ChildItem $jobDirectory -File -Recurse|Where-Object {$_.Length -gt 0 -and ($_.Extension -in '.json','.log','.error') -and $_.Name -ne 'evidence-index.json'}|ForEach-Object {@{path=$_.FullName.Substring($jobDirectory.Length+1);length=$_.Length;sha256=(Get-FileHash $_.FullName).Hash}})
+ $files=@(Get-ChildItem $jobDirectory -File -Recurse|Where-Object {$_.Length -gt 0 -and ($_.Extension -in '.json','.log','.error','.png') -and $_.Name -ne 'evidence-index.json'}|ForEach-Object {@{path=$_.FullName.Substring($jobDirectory.Length+1);length=$_.Length;sha256=(Get-FileHash $_.FullName).Hash}})
  @{jobId=$jobId;files=$files}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $jobDirectory 'evidence-index.json') -Encoding UTF8
 }

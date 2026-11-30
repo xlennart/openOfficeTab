@@ -1,5 +1,7 @@
 # Office 自动化清理修订 / Office automation cleanup
 
+2026-11-30 的 Beta.3 验收发现重复 RCW 别名会令释放前的 `IsComObject` 检查抛异常；已将检查一并纳入异常保护，并扩展重复引用回归。原失败记录保留，最终结果见[Beta.3 记录](validation-v0.3.0-beta.3.md)。 / Beta.3 acceptance on 2026-11-30 exposed `IsComObject` throwing for an already-released RCW alias. The guard now covers the check as well as release, with duplicate-reference regression coverage. Original failures remain; see the [Beta.3 record](validation-v0.3.0-beta.3.md) for final results.
+
 2026-11-29。本次修订仅影响开发测试与客机恢复脚本，插件 DLL、管理中心及已发布的 0.3.0-beta.2 附件保持原字节，不需要用户重新安装。
 
 2026-11-29. These changes affect development tests and guest recovery only. The add-in DLLs, center and published 0.3.0-beta.2 artifacts retain their original bytes; users do not need to reinstall.

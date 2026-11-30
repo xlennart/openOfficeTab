@@ -45,11 +45,11 @@ function Invoke-OotOfficeQuit {
 function Release-OotOfficeReferences {
  param([object[]]$References,[switch]$Borrowed)
  foreach($reference in $References){
+  try{
   if($null -ne $reference -and [Runtime.InteropServices.Marshal]::IsComObject($reference)){
-   try{
     if($Borrowed){[void][Runtime.InteropServices.Marshal]::ReleaseComObject($reference)}else{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($reference)}
-   }catch [Runtime.InteropServices.InvalidComObjectException]{}
   }
+  }catch [Runtime.InteropServices.InvalidComObjectException]{}
  }
 }
 

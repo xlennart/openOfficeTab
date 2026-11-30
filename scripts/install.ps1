@@ -26,7 +26,7 @@ if(-not (Test-Path -LiteralPath $source)){throw (Get-OotText "找不到插件：
 if([OpenOfficeTab.Desktop.Api]::ExecutableArchitecture($source) -ne $Architecture){throw (Get-OotText '插件文件位数与 Office 不匹配，未执行注册。' 'The add-in file architecture does not match Office. Registration was not performed.')}
 $sourceHash=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
 $buildHash=$sourceHash.Substring(0,12).ToLowerInvariant()
-$destination=Join-Path $env:LOCALAPPDATA "openOfficetab\bin\0.3.0-beta.2-$buildHash\$Architecture"
+$destination=Join-Path $env:LOCALAPPDATA "openOfficetab\bin\0.3.0-beta.3-$buildHash\$Architecture"
 Assert-OotNoReparse (Join-Path $env:LOCALAPPDATA 'openOfficetab')
 New-Item -ItemType Directory -Force $destination | Out-Null
 $installed=Join-Path $destination 'openOfficetab.dll'
@@ -54,7 +54,7 @@ if($PassThru){return $integration}
 if($integration.integrationWarnings.Count){
     Write-Warning (Get-OotText '安装已完成，但部分系统集成未配置成功。可从 Office 功能区打开管理中心查看诊断。' 'Installation finished, but some system integrations could not be configured. Open the management center from the Office ribbon to review diagnostics.')
 }
-Write-Host (Get-OotText "openOfficeTab 0.3.0-beta.2 已安装到：$installed" "openOfficeTab 0.3.0-beta.2 installed to: $installed")
+Write-Host (Get-OotText "openOfficeTab 0.3.0-beta.3 已安装到：$installed" "openOfficeTab 0.3.0-beta.3 installed to: $installed")
 $results | Format-Table
 Write-Host (Get-OotText '重新打开 Office 后，标签会出现在功能区下方。可从 openOfficeTab 功能区隐藏、设置或恢复窗口。' 'Reopen Office to see tabs below the ribbon. Use the openOfficeTab ribbon to configure, hide, or recover tabs and windows.')
 } catch {

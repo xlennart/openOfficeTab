@@ -25,11 +25,13 @@ try{
    throw 'OOT_INJECTED_AUTOMATION_FAILURE'
   }catch{if($_.Exception.Message -eq 'OOT_INJECTED_AUTOMATION_FAILURE'){$injected=$true}else{throw}}
   finally{
-   Release-OotOfficeReferences @($app);$app=$null
+   # Multiple variables can alias one RCW. Terminal cleanup must tolerate the
+   # already-disconnected alias without skipping the remaining cleanup path.
+   Release-OotOfficeReferences @($app,$app);$app=$null
    [GC]::Collect();[GC]::WaitForPendingFinalizers()
    if($processId){$cleanup=Stop-OotOwnedEmptyOffice -HostName $hostName -ProcessId $processId -ProcessStartUtc $started}
   }
-  $rows+=@{host=$hostName;pid=$processId;startedUtc=$started.ToString('o');failureInjected=$injected;identityGuardPassed=$true;cleanup=$cleanup}
+  $rows+=@{host=$hostName;pid=$processId;startedUtc=$started.ToString('o');failureInjected=$injected;identityGuardPassed=$true;duplicateReferenceRelease=$true;cleanup=$cleanup}
   if(-not $injected -or $cleanup.status -ne 'passed' -or -not (Wait-OotOfficeProcessExit -ProcessId $processId -ProcessStartUtc $started)){throw 'Injected-failure cleanup did not exit Office.'}
  }}
  # An unsaved document must survive the empty-process cleanup path. Only its

@@ -49,6 +49,14 @@ Driver basis: [Playwright WebView2 documentation](https://playwright.dev/dotnet/
 
 Use the shared helpers in `tests/common.ps1`. When Word needs an explicit save policy, `Invoke-OotOfficeQuit` supplies its by-reference argument; do not call `Quit(0)` directly. Release COM references on failure as well as success, and verify application exit independently. Mixed-group and rename tests record PID/start time immediately after automation creation and save separate cleanup results.
 
+终结清理可能收到同一 RCW 的多个别名。`IsComObject` 检查和释放操作都应在 `InvalidComObjectException` 保护内；已释放的别名不应中断后续清理。异常清理回归会覆盖重复引用。混合组命令回归先将自有窗口放入物理工作区，并按 HWND 确认前台；这不计作真实鼠标点击或拖动验收。
+
+Terminal cleanup may receive aliases of the same RCW. Protect both `IsComObject` and release with the `InvalidComObjectException` handler so a disconnected alias cannot interrupt cleanup. The failure-cleanup regression covers duplicate references. Mixed-group command checks place owned frames inside the physical work area and verify foreground by HWND; this does not count as physical click or drag acceptance.
+
+正常文件打开可能带出 Word 的旧自动恢复文档。文档数量保护失败时先保留现场；仅在当前进程身份、作业试件路径及精确测试内容均有证据时备份并正常关闭恢复试件，不因标题“已自动恢复”就认定没有用户内容。复测另用新 jobId。
+
+A normal file launch can also restore an older Word recovery document. Preserve the scene if the document-count guard fails. Back up and normally close a recovered trial only with evidence for the current process identity, job fixture path and exact test content; an “AutoRecovered” title alone does not establish ownership or absence of user data. Retest with a fresh jobId.
+
 `Stop-OotOwnedEmptyOffice` 仅处理匹配 PID、启动时间、宿主、唯一实例且无窗口、文档或受保护视图的本轮试件。观察期间只释放本次取得的 COM 引用，避免使调用者的共享 RCW 失效。未知内容保留为 `preserved`，检查失败记录为 `failed`，不强制结束 Office。客机恢复未保存试件还需原 jobId、进程身份与精确测试标记相符。
 
 `Stop-OotOwnedEmptyOffice` only handles this run's matching PID/start time and host, with one instance and no windows, documents or protected views. Observers release only their acquired COM references, preserving a caller's shared RCW. Unknown content is `preserved`, inspection failures are `failed`, and Office is never force-terminated by this helper. Guest recovery of unsaved fixtures additionally requires the original job, process identity and exact marker.

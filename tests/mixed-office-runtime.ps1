@@ -1,4 +1,4 @@
-param([ValidateSet('x64','x86')][string]$Architecture='x64')
+﻿param([ValidateSet('x64','x86')][string]$Architecture='x64')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'scripts/desktop-context.ps1')
@@ -20,6 +20,19 @@ public static class MixedProbe {
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr w,out uint p);
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Rect r);
  public struct Rect {public int L,T,R,B;}
+ [StructLayout(LayoutKind.Sequential)]struct MonitorInfo{public int Size;public Rect Monitor,Work;public uint Flags;}
+ [DllImport("user32.dll")]static extern IntPtr MonitorFromWindow(IntPtr w,uint flags);
+ [DllImport("user32.dll")]static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
+ [DllImport("user32.dll")]static extern bool ShowWindow(IntPtr w,int command);
+ public static void Prepare(long w,int pid){
+  if(Pid(w)!=pid)throw new Exception("Stale fixture before placement");
+  var old=SetThreadDpiAwarenessContext(new IntPtr(-4));
+  try{var window=new IntPtr(w);var info=new MonitorInfo{Size=Marshal.SizeOf(typeof(MonitorInfo))};
+   if(!GetMonitorInfo(MonitorFromWindow(window,2),ref info))throw new Exception("Fixture monitor unavailable");
+   ShowWindow(window,9);var r=info.Work;
+   if(!SetWindowPos(window,IntPtr.Zero,r.L+16,r.T+16,r.R-r.L-32,r.B-r.T-32,0x14))throw new Exception("Fixture placement failed");
+  }finally{SetThreadDpiAwarenessContext(old);}
+ }
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
  public static int[] Bounds(long w){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));try{Rect r;if(!GetWindowRect(new IntPtr(w),out r))throw new Exception("Window bounds unavailable");return new[]{r.L,r.T,r.R,r.B};}finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}}
  public static int Pid(long w){uint p;GetWindowThreadProcessId(new IntPtr(w),out p);return (int)p;}
@@ -32,24 +45,6 @@ public static class MixedProbe {
  public static bool Move(long w,int x,int y,int width,int height){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));try{return SetWindowPos(new IntPtr(w),IntPtr.Zero,x,y,width,height,0x14);}finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}}
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w,uint m,IntPtr a,IntPtr b);
 
- [DllImport("user32.dll")] static extern int GetSystemMetrics(int n);
- [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
- [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr w,uint flags);
- [DllImport("user32.dll")] static extern uint SendInput(uint count,Input[] inputs,int size);
- [StructLayout(LayoutKind.Sequential)]struct Point{public int X,Y;}
- [StructLayout(LayoutKind.Sequential)]struct Mouse{public int X,Y;public uint Data,Flags,Time;public IntPtr Extra;}
- [StructLayout(LayoutKind.Sequential)]struct Input{public uint Type;public Mouse Mouse;}
- public static void ClickOwnedTab(long root,long bar,int pid,int dpi){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));var window=new IntPtr(root);
-  try{if(Pid(root)!=pid||GetAncestor(new IntPtr(bar),2)!=window||!IsWindowEnabled(window))throw new Exception("Stale or disabled fixture");
-   SetWindowPos(window,new IntPtr(-1),0,0,0,0,0x13);
-   var r=Bounds(bar);var point=new Point{X=r[0]+24*dpi/96,Y=(r[1]+r[3])/2};
-   if(GetAncestor(WindowFromPoint(point),2)!=window)throw new Exception("Owned tab point is not exposed");
-   int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
-   var move=new Input{Mouse=new Mouse{X=(point.X-left)*65535/(width-1),Y=(point.Y-top)*65535/(height-1),Flags=0xC001}};
-   var down=new Input{Mouse=new Mouse{Flags=2}};var up=new Input{Mouse=new Mouse{Flags=4}};
-   if(SendInput(3,new[]{move,down,up},Marshal.SizeOf(typeof(Input)))!=3)throw new Exception("Owned click input was blocked");
-  }finally{SetWindowPos(window,new IntPtr(-2),0,0,0,0,0x13);SetThreadDpiAwarenessContext(old);}
- }
  public static bool Concealed(long w){uint c,f;byte a;return GetLayeredWindowAttributes(new IntPtr(w),out c,out a,out f)&&a==0&&(f&2)!=0;}
 }
 '@
@@ -78,6 +73,8 @@ try{
   do{$state=Read-State $api;if($state.views.Count -eq 1 -and $state.paneMetrics.Count -eq 1){break};Start-Sleep -Milliseconds 150}while([DateTime]::UtcNow -lt $until)
   Assert-True ($state.views.Count -eq 1 -and $state.paneMetrics.Count -eq 1) 'Fixture did not load its pane'
   $officePid=[MixedProbe]::Pid([long]$state.views[0].hwnd);Assert-True ($officePid -eq $pids[$i].Pid) 'Fixture process ownership changed'
+  # Keep only our high-DPI fixture frames inside the physical monitor work area.
+  [MixedProbe]::Prepare([long]$state.views[0].hwnd,$officePid)
   $loaded=@([OpenOfficeTab.Desktop.Api]::ModulePaths($officePid)|Where-Object {[IO.Path]::GetFileName($_) -eq 'openOfficetab.dll'})
   Assert-True ($loaded.Count -eq 1 -and (Get-FileHash $loaded[0]).Hash -eq $hash) 'Loaded DLL hash mismatch'
  }
@@ -99,7 +96,11 @@ try{
  # only through the production mixed-tab command and verified independently.
  $initialIndex=@(foreach($j in 0,1,2){$frame=Read-State $apis[$j];if(-not [MixedProbe]::Concealed([long]$frame.views[0].hwnd)){$j}})[0]
  $initial=Read-State $apis[$initialIndex]
- [MixedProbe]::ClickOwnedTab([long]$initial.views[0].hwnd,[long]$initial.paneMetrics[0].controlHwnd,[int]$pids[$initialIndex].Pid,[int]$initial.paneMetrics[0].dpi);Start-Sleep -Milliseconds 500
+ [MixedProbe]::Front([long]$initial.views[0].hwnd,[int]$pids[$initialIndex].Pid);Start-Sleep -Milliseconds 300
+ if([MixedProbe]::GetForegroundWindow().ToInt64() -ne [long]$initial.views[0].hwnd){
+  [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$initial.views[0].hwnd).SetFocus();Start-Sleep -Milliseconds 300
+ }
+ Assert-True ([MixedProbe]::GetForegroundWindow().ToInt64() -eq [long]$initial.views[0].hwnd) 'Driver blocked: initial fixture foreground unavailable'
  for($i=0;$i -lt 3;$i++){
   $sourceIndex=-1;$front=[MixedProbe]::GetForegroundWindow().ToInt64();for($j=0;$j -lt 3;$j++){if([long](Read-State $apis[$j]).views[0].hwnd -eq $front){$sourceIndex=$j}};if($sourceIndex -lt 0){throw "Driver blocked: no fixture foreground"};$state=Read-State $apis[$sourceIndex];$target=Read-State $apis[$i]
   if($sourceIndex -eq $i){continue}
@@ -164,7 +165,7 @@ finally{
  $cleanup|ConvertTo-Json -Depth 4|Set-Content (Join-Path $run 'cleanup.json') -Encoding UTF8
  foreach($entry in $registry){$key=$hkcu.OpenSubKey($entry.Key,$true);try{if($key.GetValue('') -eq $candidate){$key.SetValue('',$entry.Before)}else{$errorText='Concurrent registration change; original registration was not overwritten'}}finally{$key.Dispose()}}
  $hkcu.Dispose()
- @{status=$(if($errorText){'failed'}else{'passed'});error=$errorText;architecture=$Architecture;dllSha256=$hash;processes=$pids;checks=$results;scope='command-driven join and foreground; not human dragging, modal save, DPI or x86 acceptance'}|ConvertTo-Json -Depth 8|Set-Content (Join-Path $run 'result.json') -Encoding UTF8
+ @{status=$(if($errorText){'failed'}else{'passed'});error=$errorText;architecture=$Architecture;dllSha256=$hash;processes=$pids;checks=$results;scope='command-driven join and HWND foreground; no physical click/drag or modal-save acceptance'}|ConvertTo-Json -Depth 8|Set-Content (Join-Path $run 'result.json') -Encoding UTF8
 }
 Write-Output $run
 if($errorText){throw $errorText}

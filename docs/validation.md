@@ -1,5 +1,7 @@
 # 验证记录
 
+0.3.0-beta.3 的功能区图标修订、自动化清理及最终双架构结果见[本版记录](validation-v0.3.0-beta.3.md)。 / See the [0.3.0-beta.3 record](validation-v0.3.0-beta.3.md) for Ribbon icons, automation cleanup and final dual-architecture results.
+
 尚未发布的功能区图标兼容性修订及覆盖边界见[专项记录](ribbon-compatibility.md)。 / See the [Ribbon compatibility record](ribbon-compatibility.md) for the unpublished candidate and its test limits.
 
 0.3.0-beta.2 的设置引导、安装修订及双架构证据见[验证记录](validation-v0.3.0-beta.2.md)。 / See the [0.3.0-beta.2 record](validation-v0.3.0-beta.2.md) for setup-guide, installation and dual-architecture checks.

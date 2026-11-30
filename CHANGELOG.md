@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.3.0-beta.3 · 2026-11-30
+
+- 修订功能区无效图标引用，为单任务栏、混合组、恢复排列及恢复按钮提供本地图片，补回图标并保留原命令。
+- Replace the incompatible Ribbon reference with local pictures for grouping and recovery commands, restoring icons while preserving actions.
+- 增加功能区 XML、稳定命令编号及图片回调回归；改善开发自动化的退出和失败清理，不将其泛化为所有后台残留问题已解决。
+- Add Ribbon XML, stable-command and picture-callback checks, and improve development automation shutdown/cleanup without claiming every background-process cause is resolved.
+- 验证环境、覆盖边界及发行身份见[本版记录](docs/validation-v0.3.0-beta.3.md)。默认正式版仍为 0.2.3。
+- See the [validation record](docs/validation-v0.3.0-beta.3.md) for environments, limits and release identity. Stable remains 0.2.3.
+
 ## 0.3.0-beta.2 · 2026-11-29
 
 - 新装及管理中心提供设置引导。可以预览窗口分组、标签栏位置、外观和关闭习惯。

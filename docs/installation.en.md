@@ -2,7 +2,7 @@
 
 [简体中文](installation.md)
 
-## Trying 0.3.0-beta.2
+## Trying 0.3.0-beta.3
 
 This development package is a beta; the default Stable channel remains 0.2.3. Save and exit all Office applications and the center before upgrading. The installer selects x86/x64 payloads by actual Office bitness. Try disposable document copies: **openOfficeTab Ribbon** or tab bar **… → Mixed Office group (experimental)…**, choose a document in another app, then add the third. The center's **Overview** page has the same entry.
 

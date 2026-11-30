@@ -1,5 +1,7 @@
 # 功能区图标兼容性 / Ribbon icon compatibility
 
+后续 Beta.3 的最终载荷和发布验收单独记录于[本版验证](validation-v0.3.0-beta.3.md)；下文保留改版号前的开发候选身份。 / Final Beta.3 payloads and release acceptance are recorded [separately](validation-v0.3.0-beta.3.md); the development candidate below retains its pre-version-update identity.
+
 ## 本轮候选修订 · 2026-11-30
 
 Issue #9 在 Beta.2 后仍报告 `ResetToDefault` 是未知 Office 控件 ID。早先三个分组相关按钮为规避 `WindowArrangeAll` 错误改成了纯文字；本轮恢复其图标，并将四个按钮改用插件本地绘制的透明图片，经标准 `getImage` 回调返回。其他按钮保留现有 Office 图标。未删除按钮，也未改变分组、顺序、动作或已有 DISPID 1–51；新增图片回调 `GetImage` 使用 52。
