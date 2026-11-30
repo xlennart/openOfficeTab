@@ -116,6 +116,8 @@ powershell -NoProfile -File tests/ribbon-runtime.ps1 -HostName PowerPoint
 
 ## Dual-architecture Office delivery
 
+功能区图片回调 `GetImage`（DISPID 52）保留原编号，四个兼容性敏感按钮使用本地透明图片；结构检查、实机入口及覆盖限制见[功能区兼容性记录](ribbon-compatibility.md)。 / `GetImage` (DISPID 52) preserves existing IDs and supplies local transparent pictures for four compatibility-sensitive commands. See the [Ribbon compatibility record](ribbon-compatibility.md) for checks and runtime limits.
+
 See [English implementation and VM acceptance notes](office-x86.en.md) / [32 位 Office 制作与验收说明](office-x86.md). The unified x64 Windows center embeds both DLLs. Test x86 Office in the VMware desktop and x64 Office on the host; see the linked versioned evidence and coverage limits.
 
 ## 标签页右键重命名

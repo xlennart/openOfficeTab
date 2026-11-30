@@ -1,4 +1,5 @@
 #include "tabs.h"
+#include "ribbon-images.h"
 
 HINSTANCE module=nullptr;
 std::atomic<long> objects{0};
@@ -20,12 +21,24 @@ public:
     ULONG STDMETHODCALLTYPE Release()override{ULONG n=--refs;if(!n)delete this;return n;}
     DISPATCH_STUBS
     HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID,LPOLESTR* names,UINT n,LCID,DISPID* ids)override{
-        const wchar_t* api[]={L"Refresh",L"GetState",L"Activate",L"Close",L"Save",L"NewDocument",L"ToggleGroup",L"ToggleVisible",L"RestoreWindows",L"ShowSettings",L"SetLocked",L"Reorder",L"SaveAll",L"CloseOther",L"OpenDocument",L"SetDark",L"SetIndependent",L"JoinTabs",L"DetachDocument",L"NewIndependentDocument",L"NewTabGroup",L"MoveToGroup",L"SetTabWidth",L"GetDiagnostics",L"Recover",L"ShowDiagnostics",L"ExportDiagnostics",L"ShowWidth",L"ChooseTabGroup",L"DropTab",L"SetAppearance",L"SetViewWidth",L"SetBarColor",L"ShowColor",L"GetRecentlyClosed",L"ReopenClosed",L"ClearRecentlyClosed",L"ResetFileSettings",L"ResetAllFileSettings",L"SyncSettings",L"ShowRecentlyClosed",L"SetThemeMode",L"SetFrameCloseAction",L"SetLanguage",L"GetLabel",L"RibbonLoaded",L"OpenManagementCenter",L"JoinOfficeGroup",L"LeaveOfficeGroup",L"ShowOfficeGroups",L"RenameCurrent"};
+        const wchar_t* api[]={L"Refresh",L"GetState",L"Activate",L"Close",L"Save",L"NewDocument",L"ToggleGroup",L"ToggleVisible",L"RestoreWindows",L"ShowSettings",L"SetLocked",L"Reorder",L"SaveAll",L"CloseOther",L"OpenDocument",L"SetDark",L"SetIndependent",L"JoinTabs",L"DetachDocument",L"NewIndependentDocument",L"NewTabGroup",L"MoveToGroup",L"SetTabWidth",L"GetDiagnostics",L"Recover",L"ShowDiagnostics",L"ExportDiagnostics",L"ShowWidth",L"ChooseTabGroup",L"DropTab",L"SetAppearance",L"SetViewWidth",L"SetBarColor",L"ShowColor",L"GetRecentlyClosed",L"ReopenClosed",L"ClearRecentlyClosed",L"ResetFileSettings",L"ResetAllFileSettings",L"SyncSettings",L"ShowRecentlyClosed",L"SetThemeMode",L"SetFrameCloseAction",L"SetLanguage",L"GetLabel",L"RibbonLoaded",L"OpenManagementCenter",L"JoinOfficeGroup",L"LeaveOfficeGroup",L"ShowOfficeGroups",L"RenameCurrent",L"GetImage"};
         if(!names||!ids)return E_POINTER;
         for(UINT i=0;i<n;i++){ids[i]=DISPID_UNKNOWN;for(size_t j=0;j<std::size(api);j++)if(!_wcsicmp(names[i],api[j]))ids[i]=(DISPID)j+1;if(ids[i]==DISPID_UNKNOWN)return DISP_E_UNKNOWNNAME;}return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Invoke(DISPID id,REFIID,LCID,WORD,DISPPARAMS* dp,VARIANT* result,EXCEPINFO*,UINT*)override{
-        if(result)VariantInit(result);auto s=session;if(!s||s->stopped)return E_UNEXPECTED;
+        if(result)VariantInit(result);
+        if(id==52){
+            if(!result)return E_POINTER;
+            if(!dp||dp->cArgs!=1)return DISP_E_BADPARAMCOUNT;
+            try{
+                Var argument;VariantCopy(&argument.v,&dp->rgvarg[0]);
+                auto control=argument.disp();auto name=prop(control.get(),L"Id").str();
+                Ptr<IPictureDisp> picture;HRESULT hr=ribbonimages::create(name,picture.out());
+                if(FAILED(hr))return hr;
+                result->vt=VT_DISPATCH;result->pdispVal=picture.get();result->pdispVal->AddRef();return S_OK;
+            }catch(const ComError& e){return e.hr;}catch(...){return E_FAIL;}
+        }
+        auto s=session;if(!s||s->stopped)return E_UNEXPECTED;
         auto arg=[&](UINT n)->Var{if(!dp||n>=dp->cArgs)throw ComError(DISP_E_BADPARAMCOUNT,L"Arguments");Var v;VariantCopy(&v.v,&dp->rgvarg[dp->cArgs-n-1]);return v;};
         auto booleanResult=[&](bool b){if(result){result->vt=VT_BOOL;result->boolVal=b?VARIANT_TRUE:VARIANT_FALSE;}};
         try{
@@ -97,8 +110,8 @@ public:
         if(!xml)return E_POINTER;
         const wchar_t* markup=LR"(<customUI onLoad="RibbonLoaded" xmlns="http://schemas.microsoft.com/office/2009/07/customui"><ribbon><tabs><tab id="ootTab" label="openOfficeTab">
 <group id="ootDocs" getLabel="GetLabel"><button id="ootNew" getLabel="GetLabel" size="large" imageMso="FileNew" onAction="NewDocument"/><button id="ootNewIndependent" getLabel="GetLabel" imageMso="WindowNew" onAction="NewIndependentDocument"/><button id="ootOpen" getLabel="GetLabel" imageMso="FileOpen" onAction="OpenDocument"/><button id="ootRename" getLabel="GetLabel" imageMso="FileSaveAs" onAction="RenameCurrent"/><button id="ootSave" getLabel="GetLabel" imageMso="FileSave" onAction="SaveAll"/><button id="ootRecent" getLabel="GetLabel" imageMso="FileOpenRecentFile" onAction="ShowRecentlyClosed"/></group>
-<group id="ootWindows" getLabel="GetLabel"><button id="ootShow" size="large" getLabel="GetLabel" imageMso="ViewSideBySide" onAction="ToggleVisible"/><button id="ootGroup" getLabel="GetLabel" onAction="ToggleGroup"/><button id="ootMixed" getLabel="GetLabel" onAction="ShowOfficeGroups"/><button id="ootDetach" getLabel="GetLabel" imageMso="WindowNew" onAction="DetachDocument"/><button id="ootJoin" getLabel="GetLabel" imageMso="WindowsSwitch" onAction="ChooseTabGroup"/><button id="ootRestore" getLabel="GetLabel" onAction="RestoreWindows"/></group>
-<group id="ootOptions" getLabel="GetLabel"><button id="ootCenter" size="large" getLabel="GetLabel" imageMso="ControlProperties" onAction="OpenManagementCenter"/><button id="ootWidth" getLabel="GetLabel" imageMso="ColumnWidth" onAction="ShowWidth"/><button id="ootSettings" getLabel="GetLabel" imageMso="ControlProperties" onAction="ShowSettings"/><button id="ootRefresh" getLabel="GetLabel" imageMso="RefreshAll" onAction="Refresh"/><button id="ootDiagnose" getLabel="GetLabel" imageMso="FileProperties" onAction="ShowDiagnostics"/><button id="ootExport" getLabel="GetLabel" imageMso="FileSaveAs" onAction="ExportDiagnostics"/><button id="ootRecover" getLabel="GetLabel" imageMso="ResetToDefault" onAction="Recover"/></group>
+<group id="ootWindows" getLabel="GetLabel"><button id="ootShow" size="large" getLabel="GetLabel" imageMso="ViewSideBySide" onAction="ToggleVisible"/><button id="ootGroup" getLabel="GetLabel" getImage="GetImage" onAction="ToggleGroup"/><button id="ootMixed" getLabel="GetLabel" getImage="GetImage" onAction="ShowOfficeGroups"/><button id="ootDetach" getLabel="GetLabel" imageMso="WindowNew" onAction="DetachDocument"/><button id="ootJoin" getLabel="GetLabel" imageMso="WindowsSwitch" onAction="ChooseTabGroup"/><button id="ootRestore" getLabel="GetLabel" getImage="GetImage" onAction="RestoreWindows"/></group>
+<group id="ootOptions" getLabel="GetLabel"><button id="ootCenter" size="large" getLabel="GetLabel" imageMso="ControlProperties" onAction="OpenManagementCenter"/><button id="ootWidth" getLabel="GetLabel" imageMso="ColumnWidth" onAction="ShowWidth"/><button id="ootSettings" getLabel="GetLabel" imageMso="ControlProperties" onAction="ShowSettings"/><button id="ootRefresh" getLabel="GetLabel" imageMso="RefreshAll" onAction="Refresh"/><button id="ootDiagnose" getLabel="GetLabel" imageMso="FileProperties" onAction="ShowDiagnostics"/><button id="ootExport" getLabel="GetLabel" imageMso="FileSaveAs" onAction="ExportDiagnostics"/><button id="ootRecover" getLabel="GetLabel" getImage="GetImage" onAction="Recover"/></group>
 </tab></tabs></ribbon></customUI>)";
         *xml=SysAllocString(markup);return *xml?S_OK:E_OUTOFMEMORY;
     }

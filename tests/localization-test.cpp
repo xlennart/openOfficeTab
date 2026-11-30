@@ -1,4 +1,5 @@
 #include "../src/model.h"
+#include <olectl.h>
 #include <cassert>
 #include <iostream>
 #include <set>
@@ -16,6 +17,18 @@ public:
         if(id==1){if(result){VariantInit(result);result->vt=VT_BSTR;result->bstrVal=SysAllocString(L"Word");}return S_OK;}
         if(id==2){invalidations++;return S_OK;}return DISP_E_MEMBERNOTFOUND;
     }
+};
+class RibbonControlDispatch final:public IDispatch {
+    ULONG refs=1;
+    std::wstring name;
+public:
+    explicit RibbonControlDispatch(const wchar_t* id):name(id){}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id,void** out)override{if(!out)return E_POINTER;*out=nullptr;if(id!=IID_IUnknown&&id!=IID_IDispatch)return E_NOINTERFACE;*out=this;AddRef();return S_OK;}
+    ULONG STDMETHODCALLTYPE AddRef()override{return ++refs;}
+    ULONG STDMETHODCALLTYPE Release()override{auto count=--refs;if(!count)delete this;return count;}
+    DISPATCH_STUBS
+    HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID,LPOLESTR* names,UINT,LCID,DISPID* ids)override{if(!wcscmp(*names,L"Id")){*ids=1;return S_OK;}return DISP_E_UNKNOWNNAME;}
+    HRESULT STDMETHODCALLTYPE Invoke(DISPID id,REFIID,LCID,WORD,DISPPARAMS*,VARIANT* result,EXCEPINFO*,UINT*)override{if(id!=1)return DISP_E_MEMBERNOTFOUND;if(!result)return E_POINTER;VariantInit(result);result->vt=VT_BSTR;result->bstrVal=SysAllocString(name.c_str());return S_OK;}
 };
 int wmain(){
     // Match the host's bounded retries for nonblocking persistence writes.
@@ -39,9 +52,32 @@ int wmain(){
         auto control=L"id=\""+std::wstring(entry.id)+L"\"";auto position=markup.find(control);assert(position!=std::wstring::npos);
         auto start=markup.rfind(L'<',position),end=markup.find(L'>',position);assert(start!=std::wstring::npos&&end!=std::wstring::npos);
         auto element=markup.substr(start,end-start);assert(element.find(L"getLabel=\"GetLabel\"")!=std::wstring::npos);
-        if(element.find(L"<button ")==0)assert(element.find(L"imageMso=\"")!=std::wstring::npos);
+        if(element.find(L"<button ")==0){
+            assert(element.find(L"imageMso=\"")!=std::wstring::npos||element.find(L"getImage=\"GetImage\"")!=std::wstring::npos);
+            auto action=element.find(L"onAction=\"");assert(action!=std::wstring::npos);action+=10;
+            auto finish=element.find(L'"',action);assert(finish!=std::wstring::npos);
+            auto callback=element.substr(action,finish-action);LPOLESTR name=callback.data();DISPID id=DISPID_UNKNOWN;
+            auto dispatch=ribbon.as<IDispatch>();assert(SUCCEEDED(dispatch->GetIDsOfNames(IID_NULL,&name,1,0,&id))&&id>0);
+        }
     }
     auto api=ribbon.as<IDispatch>();for(auto entry:{std::pair<const wchar_t*,DISPID>{L"SetLanguage",44},{L"GetLabel",45},{L"RibbonLoaded",46}}){LPOLESTR name=const_cast<LPOLESTR>(entry.first);DISPID id=0;assert(SUCCEEDED(api->GetIDsOfNames(IID_NULL,&name,1,0,&id))&&id==entry.second);}
+    LPOLESTR imageName=const_cast<LPOLESTR>(L"GetImage");DISPID imageId=0;
+    assert(SUCCEEDED(api->GetIDsOfNames(IID_NULL,&imageName,1,0,&imageId))&&imageId==52);
+    for(auto id:{L"ootGroup",L"ootMixed",L"ootRestore",L"ootRecover"}){
+        Ptr<RibbonControlDispatch> control(new RibbonControlDispatch(id),false);
+        Var argument(static_cast<IDispatch*>(control.get())),picture;
+        DISPPARAMS args{&argument.v,nullptr,1,0};
+        // The callback must work before OnConnection and own the returned bitmap.
+        assert(SUCCEEDED(api->Invoke(imageId,IID_NULL,0,DISPATCH_METHOD,&args,&picture.v,nullptr,nullptr)));
+        assert(picture.v.vt==VT_DISPATCH&&picture.v.pdispVal);
+        auto dispatch=picture.disp();auto image=dispatch.as<IPicture>();
+        SHORT type=0;OLE_HANDLE handle=0;LONG width=0,height=0;
+        assert(image&&SUCCEEDED(image->get_Type(&type))&&type==PICTYPE_BITMAP);
+        assert(SUCCEEDED(image->get_Handle(&handle))&&handle);
+        assert(SUCCEEDED(image->get_Width(&width))&&width>0&&SUCCEEDED(image->get_Height(&height))&&height>0);
+        BITMAP bitmap{};assert(GetObjectW((HGDIOBJ)(UINT_PTR)handle,sizeof(bitmap),&bitmap)==sizeof(bitmap)&&bitmap.bmWidth==32&&bitmap.bmHeight==32);
+    }
+    assert(api->Invoke(imageId,IID_NULL,0,DISPATCH_METHOD,nullptr,nullptr,nullptr,nullptr)==E_POINTER);
     wchar_t current[32768];GetCurrentDirectoryW(32768,current);std::wstring root=std::wstring(current)+L"\\localization-test-"+std::to_wstring(GetCurrentProcessId());CreateDirectoryW(root.c_str(),nullptr);
     Settings a,b;a.root=b.root=root;assert(a.load()&&b.load()&&a.language==0);
     a.language=2;assert(persisted([&]{return a.save();}));b.tabWidth=177;assert(persisted([&]{return b.save();}));assert(b.synchronize()&&b.language==2);
