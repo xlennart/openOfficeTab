@@ -1,12 +1,12 @@
 # 0.3.0-beta.3 验证记录 / Validation record
 
-发行准备中；最终双架构验收已完成，尚未公开。 / Final dual-architecture acceptance is complete; publication is pending.
+2026-11-30：已在 GitHub 与 CNB 同步公开，均为预发布版，正式 latest 保持 0.2.3。 / Published on GitHub and CNB on 2026-11-30 as a prerelease; stable latest remains 0.2.3.
 
 本轮修订范围是功能区图标兼容性及开发自动化清理，保留已有设置引导和混合组功能。下列结果绑定最终载荷；不使用 Beta.2 的不同 DLL 哈希声称本版实测通过。
 
 This update changes Ribbon icon compatibility and development automation cleanup, retaining the setup guide and mixed groups. Results below bind the final payloads. Beta.2 evidence for different DLL hashes does not establish acceptance of this build.
 
-## 最终候选载荷 / Final candidate payloads
+## 最终载荷 / Final payloads
 
 | File | SHA-256 |
 | --- | --- |
@@ -39,5 +39,18 @@ This update changes Ribbon icon compatibility and development automation cleanup
 - x86 Word/Excel icon captures were visually reviewed. PowerPoint Ribbon loading, selection and callbacks passed, but its GDI capture is black and is not counted as visual image acceptance or proof of locking/icon failure.
 - 两次混合组物理鼠标定位驱动失败保留；最终按 HWND 确认前台并使用生产命令验证窗口行为，不冒充物理点击/拖动或全部 DPI 手感。图标截图不公开上传本机账号界面；未开启 Office 加载项 UI 错误报告，不能用无弹窗证明所有版本兼容。
 - Two physical-pointer driver failures remain. The final mixed-group check verifies HWND foreground and production commands, without claiming physical click/drag or every-DPI usability. Screenshots containing local account UI stay private. Office add-in UI error reporting was not enabled; no dialog does not prove compatibility with every Office build.
-- 尚未创建或发布 Beta.3 发行记录；GitHub 与 CNB 连接及权限已确认，正式版保持 0.2.3。本轮不新增 OSS 对象、云反馈服务或费用。issue #9 在发布并通知复测后仍保持打开。
-- No Beta.3 release has been created/published. GitHub/CNB connectivity and access are confirmed; stable remains 0.2.3. No new OSS objects, cloud feedback services or costs are introduced. Issue #9 will remain open after release notification for reporter retesting.
+- 本轮不新增 OSS 对象、云反馈服务或费用，Beta 不触发官网稳定版部署。issue #9 保持打开，等待报告者原环境复测。
+- No new OSS objects, cloud feedback services or costs are introduced. This Beta does not deploy a new stable website. Issue #9 stays open for reporter retesting in the affected environment.
+
+## 公开发行核验 / Public release verification
+
+源码提交 `f8342dda868176cf8eb72782f6b6b21b400326a3`、标签 `v0.3.0-beta.3` 已同步两端，发行分支已合入 main。两端采用同字节 EXE、ZIP、SHA256SUMS.txt 和 Beta 签名清单；八次匿名附件下载全部核对大小及 SHA-256，两份清单均通过 RSA-SHA256 验签。EXE 5,063,168 字节，ZIP 2,977,758 字节。
+
+Source commit `f8342dda868176cf8eb72782f6b6b21b400326a3` and tag `v0.3.0-beta.3` are synchronized across both platforms, with the release branch merged into main. Both platforms serve identical EXE, ZIP, checksums and signed Beta metadata. All eight anonymous artifact downloads matched size/SHA-256, and both manifests passed RSA-SHA256 verification. EXE: 5,063,168 bytes; ZIP: 2,977,758 bytes.
+
+- [GitHub](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.3)
+- [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.0-beta.3)
+
+两端公开 latest 页面仍指向 `v0.2.3`。CNB 匿名 latest API 返回 401，未记作匿名 API 成功；公开下载与 latest 页面跳转已独立核验。 / Both public latest pages still resolve to `v0.2.3`. CNB's anonymous latest API returns 401 and is not recorded as API success; public downloads and the latest-page redirect were verified independently.
+
+最终客户端实际读取公开源：Stable 返回 0.2.3，Beta 返回 0.3.0-beta.3；当前已安装 Beta.3 时两通道均不触发降级或重复安装。issue #9 已发布下载及复测说明，保持打开。 / The final client reads Stable 0.2.3 and Beta 0.3.0-beta.3 from public sources; neither channel requests a downgrade or duplicate installation over the installed Beta.3. Issue #9 received the download/retest notice and remains open.
