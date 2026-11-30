@@ -38,5 +38,29 @@ int main(){
         std::vector<int> preferredWidths(count,120);auto fit=fitWidths(preferredWidths,budget,32);
         assert(total(fit)==std::min(120*count,budget));
     }
-    std::cout<<"Width bounds, title sizing, compression and 50-tab cases passed.\n";
+    for(int scale:{96,120,144,192,288}){
+        std::vector<int> many(30,120*scale/96);int room=678*scale/96,minimum=32*scale/96;
+        assert(rowCount(many,room,minimum,true,true)==2);
+        assert(rowCount(many,room,minimum,true,false)==1);
+        assert(rowCount(many,1318*scale/96,minimum,true,true)==1);
+        auto wrapped=arrange(many,room,minimum,true,2);assert(wrapped.size()==30);
+        int used[2]{};for(size_t i=0;i<wrapped.size();i++){auto slot=wrapped[i];assert(slot.width>=minimum&&slot.width<=many[i]);assert(slot.row==(i<15?0:1));used[slot.row]+=slot.width;}
+        assert(used[0]<=room&&used[1]<=room);
+        auto reclaimed=arrange(many,room,minimum,true,2,0,90*scale/96);int counts[2]{},lengths[2]{};
+        for(auto slot:reclaimed){counts[slot.row]++;lengths[slot.row]+=slot.width;}
+        assert(counts[0]==16&&counts[1]==14&&lengths[0]==room+90*scale/96&&lengths[1]==room);
+        assert(arrange(many,room,minimum,true,1).size()<30);
+        many.resize(90,120*scale/96);auto overflow=arrange(many,room,minimum,true,2);assert(overflow.size()==(size_t)(room/minimum*2));
+        assert(arrange(many,room,minimum,true,2,0,90*scale/96).size()==(size_t)((room+90*scale/96)/minimum+room/minimum));
+        assert(arrange(many,room,minimum,true,2,89).size()==1);
+    }
+    auto fixed=arrange({120,120,120,120,120},320,80,false,2);assert(fixed.size()==5&&fixed[2].row==1&&fixed[4].width==80);
+    assert(arrange({120},10,32,true,2).empty());
+    assert(fitPreferred({320,120,120},500,32,{true,false,false})==std::vector<int>({320,90,90}));
+    assert(fitPreferred({320,120,120},200,32,{true,false,false})==std::vector<int>({136,32,32}));
+    assert(rowCount({320,120,120,120,120},400,32,true,true,{true,false,false,false,false})==2);
+    std::vector<int> custom(30,120);custom[0]=320;custom[1]=80;std::vector<bool> manual(30,false);manual[0]=manual[1]=true;
+    auto preferredManual=arrange(custom,678,32,true,2,0,90,manual);
+    assert(preferredManual.size()==30&&preferredManual[0].width==320&&preferredManual[1].width==80&&preferredManual.back().row==1);
+    std::cout<<"Width bounds, dense compression, two-row capacity and DPI layout passed.\n";
 }

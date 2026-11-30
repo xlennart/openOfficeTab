@@ -25,7 +25,7 @@ int main(){
     for(unsigned long long id=1;id<=2;id++){auto v=std::make_shared<View>();v->id=id;v->title=L"Example";session->views.push_back(v);}
     session->activeId=1;session->groupActives[1]=1;
     Ptr<Tabs> tabs(new Tabs(),false);tabs->Bind(session.get(),nullptr);
-    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-40;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
+    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-80;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
     void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);auto old=SelectObject(dc,image);
     RECT bounds{0,0,720,40};auto paint=[&]{tabs->paint(dc,bounds);GdiFlush();};
     auto countAccent=[&](int top,int bottom,COLORREF expected=RGB(16,124,65)){int count=0;for(int y=top;y<bottom;y++)for(int x=24;x<100;x++)if(GetPixel(dc,x,y)==expected)count++;return count;};
@@ -81,20 +81,45 @@ int main(){
     bounds.right=400;paint(); // Establish a scrolled row before making room.
     bounds.right=1440;paint();
     std::set<unsigned long long> visible;
-    for(int x=0;x<1440;x++){auto id=tabs->at(POINT{x,20});if(id){visible.insert(id);assert(!tabs->closeAt(POINT{x,20}));assert(tabs->edgeAt(POINT{x,20})==0);}}
+    int narrowEdge=0;
+    for(int x=0;x<1440;x++){auto id=tabs->at(POINT{x,20});if(id){visible.insert(id);if(id>2)assert(!tabs->closeAt(POINT{x,20}));if(id==3)narrowEdge=x;}}
     assert(visible.size()==30&&*visible.begin()==1&&*visible.rbegin()==30);
     assert(session->views[0]->manualTabWidth==320&&session->views[1]->manualTabWidth==80);
+    assert(tabs->edgeAt(POINT{narrowEdge,20})==3); // A compact tab keeps its resize edge.
+    tabs->click(WM_LBUTTONDOWN,0,mouse(narrowEdge,20));tabs->click(WM_MOUSEMOVE,0,mouse(narrowEdge+100,20));tabs->click(WM_LBUTTONUP,0,mouse(narrowEdge+100,20));
+    assert(session->views[2]->manualTabWidth>=130&&session->activeId==30);paint();
+    int resizedPixels=0;for(int x=0;x<1440;x++)if(tabs->at(POINT{x,20})==3)resizedPixels++;
+    assert(resizedPixels>=127); // The drag changes the rendered width, not only a preference.
+    assert(session->setViewWidth(3,0));
     for(auto& view:session->views){view->mixedGroup=1;view->tabHost=(int)((view->id-1)%3);}
     session->views[0]->locked=true;session->views[1]->saved=false;
     for(int style:{0,1})for(int theme:{1,2}){
         session->settings.barStyle=style;session->settings.themeMode=theme;session->settings.dark=theme==2;
         bounds.right=1200;paint();visible.clear();
-        for(int x=0;x<1200;x++){auto id=tabs->at(POINT{x,20});if(id){visible.insert(id);assert(!tabs->closeAt(POINT{x,20}));assert(tabs->edgeAt(POINT{x,20})==0);}}
+        for(int x=0;x<1200;x++){auto id=tabs->at(POINT{x,20});if(id){visible.insert(id);if(id>2)assert(!tabs->closeAt(POINT{x,20}));}}
         assert(visible.size()==30);
     }
     session->settings.themeMode=1;session->settings.dark=false;bounds.right=1440;
+    assert(session->setViewWidth(1,0)&&session->setViewWidth(2,0));
+    for(int style:{0,1})for(int theme:{1,2})for(int position:{1,3}){
+        session->settings.barStyle=style;session->settings.themeMode=theme;session->settings.dark=theme==2;session->settings.position=position;
+        bounds={0,0,800,64};paint();visible.clear();std::set<unsigned long long> upper,lower;
+        for(int x=0;x<800;x++){auto a=tabs->at(POINT{x,16}),b=tabs->at(POINT{x,48});if(a)upper.insert(a);if(b)lower.insert(b);}
+        visible.insert(upper.begin(),upper.end());visible.insert(lower.begin(),lower.end());
+        assert(upper.size()==16&&lower.size()==14&&visible.size()==30);
+        assert(*upper.rbegin()<*lower.begin()); // Stable order across rows.
+        int bottomInk=0;COLORREF ink=theme==2?RGB(235,235,235):RGB(50,50,50);
+        for(int x=700;x<780;x++)for(int y=40;y<57;y++)if(GetPixel(dc,x,y)==ink)bottomInk++;
+        assert(tabs->at(POINT{760,16})!=0&&tabs->at(POINT{760,48})==0&&bottomInk>0); // Only the final row reserves controls.
+        assert(session->tabRows(nullptr,800)==2&&session->tabRows(nullptr,1440)==1);
+        // Before Office shrinks the pane, one row still owns the old full height.
+        session->settings.wrapTabs=false;paint();visible.clear();for(int x=0;x<800;x++){auto id=tabs->at(POINT{x,16});if(id)visible.insert(id);assert(tabs->at(POINT{x,48})==id);}
+        assert(visible.size()<30);session->settings.wrapTabs=true;
+    }
+    session->settings.themeMode=1;session->settings.dark=false;session->settings.position=1;session->settings.barStyle=1;bounds={0,0,1440,40};
+    assert(session->setViewWidth(1,320)&&session->setViewWidth(2,80));
     // Returning to a wide row restores the stored manual preference.
     session->views.resize(2);paint();assert(tabs->at(POINT{300,20})==1&&tabs->closeAt(POINT{320,20}));
     tabs->Bind(nullptr,nullptr);tabs.reset();session.reset();app.reset();SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);CoUninitialize();
-    std::cout<<"Appearance, pointer resizing and all 30 compact/mixed tab hit targets passed.\n";
+    std::cout<<"Appearance, resizing, dense and two-row mixed-tab hit targets passed.\n";
 }

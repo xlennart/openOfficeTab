@@ -349,7 +349,9 @@ void Session::syncPanes(){
             if(show&&!it->chrome&&it->initAttempts<50){it->initAttempts++;SetTimer(timer,2,20,nullptr);}
             else if(it->chrome)it->initAttempts=0;
             if(show&&control){
-                long desired=MulDiv(32,dpi(v->hwnd),96);
+                RECT bounds{};HWND native=it->control->NativeWindow();
+                {windowlayout::PhysicalCoordinates physical;GetWindowRect(native,&bounds);}
+                long desired=MulDiv(tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
                 // Respect an Office minimum instead of repeatedly fighting it.
                 if(it->requestedHeight!=desired){put(it->office.get(),L"Height",Var(desired));it->requestedHeight=desired;}
             }
