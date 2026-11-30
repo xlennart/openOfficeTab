@@ -216,6 +216,8 @@ Appearance changes redraw the add-in controls without rebuilding Office panes. O
 
 Use **… → Default tab width…** or **Tab width** on the ribbon to set 80–360 DIP. Widths scale with the display; title-based and compressed modes use the value as their upper limit. Cancelling leaves settings unchanged.
 
+**In development, not released:** Improved **Shrink to fit** can reduce crowded tabs to 32 DIP so more documents remain visible in one row. Manual widths become upper bounds while crowded and return when space permits. Narrow tabs hide their close button and resize grip; hover for the full name, or use middle-click / the context menu to close. Very narrow mixed tabs show the application icon. Scrolling and the document list remain available when even the minimum widths cannot fit. This change is not included in the published 0.3.0-beta.3.
+
 ### Diagnose and recover
 
 The ribbon offers **Loading diagnostics**, **Export sanitized diagnostics**, and **Recover tabs and windows**. Recovery rebuilds the add-in's own bar, shows tabs, and disables single-tab auto-hide while preserving documents, edits, group membership, order, and the single-taskbar preference.

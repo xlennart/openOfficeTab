@@ -35,6 +35,7 @@ public:
     void destroy();void paint(HDC dc,RECT rc);void click(UINT msg,WPARAM wp,LPARAM lp);
     unsigned long long at(POINT p)const;
     unsigned long long edgeAt(POINT p)const;
+    bool closeAt(POINT p)const;
     void finishResize(bool cancel);
     static LRESULT CALLBACK proc(HWND,UINT,WPARAM,LPARAM);
     HRESULT activate(HWND parent,LPCRECT rc,bool focus);

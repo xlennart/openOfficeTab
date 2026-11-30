@@ -3,9 +3,10 @@
 #include "../src/tab-color.h"
 #include <cassert>
 #include <iostream>
+#include <set>
 
 // No Office automation or visible windows: exercise the production GDI renderer
-// and pointer handling against two synthetic views.
+// and pointer handling against synthetic views, including a crowded 30-tab row.
 class FakeApplication final:public IDispatch {
     ULONG refs=1;
 public:
@@ -24,7 +25,7 @@ int main(){
     for(unsigned long long id=1;id<=2;id++){auto v=std::make_shared<View>();v->id=id;v->title=L"Example";session->views.push_back(v);}
     session->activeId=1;session->groupActives[1]=1;
     Ptr<Tabs> tabs(new Tabs(),false);tabs->Bind(session.get(),nullptr);
-    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=720;info.bmiHeader.biHeight=-40;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
+    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-40;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
     void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);auto old=SelectObject(dc,image);
     RECT bounds{0,0,720,40};auto paint=[&]{tabs->paint(dc,bounds);GdiFlush();};
     auto countAccent=[&](int top,int bottom,COLORREF expected=RGB(16,124,65)){int count=0;for(int y=top;y<bottom;y++)for(int x=24;x<100;x++)if(GetPixel(dc,x,y)==expected)count++;return count;};
@@ -73,6 +74,27 @@ int main(){
     assert(session->views[0]->manualTabWidth==360&&session->views[1]->manualTabWidth==0);
     assert(!session->setViewWidth(1,79)&&!session->setViewWidth(1,361)&&!session->setViewWidth(99,120));
     assert(session->setViewWidth(1,0));
+    session->views.clear();session->settings.widthMode=2;session->settings.tabWidth=120;
+    for(unsigned long long id=1;id<=30;id++){auto v=std::make_shared<View>();v->id=id;v->title=L"Document "+std::to_wstring(id);session->views.push_back(v);}
+    session->views[0]->manualTabWidth=320;session->views[1]->manualTabWidth=80;
+    session->activeId=30;session->groupActives[1]=30;
+    bounds.right=400;paint(); // Establish a scrolled row before making room.
+    bounds.right=1440;paint();
+    std::set<unsigned long long> visible;
+    for(int x=0;x<1440;x++){auto id=tabs->at(POINT{x,20});if(id){visible.insert(id);assert(!tabs->closeAt(POINT{x,20}));assert(tabs->edgeAt(POINT{x,20})==0);}}
+    assert(visible.size()==30&&*visible.begin()==1&&*visible.rbegin()==30);
+    assert(session->views[0]->manualTabWidth==320&&session->views[1]->manualTabWidth==80);
+    for(auto& view:session->views){view->mixedGroup=1;view->tabHost=(int)((view->id-1)%3);}
+    session->views[0]->locked=true;session->views[1]->saved=false;
+    for(int style:{0,1})for(int theme:{1,2}){
+        session->settings.barStyle=style;session->settings.themeMode=theme;session->settings.dark=theme==2;
+        bounds.right=1200;paint();visible.clear();
+        for(int x=0;x<1200;x++){auto id=tabs->at(POINT{x,20});if(id){visible.insert(id);assert(!tabs->closeAt(POINT{x,20}));assert(tabs->edgeAt(POINT{x,20})==0);}}
+        assert(visible.size()==30);
+    }
+    session->settings.themeMode=1;session->settings.dark=false;bounds.right=1440;
+    // Returning to a wide row restores the stored manual preference.
+    session->views.resize(2);paint();assert(tabs->at(POINT{300,20})==1&&tabs->closeAt(POINT{320,20}));
     tabs->Bind(nullptr,nullptr);tabs.reset();session.reset();app.reset();SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);CoUninitialize();
-    std::cout<<"Six appearance combinations, open edges, host color and individual pointer resizing passed.\n";
+    std::cout<<"Appearance, pointer resizing and all 30 compact/mixed tab hit targets passed.\n";
 }

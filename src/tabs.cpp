@@ -128,9 +128,13 @@ HRESULT Tabs::TranslateAccelerator(LPMSG m){
     return S_FALSE;
 }
 unsigned long long Tabs::at(POINT p)const{for(auto& x:hit)if(PtInRect(&x.second,p))return x.first;return 0;}
+static bool showsClose(const RECT& r,int scale){return r.right-r.left>=MulDiv(tablayout::closeMinWidth,scale,96);}
+bool Tabs::closeAt(POINT p)const{
+    int scale=dpi(hwnd);for(auto& x:hit)if(PtInRect(&x.second,p))return showsClose(x.second,scale)&&p.x>=x.second.right-MulDiv(32,scale,96);return false;
+}
 unsigned long long Tabs::edgeAt(POINT p)const{
     int grip=std::max(3,MulDiv(4,dpi(hwnd),96));
-    for(auto& x:hit){RECT r{x.second.right-grip,x.second.top,x.second.right+grip,x.second.bottom};if(PtInRect(&r,p))return x.first;}
+    for(auto& x:hit){if(!showsClose(x.second,dpi(hwnd)))continue;RECT r{x.second.right-grip,x.second.top,x.second.right+grip,x.second.bottom};if(PtInRect(&r,p))return x.first;}
     return 0;
 }
 void Tabs::finishResize(bool cancel){
@@ -204,12 +208,16 @@ void Tabs::paint(HDC target,RECT rc){
     if(session){
         auto views=session->tabViews(hostWindow);auto selectedId=session->displayedTabId(hostWindow);
         int paintedActive=0,paintedHover=0;
-        std::vector<int> widths;for(auto& v:views){SIZE textSize{};GetTextExtentPoint32W(d,v->title.c_str(),(int)v->title.size(),&textSize);int preferred=v->manualTabWidth?v->manualTabWidth:tablayout::preferred(session->settings.tabWidth,session->settings.widthMode,MulDiv(textSize.cx,96,scale),MulDiv(available,96,scale),(int)views.size());widths.push_back(MulDiv(preferred,scale,96));}
+        bool shrink=session->settings.widthMode==2;
+        std::vector<int> widths;for(auto& v:views){SIZE textSize{};GetTextExtentPoint32W(d,v->title.c_str(),(int)v->title.size(),&textSize);int preferred=v->manualTabWidth?v->manualTabWidth:tablayout::preferred(session->settings.tabWidth,shrink?0:session->settings.widthMode,MulDiv(textSize.cx,96,scale),MulDiv(available,96,scale),(int)views.size());widths.push_back(MulDiv(preferred,scale,96));}
+        int minimum=MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96);
+        if(shrink)widths=tablayout::fitWidths(std::move(widths),available,minimum);
+        long long totalWidth=0;for(int value:widths)totalWidth+=value;if(totalWidth<=available)offset=0;
         offset=std::clamp(offset,0,std::max(0,(int)views.size()-1));
         if(lastSelected!=selectedId){lastSelected=selectedId;for(int i=0;i<(int)views.size();i++)if(views[i]->id==selectedId){if(i<offset)offset=i;int total=0;for(int j=offset;j<=i;j++)total+=widths[j];while(total>available&&offset<i)total-=widths[offset++];break;}}
         int x=contentLeft;
         for(int i=offset;i<(int)views.size()&&x<contentRight;i++){
-            int tabW=widths[i];if(contentRight-x<MulDiv(tablayout::minWidth,scale,96))break;
+            int tabW=widths[i];if(contentRight-x<minimum)break;
             auto& v=views[i];RECT r{x,MulDiv(3,scale,96),std::min(contentRight,x+tabW-MulDiv(3,scale,96)),tabH-MulDiv(3,scale,96)};
             bool active=v->id==selectedId;
             if(active)++paintedActive;else if(v->id==hover)++paintedHover;
@@ -218,8 +226,9 @@ void Tabs::paint(HDC target,RECT rc){
             if(blended&&active)openTab(d,r,MulDiv(8,scale,96),tabColor,border,towardTop);
             else rounded(d,r,MulDiv(16,scale,96),tabColor,border,active);
             if(active&&session->settings.accentPosition!=2){int thick=std::max(2,MulDiv(2,scale,96));int y=session->settings.accentPosition==1?r.top+MulDiv(1,scale,96):r.bottom-thick-MulDiv(1,scale,96);RECT line{r.left+pad,y,r.right-pad,y+thick};HBRUSH b=CreateSolidBrush(accent);auto ob=SelectObject(d,b);auto op=SelectObject(d,GetStockObject(NULL_PEN));RoundRect(d,line.left,line.top,line.right,line.bottom,thick,thick);SelectObject(d,ob);SelectObject(d,op);DeleteObject(b);}
-            RECT label{r.left+pad,r.top,r.right-button,r.bottom-MulDiv(2,scale,96)};std::wstring title=std::wstring(v->locked?L"● ":L"")+(v->saved?L"":L"* ")+v->title;
-            if(v->mixedGroup){int box=MulDiv(22,scale,96),edge=MulDiv(16,scale,96),cy=(label.top+label.bottom)/2;RECT app{label.left,cy-box/2,label.left+box,cy-box/2+box};
+            bool showClose=showsClose(r,scale),iconOnly=v->mixedGroup&&r.right-r.left<MulDiv(56,scale,96);
+            RECT label{r.left+pad,r.top,r.right-(showClose?button:pad),r.bottom-MulDiv(2,scale,96)};std::wstring title=std::wstring(v->locked?L"● ":L"")+(v->saved?L"":L"* ")+v->title;
+            if(v->mixedGroup){int box=MulDiv(22,scale,96),edge=MulDiv(16,scale,96),cy=(label.top+label.bottom)/2,left=iconOnly?(r.left+r.right-box)/2:label.left;RECT app{left,cy-box/2,left+box,cy-box/2+box};
                 COLORREF brand=v->tabHost==0?RGB(24,90,189):v->tabHost==1?RGB(16,124,65):RGB(196,62,28);
                 rounded(d,app,MulDiv(6,scale,96),contrast?bg:dark?RGB(56,56,56):RGB(232,236,241),contrast?fg:tabColor,false);
                 HICON image=session->mixed?session->mixed->icon((unsigned)v->tabHost):nullptr;
@@ -227,10 +236,11 @@ void Tabs::paint(HDC target,RECT rc){
                 else text(d,v->tabHost==0?L"W":v->tabHost==1?L"X":L"P",app,contrast?fg:brand,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
                 label.left=app.right+MulDiv(6,scale,96);}
             COLORREF tabForeground=contrast?(active?GetSysColor(COLOR_HIGHLIGHTTEXT):fg):tabcolor::foreground(tabColor);
-            text(d,title,label,tabForeground);
-            RECT closer{r.right-button,r.top,r.right-MulDiv(4,scale,96),r.bottom};text(d,v->locked?L"●":L"×",closer,tabForeground,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            if(!iconOnly)text(d,title,label,tabForeground,DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|(showClose?DT_END_ELLIPSIS:0));
+            else if(v->locked||!v->saved){RECT mark{r.right-pad,r.top,r.right,r.top+MulDiv(12,scale,96)};text(d,v->locked?L"●":L"*",mark,tabForeground,DT_CENTER|DT_SINGLELINE|DT_NOPREFIX);}
+            if(showClose){RECT closer{r.right-button,r.top,r.right-MulDiv(4,scale,96),r.bottom};text(d,v->locked?L"●":L"×",closer,tabForeground,DT_CENTER|DT_VCENTER|DT_SINGLELINE);}
             POINT cursor{};GetCursorPos(&cursor);ScreenToClient(hwnd,&cursor);
-            if(v->id==resizing||(cursor.x>=r.right-MulDiv(4,scale,96)&&cursor.x<=r.right+MulDiv(4,scale,96)&&cursor.y>=r.top&&cursor.y<r.bottom)){RECT grip{r.right-std::max(1,MulDiv(1,scale,96)),r.top+pad,r.right+std::max(1,MulDiv(1,scale,96)),r.bottom-pad};fill(d,grip,accent);}
+            if(showClose&&(v->id==resizing||(cursor.x>=r.right-MulDiv(4,scale,96)&&cursor.x<=r.right+MulDiv(4,scale,96)&&cursor.y>=r.top&&cursor.y<r.bottom))){RECT grip{r.right-std::max(1,MulDiv(1,scale,96)),r.top+pad,r.right+std::max(1,MulDiv(1,scale,96)),r.bottom-pad};fill(d,grip,accent);}
             hit.push_back({v->id,r});x=std::min(contentRight,x+tabW);
         }
         auto grouped=session->activeTabId(hostWindow);
@@ -265,7 +275,7 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
     if(s->excelEditing()){
         // Capturing/focusing the tab control or ordinary Window.Activate can
         // interrupt Excel's in-progress cross-workbook reference selection.
-        if(msg==WM_LBUTTONDOWN){pressed=id;pressedClose=false;dragging=false;for(auto& x:hit)if(x.first==id&&p.x>=x.second.right-MulDiv(32,dpi(hwnd),96))pressed=0;return;}
+        if(msg==WM_LBUTTONDOWN){pressed=closeAt(p)?0:id;pressedClose=false;dragging=false;return;}
         if(msg==WM_LBUTTONUP){auto was=pressed;pressed=0;if(id&&id==was)s->activate(id,hostWindow);return;}
         return;
     }
@@ -275,9 +285,9 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
     }
     if(msg==WM_LBUTTONDOWN){auto edge=edgeAt(p);if(edge){auto v=s->find(edge);if(v){resizing=edge;resizeOriginalWidth=v->manualTabWidth;for(auto& x:hit)if(x.first==edge)resizeStartWidth=std::clamp(MulDiv(x.second.right-x.second.left+MulDiv(3,dpi(hwnd),96),96,dpi(hwnd)),tablayout::minWidth,tablayout::maxWidth);down=p;pressed=0;dragging=false;resizePreviousFocus=GetFocus();if(hwnd)SetFocus(hwnd);SetCapture(hwnd);SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));}return;}}
     if(msg==WM_LBUTTONUP&&resizing){finishResize(false);if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);return;}
-    if(msg==WM_MOUSEMOVE){if(hover!=id){hover=id;InvalidateRect(hwnd,nullptr,FALSE);}
+    if(msg==WM_MOUSEMOVE){if(hover!=id){hover=id;if(tooltip)SendMessageW(tooltip,TTM_UPDATE,0,0);InvalidateRect(hwnd,nullptr,FALSE);}
         if(pressed&&GetCapture()==hwnd&&(abs(p.x-down.x)>GetSystemMetrics(SM_CXDRAG)||abs(p.y-down.y)>GetSystemMetrics(SM_CYDRAG))&&!pressedClose){dragging=true;down=p;InvalidateRect(hwnd,nullptr,FALSE);}return;}
-    if(msg==WM_LBUTTONDOWN){pressed=id;down=p;pressedClose=false;for(auto& x:hit)if(x.first==id)pressedClose=p.x>=x.second.right-MulDiv(32,dpi(hwnd),96);if(id)SetCapture(hwnd);return;}
+    if(msg==WM_LBUTTONDOWN){pressed=id;down=p;pressedClose=closeAt(p);if(id)SetCapture(hwnd);return;}
     if(msg==WM_LBUTTONUP){auto was=pressed;bool moved=dragging,closeHit=pressedClose;pressed=0;dragging=false;if(GetCapture()==hwnd)ReleaseCapture();
         if(moved&&was){if(id){if(id!=was)s->reorder(was,id);}else{RECT client{};GetClientRect(display,&client);if(!PtInRect(&client,p)){POINT screen=p;ClientToScreen(display,&screen);s->drop(was,screen);}}}
         else if(id&&id==was){if(closeHit)s->close(id);else s->activate(id,hostWindow);}
@@ -297,7 +307,7 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(m==WM_PAINT){PAINTSTRUCT ps;HDC d=BeginPaint(w,&ps);if(!self->hwnd||w==self->hwnd){RECT rc;GetClientRect(w,&rc);self->paint(d,rc);}EndPaint(w,&ps);return 0;}
         if(m==WM_ERASEBKGND)return 1;
         if(m==WM_MOUSEACTIVATE&&self->session&&self->session->excelEditing())return MA_NOACTIVATE;
-        if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){InvalidateRect(w,nullptr,FALSE);return 0;}
+        if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){self->lastSelected=0;InvalidateRect(w,nullptr,FALSE);return 0;}
         if(m==WM_MOUSEWHEEL){self->offset=std::max(0,self->offset+(GET_WHEEL_DELTA_WPARAM(a)>0?-1:1));InvalidateRect(w,nullptr,FALSE);return 0;}
         if(m==WM_MOUSEMOVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_MBUTTONUP||m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){self->click(m,a,b);return 0;}
         if(m==WM_KEYDOWN){MSG msg{w,m,a,b};if(self->TranslateAccelerator(&msg)==S_OK)return 0;}

@@ -1,5 +1,13 @@
 # 验证记录
 
+## 开发中：密集标签压缩 / In development: dense tabs · 2026-11-30
+
+- 尚未发布，未改变 0.3.0-beta.3 的公开附件。自动压缩的渲染下限从 80 改为 32 DIP，手动配置范围仍为 80–360；窄标签不保留隐藏的关闭或调宽热区。 / Unreleased; published 0.3.0-beta.3 assets are unchanged. Shrink-to-fit rendering can reach 32 DIP while stored manual widths remain 80–360; narrow tabs have no hidden close or resize target.
+- x64 / x86 原生离线回归与 DLL 构建通过。新增用例覆盖 30 个标签、混合组、明暗及两种外观、手动宽度恢复、旧滚动位置重置和 96/120/144/192/288 DPI 的像素分配。日志保留于本机 `build/dense-tabs-native-{x64,x86}.log` 和 `build/dense-tabs-focused-{x64,x86}.log`。 / Both native suites and DLL builds passed. Added cases cover 30 tabs, mixed groups, light/dark and both styles, manual-width restoration, stale-scroll reset and pixel allocation at the listed DPIs. Local logs are retained at those paths.
+- 开发 DLL SHA-256：x64 `C42FDF8936017FCA8FE81AB11F82713D0929D81653D65AE9853B9985CA7C82D6`；x86 `4AF272E14FA93645D95CCFB62E7BAAA1A328C5B5EC6AC114E579D120B1BF4E1C`。 / Development DLL SHA-256 values are listed separately for each architecture.
+- 宿主机 Word 16.0.20527.20196 x64 已核对实际加载上述 DLL，并打开 30 份独立测试副本。真实窗口截图确认 30 个标签同时显示，computer-use 点击第二个标签后标题和选中状态一致。首轮按计算坐标发送窗口消息的检查在第二个目标不匹配，保留为失败，不算 30 次点击全部通过。用户试用窗口保留打开。 / Host Word loaded the matching DLL and opened 30 disposable copies. Actual window capture showed all 30 tabs; computer-use clicking the second tab matched its title and selection. The initial calculated window-message driver mismatched its second target; this failure is retained and does not count as 30 successful clicks. The trial remains open for user review.
+- 本轮没有完成 x86 Office 或 Excel / PowerPoint 的 30 文档实测，也没有发布新的安装器；离线绘图及分配检查不能替代这些验收。 / Thirty-document runtime coverage in x86 Office and Excel / PowerPoint, and a new installer release, remain outstanding. Offline rendering/allocation checks do not replace that acceptance.
+
 0.3.0-beta.3 的功能区图标修订、自动化清理及最终双架构结果见[本版记录](validation-v0.3.0-beta.3.md)。 / See the [0.3.0-beta.3 record](validation-v0.3.0-beta.3.md) for Ribbon icons, automation cleanup and final dual-architecture results.
 
 尚未发布的功能区图标兼容性修订及覆盖边界见[专项记录](ribbon-compatibility.md)。 / See the [Ribbon compatibility record](ribbon-compatibility.md) for the unpublished candidate and its test limits.

@@ -10,7 +10,7 @@ int main(){
     assert(preferred(200,1,100,500,1)==146);
     assert(preferred(200,1,500,500,1)==200);
     assert(preferred(200,2,500,500,5)==100);
-    assert(preferred(200,2,500,60,50)==80);
+    assert(preferred(200,2,500,60,50)==compactMinWidth);
     assert(preferred(120,2,100,1000,0)==120);
     for(int accent=0;accent<=2;accent++)for(int style=0;style<=1;style++)assert(validAppearance(accent,style));
     assert(!validAppearance(-1,0)&&!validAppearance(3,1)&&!validAppearance(1,2));
@@ -18,7 +18,25 @@ int main(){
     assert(resized(120,-1000,96)==minWidth&&resized(120,1000,96)==maxWidth);
     assert(resized(120,0,192)==120);
     for(int width=80;width<=360;width++)for(int mode=0;mode<3;mode++)for(int count=1;count<=50;count++){
-        int value=preferred(width,mode,count*20,800,count);assert(value>=80&&value<=width);
+        int value=preferred(width,mode,count*20,800,count);assert(value>=(mode==2?compactMinWidth:minWidth)&&value<=width);
+    }
+    auto total=[](const std::vector<int>& values){int sum=0;for(int value:values)sum+=value;return sum;};
+    // Thirty documents must fit a desktop row, including previously manual widths.
+    std::vector<int> caps(30,120);caps[0]=360;caps[1]=80;
+    for(int scale:{96,120,144,192,288}){
+        auto physical=caps;for(auto& cap:physical)cap=cap*scale/96;
+        int budget=1318*scale/96,minimum=compactMinWidth*scale/96;
+        auto fit=fitWidths(physical,budget,minimum);assert(fit.size()==30&&total(fit)==budget);
+        for(size_t i=0;i<fit.size();i++)assert(fit[i]>=minimum&&fit[i]<=physical[i]);
+        assert(fitWidths(physical,20000,minimum)==physical);
+    }
+    assert(fitWidths({360,120,120,120,120},800,32)==std::vector<int>({320,120,120,120,120}));
+    assert(fitWidths({},0,32).empty());
+    assert(fitWidths({120,120},10,32)==std::vector<int>({32,32}));
+    assert(fitWidths({120,120},-1,32)==std::vector<int>({32,32}));
+    for(int count=1;count<=100;count++)for(int budget=32*count;budget<=32*count+450;budget+=17){
+        std::vector<int> preferredWidths(count,120);auto fit=fitWidths(preferredWidths,budget,32);
+        assert(total(fit)==std::min(120*count,budget));
     }
     std::cout<<"Width bounds, title sizing, compression and 50-tab cases passed.\n";
 }
