@@ -1,6 +1,6 @@
 # 0.3.0-beta.4 验证记录 / Validation record
 
-2026-12-01：双架构实机矩阵及用户 40 文档人工验收已完成，正在准备双平台预发布。 / Dual-architecture runtime acceptance and the user's forty-document trial are complete; dual-platform prerelease preparation is underway.
+2026-12-01：已在 GitHub 与 CNB 同步公开为预发布版，正式 latest 保持 0.2.3。 / Published on GitHub and CNB as a prerelease; stable latest remains 0.2.3.
 
 ## 载荷 / Payloads
 
@@ -43,3 +43,20 @@ EXE 5,094,912 bytes; ZIP 3,014,330 bytes. The Beta manifest binds the EXE versio
 - Center layout/language/interaction acceptance is separate from Office runtime. Captures containing Office account UI stay local. Office add-in UI error reporting is not enabled; no dialog does not establish compatibility with every Office version.
 - 未新增 OSS 对象或云反馈服务；本轮 Beta 不部署官网稳定版。issue #9 的报告者确认 Beta.3 无问题，已回复感谢并关闭；#8、#10 仍等待信息。
 - No new OSS objects or cloud feedback services are introduced; this Beta does not deploy a stable website. Issue #9 was acknowledged and closed following the reporter's confirmation that Beta.3 works. Issues #8 and #10 still await information.
+
+## 公开发行及后续检查 / Public release and follow-up checks
+
+源码提交 `1573a0059867386942e6ad19107061c386f61a61`、标签 `v0.3.0-beta.4` 已同步两端，发行分支已快进合入 main。两个平台共八次匿名完整附件下载的大小与 SHA-256 全部匹配，两份 Beta 清单通过 RSA-SHA256 验签；两端正文与四附件在草稿阶段也已逐件核对。CNB 匿名 latest API 返回 401，不计作 API 成功；两端公开 latest 页面均仍指向 0.2.3。
+
+Source commit `1573a0059867386942e6ad19107061c386f61a61` and tag `v0.3.0-beta.4` are synchronized across both platforms, with the branch fast-forwarded into main. All eight full anonymous asset downloads matched size/SHA-256 and both Beta manifests passed RSA-SHA256 verification. Draft notes and all four assets matched on both platforms. CNB's anonymous latest API returns 401 and is not counted as API success; both public latest pages remain on 0.2.3.
+
+- [GitHub release](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.4)
+- [CNB release](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.0-beta.4)
+
+发布后的生产客户端通道核验遇到本机网络出口的 GitHub 匿名 API 额度耗尽（HTTP 403、remaining=0），Beta 发现暂退回稳定版 0.2.3；直接连接在本机不可达。这不是通道已通过的证据，自动发现依赖网络/API 可用性。匿名版本附件、签名均已验证，可从发行页直接下载；没有把凭据加入客户端，也没有更改系统代理。正式通道仍不被 Beta 升级。
+
+The post-publication production-client check hit GitHub's anonymous API limit on the local network egress (HTTP 403, remaining=0); Beta discovery fell back to stable 0.2.3. Direct connectivity was unavailable locally. This is not a passed channel-discovery check: discovery depends on network/API availability. Anonymous versioned assets and signatures passed, and release-page downloads remain available. No credentials were added to the client and no system proxy was changed. Stable users are not upgraded to a Beta.
+
+标签提交的 CI 在原生词条覆盖检查失败，原因是“文档列表”的短提示缺少英文词条；不是合并冲突。本机可复现。main 的后续提交补上 `Document list`，保持检查严格，未修改原标签或已发布附件。Beta.4 的英文界面中该短提示仍会回退中文，修订源码不冒充已发布载荷。后续 main 的 CI 结果见 [Actions](https://github.com/xlennart/openOfficeTab/actions)。
+
+CI for the tagged commit failed native catalog coverage because the short document-list tooltip lacked an English entry; this was not a merge conflict and reproduced locally. A follow-up main commit adds `Document list`, preserving strict coverage checks and leaving the original tag/assets immutable. That short tooltip still falls back to Chinese in the published Beta.4 English UI; the source fix is not represented as part of the published payload. See [Actions](https://github.com/xlennart/openOfficeTab/actions) for subsequent main checks.

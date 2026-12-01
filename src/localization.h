@@ -44,6 +44,7 @@ inline constexpr Entry entries[]={
     {L"请输入 6 位十六进制颜色，例如 #F0F0F0。",L"Enter a six-digit hexadecimal color, such as #F0F0F0."},
     {L"标签宽度",L"Tab width"},
     {L"标签过多时自动换行",L"Wrap overflowing tabs to multiple rows"},
+    {L"文档列表",L"Document list"},
     {L"文档列表\n在标签栏滚动鼠标滚轮，可查看其他文档标签。",L"Document list\nScroll the mouse wheel over the tab bar to reveal more document tabs."},
     {L"固定宽度",L"Fixed width"},
     {L"按标题长度（上述宽度为上限）",L"Fit title (up to the width above)"},
