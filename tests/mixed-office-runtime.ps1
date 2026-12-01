@@ -40,6 +40,23 @@ public static class MixedProbe {
  [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr w,out uint color,out byte alpha,out uint flags);
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr w);
+ [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+ [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
+ [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
+ [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+ [StructLayout(LayoutKind.Sequential)]struct Point {public int X,Y;}
+ public static void EstablishForeground(long w,int pid){
+  if(Pid(w)!=pid)throw new Exception("Stale fixture before native focus input");
+  var old=SetThreadDpiAwarenessContext(new IntPtr(-4));var window=new IntPtr(w);
+  try{
+   SetWindowPos(window,new IntPtr(-1),0,0,0,0,0x13);
+   Rect r;if(!GetWindowRect(window,out r))throw new Exception("Owned fixture bounds unavailable");
+   var p=new Point{X=(r.L+r.R)/2,Y=r.T+(int)(12*GetDpiForWindow(window)/96)};
+   if(GetAncestor(WindowFromPoint(p),2)!=window)throw new Exception("Owned fixture is occluded; native focus input withheld");
+   SetCursorPos(p.X,p.Y);mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
+  }finally{SetWindowPos(window,new IntPtr(-2),0,0,0,0,0x13);if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
+ }
  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int width,int height,uint flags);
  public static bool Move(long w,int x,int y,int width,int height){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));try{return SetWindowPos(new IntPtr(w),IntPtr.Zero,x,y,width,height,0x14);}finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}}
@@ -98,7 +115,7 @@ try{
  $initial=Read-State $apis[$initialIndex]
  [MixedProbe]::Front([long]$initial.views[0].hwnd,[int]$pids[$initialIndex].Pid);Start-Sleep -Milliseconds 300
  if([MixedProbe]::GetForegroundWindow().ToInt64() -ne [long]$initial.views[0].hwnd){
-  [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$initial.views[0].hwnd).SetFocus();Start-Sleep -Milliseconds 300
+  [MixedProbe]::EstablishForeground([long]$initial.views[0].hwnd,[int]$pids[$initialIndex].Pid);Start-Sleep -Milliseconds 300
  }
  Assert-True ([MixedProbe]::GetForegroundWindow().ToInt64() -eq [long]$initial.views[0].hwnd) 'Driver blocked: initial fixture foreground unavailable'
  for($i=0;$i -lt 3;$i++){
@@ -124,6 +141,15 @@ try{
  foreach($api in $apis){$state=Read-State $api;Assert-True ([MixedProbe]::IsZoomed([IntPtr][long]$state.views[0].hwnd)) 'Maximize did not follow selected window';Assert-True (([MixedProbe]::Bounds([long]$state.views[0].hwnd) -join ',') -eq ($maxBounds -join ',')) 'Maximized group bounds differ'}
  [MixedProbe]::PostMessage([IntPtr][long]$active.views[0].hwnd,0x112,[IntPtr]0xF120,[IntPtr]::Zero)|Out-Null
  Start-Sleep -Milliseconds 700
+ # Cross-process Office restores settle asynchronously. Wait for all three
+ # roots to leave maximized state before issuing the next native move.
+ $restoreUntil=[DateTime]::UtcNow.AddSeconds(6)
+ do{
+  $restored=@(foreach($api in $apis){$frame=Read-State $api;[MixedProbe]::IsZoomed([IntPtr][long]$frame.views[0].hwnd)})
+  if(@($restored|Where-Object {$_}).Count -eq 0){break}
+  Start-Sleep -Milliseconds 150
+ }while([DateTime]::UtcNow -lt $restoreUntil)
+ Assert-True (@($restored|Where-Object {$_}).Count -eq 0) 'Restore did not settle across all group windows'
  $slot=[MixedProbe]::Bounds([long]$active.views[0].hwnd)
  Assert-True ([MixedProbe]::Move([long]$active.views[0].hwnd,($slot[0]+24),($slot[1]+24),($slot[2]-$slot[0]),($slot[3]-$slot[1]))) 'Test window move failed'
  Start-Sleep -Milliseconds 900
@@ -144,7 +170,7 @@ try{
 finally{
  if($errorText){
   try{
-   $front=[MixedProbe]::GetForegroundWindow().ToInt64();$frames=@(foreach($api in $apis){$s=Read-State $api;@{host=$s.host;hwnd=$s.views[0].hwnd;iconic=[MixedProbe]::IsIconic([IntPtr][long]$s.views[0].hwnd);enabled=[MixedProbe]::IsWindowEnabled([IntPtr][long]$s.views[0].hwnd);concealed=[MixedProbe]::Concealed([long]$s.views[0].hwnd)}})
+   $front=[MixedProbe]::GetForegroundWindow().ToInt64();$frames=@(foreach($api in $apis){$s=Read-State $api;@{host=$s.host;hwnd=$s.views[0].hwnd;zoomed=[MixedProbe]::IsZoomed([IntPtr][long]$s.views[0].hwnd);bounds=[MixedProbe]::Bounds([long]$s.views[0].hwnd);iconic=[MixedProbe]::IsIconic([IntPtr][long]$s.views[0].hwnd);enabled=[MixedProbe]::IsWindowEnabled([IntPtr][long]$s.views[0].hwnd);concealed=[MixedProbe]::Concealed([long]$s.views[0].hwnd)}})
    @{foreground=$front;foregroundPid=[MixedProbe]::Pid($front);driverSession=(Get-Process -Id $PID).SessionId;frames=$frames}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $run 'failure-state.json') -Encoding UTF8
    Add-Type -AssemblyName System.Drawing,System.Windows.Forms
    $rect=[Windows.Forms.SystemInformation]::VirtualScreen;$bitmap=[Drawing.Bitmap]::new($rect.Width,$rect.Height);$graphics=[Drawing.Graphics]::FromImage($bitmap)
@@ -165,7 +191,7 @@ finally{
  $cleanup|ConvertTo-Json -Depth 4|Set-Content (Join-Path $run 'cleanup.json') -Encoding UTF8
  foreach($entry in $registry){$key=$hkcu.OpenSubKey($entry.Key,$true);try{if($key.GetValue('') -eq $candidate){$key.SetValue('',$entry.Before)}else{$errorText='Concurrent registration change; original registration was not overwritten'}}finally{$key.Dispose()}}
  $hkcu.Dispose()
- @{status=$(if($errorText){'failed'}else{'passed'});error=$errorText;architecture=$Architecture;dllSha256=$hash;processes=$pids;checks=$results;scope='command-driven join and HWND foreground; no physical click/drag or modal-save acceptance'}|ConvertTo-Json -Depth 8|Set-Content (Join-Path $run 'result.json') -Encoding UTF8
+ @{status=$(if($errorText){'failed'}else{'passed'});error=$errorText;architecture=$Architecture;dllSha256=$hash;processes=$pids;checks=$results;scope='owned native input establishes initial focus; subsequent command-driven join/switch/window checks; no physical drag or modal-save acceptance'}|ConvertTo-Json -Depth 8|Set-Content (Join-Path $run 'result.json') -Encoding UTF8
 }
 Write-Output $run
 if($errorText){throw $errorText}

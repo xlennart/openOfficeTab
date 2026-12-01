@@ -348,5 +348,15 @@
   "所选通道版本：{version}。": "Selected channel release: {version}.",
   "支持项目": "Support the project",
   "爱发电赞助": "Sponsor on Afdian",
-  "OSS 备用镜像": "OSS fallback mirror"
+  "OSS 备用镜像": "OSS fallback mirror",
+  "标签过多时": "Tab overflow",
+  "自动换行（最多两行）": "Wrap to two rows",
+  "单行滚动": "Scroll in one row",
+  "自动多行": "Wrap to multiple rows",
+  "最多显示行数": "Maximum rows",
+  "2 行": "2 rows",
+  "3 行": "3 rows",
+  "4 行（推荐）": "4 rows (recommended)",
+  "5 行": "5 rows",
+  "6 行": "6 rows"
 }

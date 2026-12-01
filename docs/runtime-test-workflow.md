@@ -64,3 +64,13 @@ A normal file launch can also restore an older Word recovery document. Preserve 
 `tests/office-automation-cleanup-runtime.ps1` 在真实 Office 注入客户端异常，验证三宿主空进程退出、错误启动时间保护，以及未保存 Word 文档的保留和随后自有试件的正常关闭。它随固定 x86 QA 包传入客机。相关修订仅影响开发验证，不修改插件 DLL 或已发布安装包。
 
 `tests/office-automation-cleanup-runtime.ps1` injects client failures in real Office and checks three-host empty-process exit, mismatched-start-time protection, and preservation followed by owned cleanup of an unsaved Word fixture. It travels in the fixed x86 QA package. These changes affect development validation, not the add-in DLL or published installers.
+
+## Dense tab regression / 密集标签回归
+
+Run `tests/dense-tabs-process-runtime.ps1` per Office host and architecture. The child creates unique saved fixture copies, checks three/four reserved rows, switches a final-row tab and verifies manual width. The parent checks Office exit after the automation client releases all references. Sixteen files form the normal matrix; `-DocumentCount 40` is a focused compression stress check. Never reuse a failed result as a pass.
+
+分别按宿主和位数运行 `tests/dense-tabs-process-runtime.ps1`。子进程创建唯一目录中的已保存副本，检查三行、四行预留空间、末行标签切换及手动宽度；父进程等待自动化客户端释放引用后独立核对 Office 退出。常规矩阵使用 16 份，`-DocumentCount 40` 用于专项压缩压力测试；失败证据保留。
+
+The default input driver sends bounded synchronous messages to the identified fixture tab HWND and populates native hit rectangles even if the window is occluded. It does not prove physical mouse input or foreground acceptance. The driver first establishes foreground only through a PID- and fixture-root-checked caption input when needed; an already-owned foreground is reused. Optional `-PhysicalInput` withholds clicks when hit testing finds another root. Keep driver failures and runtime behavior distinct. Guest operation IDs additionally prevent stale preflight/recovery reports within one job from satisfying a new operation.
+
+默认驱动向已识别的试件标签 HWND 发送有超时保护的同步消息，并在被遮挡时刷新原生命中区域；这不证明物理鼠标和前台验收。驱动仅在需要时通过核对 PID 和试件根窗口的标题栏输入建立前台，已有自有前台直接复用。可选 `-PhysicalInput` 在命中其他根窗口时停止点击。驱动失败和产品行为分别记录。客机 operationId 还用于防止同一 job 内旧预检或恢复回执冒充本次操作结果。

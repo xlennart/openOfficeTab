@@ -1,6 +1,7 @@
 #pragma once
 #include "com.h"
 #include "diagnostic-trace.h"
+#include "layout.h"
 
 namespace windowlayout {
 // WINDOWPLACEMENT keeps the pre-snap restore rectangle on some Windows builds.
@@ -63,13 +64,38 @@ inline bool ribbonInitializing(HWND host){
     // force it open or change a user's preferred display mode.
     return check.initializing;
 }
-inline bool reserveFrame(HWND frame,HWND ole,HWND host){
-    if(!frame||!ole||!host||!IsWindow(frame)||!IsWindow(ole)||frame==host||!IsChild(frame,ole)||GetAncestor(frame,GA_ROOT)!=host)return false;
+// Resolve the real horizontal CTP through our OLE ancestry. A small,
+// direct MsoWorkPane is Office's temporary parking host, not a tab strip.
+inline HWND paneFrame(HWND ole,HWND host){
+    bool content=false;
+    for(HWND parent=GetParent(ole);parent&&parent!=host;parent=GetParent(parent)){
+        wchar_t name[128]{};GetClassNameW(parent,name,128);
+        if(!_wcsicmp(name,L"MsoWorkPane"))content=true;
+        if(content&&!_wcsicmp(name,L"MsoCommandBar"))return parent;
+    }
+    return nullptr;
+}
+inline bool parkedOle(HWND ole,HWND host){
+    if(GetAncestor(ole,GA_ROOT)!=host||paneFrame(ole,host))return false;
+    PhysicalCoordinates coordinates;
+    for(HWND parent=GetParent(ole);parent&&parent!=host;parent=GetParent(parent)){
+        wchar_t name[128]{};GetClassNameW(parent,name,128);
+        if(!_wcsicmp(name,L"MsoWorkPane")){
+            RECT bounds{};int limit=MulDiv(96,dpi(parent),96);
+            return GetWindowRect(parent,&bounds)&&bounds.right>bounds.left&&bounds.bottom>bounds.top&&bounds.right-bounds.left<=limit&&bounds.bottom-bounds.top<=limit;
+        }
+    }
+    return false;
+}
+// previouslyOwned is reserved for a frame already mounted through a verified
+// ancestry and tracked by PaneChrome's WM_NCDESTROY hook. Never use it to adopt
+// a new frame. Parking may temporarily detach OLE while that frame still lives.
+inline bool reserveFrame(HWND frame,HWND ole,HWND host,bool previouslyOwned=false){
+    if(!frame||!ole||!host||!IsWindow(frame)||!IsWindow(ole)||frame==host||GetAncestor(frame,GA_ROOT)!=host)return false;
     wchar_t name[128]{};GetClassNameW(frame,name,128);if(_wcsicmp(name,L"MsoCommandBar"))return false;
-    PhysicalCoordinates context;RECT bounds{};
-    // Ribbon and status bars use the same MsoCommandBar/MsoWorkPane classes.
-    // Only compact our short CTP strip, never a large/shared Office toolbar.
-    return GetWindowRect(frame,&bounds)&&bounds.right>bounds.left&&bounds.bottom>bounds.top&&bounds.bottom-bounds.top<=MulDiv(96,dpi(frame),96);
+    if(paneFrame(ole,host)!=frame&&!(previouslyOwned&&parkedOle(ole,host)))return false;
+    PhysicalCoordinates context;RECT bounds{},client{};
+    return GetWindowRect(frame,&bounds)&&GetClientRect(host,&client)&&bounds.right-bounds.left>=(client.right-client.left)*3/4&&bounds.bottom>bounds.top&&bounds.bottom-bounds.top<=MulDiv(tablayout::rowHeight*(tablayout::maxRowsLimit+1),dpi(frame),96);
 }
 inline bool seamBounds(const RECT& reserved,const RECT& ribbon,int scale,RECT& result){
     int edge=std::max(1,MulDiv(3,scale,96));

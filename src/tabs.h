@@ -18,6 +18,8 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     std::vector<std::pair<unsigned long long,RECT>> hit;
     RECT addRect{},listRect{},settingsRect{};
     unsigned long long pressed=0,hover=0;
+    int hoverButton=0;
+    bool hasOverflow=false;
     POINT down{};
     bool dragging=false,pressedClose=false;
     unsigned long long resizing=0;
@@ -36,6 +38,7 @@ public:
     unsigned long long at(POINT p)const;
     unsigned long long edgeAt(POINT p)const;
     bool closeAt(POINT p)const;
+    std::wstring hintAt(POINT p)const;
     void finishResize(bool cancel);
     static LRESULT CALLBACK proc(HWND,UINT,WPARAM,LPARAM);
     HRESULT activate(HWND parent,LPCRECT rc,bool focus);

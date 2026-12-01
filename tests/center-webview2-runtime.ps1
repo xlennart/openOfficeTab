@@ -33,7 +33,7 @@ try{
  $record.exeSha256=(Get-FileHash $center).Hash;if($record.exeSha256 -ne (Get-FileHash $expected).Hash){throw 'Installed center does not match this candidate.'}
  $record.officeArchitecture=[OpenOfficeTab.Desktop.Api]::OfficeArchitecture()
  $record.dllHashes=@(foreach($architecture in 'x64','x86'){@{architecture=$architecture;sha256=(Get-FileHash (Join-Path $root "dist/$architecture/openOfficetab.dll")).Hash}})
- $original=Get-OotPreferences;$originalLanguage=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json).mode
+ $original=Get-OotPreferences;$originalAppearance=(Get-OotState).appearance;$originalLanguage=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json).mode
  $record.sleepPolicy=(& powercfg.exe /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE|Out-String)
  $awake=[CenterRuntimeWindow]::SetThreadExecutionState(2147483651);if(-not $awake){throw 'Failed to hold the test job awake.'}
  $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0);$listener.Start();$port=$listener.LocalEndpoint.Port;$listener.Stop();$record.cdpPort=$port
@@ -53,7 +53,7 @@ try{
  if(-not $ready){$record.webviewProcesses=@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -OperationTimeoutSec 5|Where-Object {$_.ParentProcessId -eq $app.Id -or ($_.CommandLine -and $_.CommandLine.Contains($jobRoot))}|ForEach-Object {@{pid=$_.ProcessId;parent=$_.ParentProcessId;testProfile=($_.CommandLine -and $_.CommandLine.Contains($jobRoot));debugArgument=($_.CommandLine -match '--remote-debugging-port=');version=[Diagnostics.FileVersionInfo]::GetVersionInfo($_.ExecutablePath).FileVersion}});throw 'Test-only CDP endpoint did not become ready.'}
  $record.cdpLoopbackOnly=$true;$app.Refresh();$record.dpi=[CenterRuntimeWindow]::GetDpiForWindow($app.MainWindowHandle)
  $node=[Diagnostics.ProcessStartInfo]::new($NodeExecutable);$node.UseShellExecute=$false;$node.CreateNoWindow=$true;$node.RedirectStandardOutput=$true;$node.RedirectStandardError=$true
- $node.Arguments=(@((Join-Path $PSScriptRoot 'center-webview2-runtime.cjs'),([IO.Path]::GetFullPath($PlaywrightModule)),[string]$port,$jobRoot,$JobId,'0.3.0-beta.3')|ForEach-Object {'"'+$_+'"'}) -join ' '
+ $node.Arguments=(@((Join-Path $PSScriptRoot 'center-webview2-runtime.cjs'),([IO.Path]::GetFullPath($PlaywrightModule)),[string]$port,$jobRoot,$JobId,'0.3.0-beta.4')|ForEach-Object {'"'+$_+'"'}) -join ' '
  $driver=[Diagnostics.Process]::Start($node);$stdout=$driver.StandardOutput.ReadToEndAsync();$stderr=$driver.StandardError.ReadToEndAsync()
  $resized=$false;$deadline=[DateTime]::UtcNow.AddSeconds(240)
  while(-not $driver.HasExited -and [DateTime]::UtcNow -lt $deadline){
@@ -74,6 +74,7 @@ try{
 }catch{$record.status=if([string]$_ -like '*BLOCKED:*'){'blocked'}else{'failed'};$record.error=[string]$_;throw}
 finally{
  if($driver -and -not $driver.HasExited){$driver.Kill();$driver.WaitForExit()}
+ if($originalAppearance){try{[void](Invoke-OotDesktopAction appearance ([pscustomobject]@{changes=[pscustomobject]@{wrapTabs=$originalAppearance.wrapTabs;maxTabRows=$originalAppearance.maxTabRows}}))}catch{$record.status='failed';$record.cleanupError=[string]$_}}
  if($original){try{[void](Invoke-OotDesktopAction preferences $original);[void](Invoke-OotDesktopAction language @{mode=[int]$originalLanguage});$record.preferencesRestored=$true}catch{$record.status='failed';$record.cleanupError=[string]$_}}
  if($app -and -not $app.HasExited){if(-not $app.CloseMainWindow() -or -not $app.WaitForExit(30000)){$record.status='failed';$record.cleanupError='Owned center did not exit normally.'}}
  $profile=Join-Path $jobRoot 'webview-profile'

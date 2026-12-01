@@ -6,7 +6,7 @@ const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,name==='service'?{...args,request:{...args.request,language:currentLocale()}}:name==='export_diagnostics'?{...args,language:currentLocale()}:args);
 const frame=window.__TAURI__.window.getCurrentWindow();
-const defaults={theme:'auto',style:'open',width:120,widthMode:'shrink',autoHide:false,doubleClose:false};
+const defaults={theme:'auto',style:'open',width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false};
 const state={route:'installer',host:'Word',active:1,...defaults};
 const files={Word:['项目计划.docx','会议纪要.docx','调研笔记.docx'],Excel:['年度预算.xlsx','采购清单.xlsx','项目统计.xlsx'],PowerPoint:['项目汇报.pptx','研究展示.pptx','团队介绍.pptx']};
 const colors={Word:'#235bb4',Excel:'#107c41',PowerPoint:'#c43b1c'};
@@ -72,16 +72,16 @@ function route(name){
  toast('');if(name==='repair')void diagnostics();
 }
 function renderPreview(){
- const sample=$('oot-sample');sample.dataset.theme=state.theme;sample.dataset.style=state.style;sample.style.setProperty('--p-accent',colors[state.host]);sample.style.setProperty('--p-width',state.width+'px');
+ const sample=$('oot-sample');sample.dataset.theme=state.theme;sample.dataset.style=state.style;sample.dataset.wrap=String(state.wrapTabs);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',colors[state.host]);sample.style.setProperty('--p-width',state.width+'px');
  const names=files[state.host].map(name=>t(name));if(state.active>=names.length)state.active=0;
  const list=$('oot-file-tabs');list.hidden=state.autoHide&&names.length===1;list.replaceChildren();
  names.forEach((name,index)=>{const button=document.createElement('button');button.type='button';button.id='oot-doc-'+index;button.className='o-file-tab cursor-interaction';button.setAttribute('role','tab');button.setAttribute('aria-controls','oot-preview-content');button.setAttribute('aria-selected',String(state.active===index));button.setAttribute('aria-label',name);button.style.flexBasis=(state.widthMode==='title'?Math.max(96,Math.min(220,name.length*8+30)):state.width)+'px';button.textContent=name;button.addEventListener('click',()=>{state.active=index;renderPreview();});list.append(button);});
  $('oot-preview-content').setAttribute('aria-labelledby','oot-doc-'+state.active);$('oot-sample-title').textContent=names[state.active];$('oot-width-value').textContent=state.width+' DIP';
  for(const [attribute,key] of [['preview-host','host'],['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.setAttribute('aria-pressed',String(button.getAttribute('data-'+attribute)===state[key])));
- $('oot-tab-width').value=state.width;$('oot-width-mode').value=state.widthMode;$('oot-auto-hide').checked=state.autoHide;$('oot-double-close').checked=state.doubleClose;
+ $('oot-tab-width').value=state.width;$('oot-width-mode').value=state.widthMode;$('oot-overflow-mode').value=state.wrapTabs?'wrap':'scroll';$('oot-max-rows').value=state.maxTabRows;$('oot-max-rows').disabled=!state.wrapTabs;$('oot-auto-hide').checked=state.autoHide;$('oot-double-close').checked=state.doubleClose;
 }
-function appearanceFromNative(value){return {theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',autoHide:value.autoHide,doubleClose:value.doubleClose};}
-function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),autoHide:state.autoHide,doubleClose:state.doubleClose};}
+function appearanceFromNative(value){return {theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose};}
+function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose};}
 function renderEnvironment(){
  const running=snapshot?.officeRunning;const compatible=snapshot?.compatible;
  $('oot-env').classList.toggle('blocked',Boolean(snapshot&&(!compatible||running)));
@@ -153,6 +153,8 @@ root.querySelectorAll('[data-preview-host]').forEach(button=>button.addEventList
 for(const [attribute,key] of [['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.addEventListener('click',()=>{state[key]=button.dataset[key];renderPreview();}));
 $('oot-tab-width').addEventListener('input',event=>{state.width=Number(event.target.value);renderPreview();});
 $('oot-width-mode').addEventListener('change',event=>{state.widthMode=event.target.value;renderPreview();});
+$('oot-max-rows').addEventListener('change',event=>{state.maxTabRows=Number(event.target.value);renderPreview();});
+$('oot-overflow-mode').addEventListener('change',event=>{state.wrapTabs=event.target.value==='wrap';renderPreview();});
 $('oot-auto-hide').addEventListener('change',event=>{state.autoHide=event.target.checked;renderPreview();});
 $('oot-double-close').addEventListener('change',event=>state.doubleClose=event.target.checked);
 $('oot-reset-appearance').addEventListener('click',()=>{Object.assign(state,defaults);renderPreview();toast(t('已恢复默认预览，点击“应用设置”后生效。'));});

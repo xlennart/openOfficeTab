@@ -13,6 +13,16 @@ if($LASTEXITCODE -ne 0){throw 'Service regression failed.'}
 . (Join-Path $ootRoot 'scripts\desktop-service.ps1') -Library -TestRoot (Join-Path $ootOutput 'isolated-settings')
 $count=0
 function Assert($value,$label){if(-not $value){throw $label};$script:count++}
+Assert ((Get-OotState).appearance.maxTabRows -eq 4) 'Missing row limit defaults to four'
+$rows=Invoke-OotDesktopAction appearance ('{"changes":{"maxTabRows":6}}'|ConvertFrom-Json)
+Assert ($rows.appearance.maxTabRows -eq 6) 'Maximum rows persists'
+Assert ((Get-OotState).appearance.wrapTabs) 'Missing overflow preference defaults to wrapping'
+$scroll=Invoke-OotDesktopAction appearance ('{"changes":{"wrapTabs":false}}'|ConvertFrom-Json)
+Assert (-not $scroll.appearance.wrapTabs) 'Single-row choice persists as a boolean'
+$unrelated=Invoke-OotDesktopAction appearance ('{"changes":{"tabWidth":120}}'|ConvertFrom-Json)
+Assert (-not $unrelated.appearance.wrapTabs) 'Unrelated changes preserve single-row choice'
+$wrapped=Invoke-OotDesktopAction appearance ('{"changes":{"wrapTabs":true}}'|ConvertFrom-Json)
+Assert ($wrapped.appearance.wrapTabs) 'Wrapping can be restored'
 $warning=Invoke-OotInstallIntegration $script:DataRoot 'install-start-menu' {throw [IO.FileNotFoundException]::new('PRIVATE_SHORTCUT_PROBE')}
 Assert ($warning -eq 'install-start-menu') 'Optional shortcut failure yields a warning'
 Assert (-not (Invoke-OotInstallIntegration $script:DataRoot 'install-update-task' {})) 'Successful integration yields no warning'
@@ -35,7 +45,7 @@ Assert ($preferences.preferences.updateChannel -eq 'beta') 'Old clients preserve
 $channelRejected=$false;try{Invoke-OotDesktopAction preferences ('{"autoCheck":false,"autoDownload":false,"autoInstall":false,"updateChannel":"alpha"}'|ConvertFrom-Json)|Out-Null}catch{$channelRejected=$true}
 Assert $channelRejected 'Only stable and beta are user selectable'
 $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
-foreach($json in @('{"changes":{"tabWidth":79}}','{"changes":{"themeMode":99}}','{"changes":{"futureKey":1}}','{"changes":{"autoHide":"false"}}')){
+foreach($json in @('{"changes":{"tabWidth":79}}','{"changes":{"themeMode":99}}','{"changes":{"futureKey":1}}','{"changes":{"autoHide":"false"}}','{"changes":{"wrapTabs":"false"}}','{"changes":{"wrapTabs":0}}','{"changes":{"maxTabRows":1}}','{"changes":{"maxTabRows":7}}')){
     $rejected=$false;try{[void](Invoke-OotDesktopAction appearance ($json|ConvertFrom-Json))}catch{$rejected=$true}
     Assert $rejected 'Reject invalid settings'
     Assert ([OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini')) -eq $before) 'Rejected input must not alter settings'

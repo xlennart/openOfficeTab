@@ -7,6 +7,7 @@
 namespace appearanceui {
 constexpr int editId = 101, modeId = 102, paletteId = 103, resetId = 104;
 constexpr int titleId = 110, subtitleId = 111, widthLabelId = 112, modeLabelId = 113, noteId = 114;
+constexpr int wrapId = 115;
 constexpr int width = 480, height = 328, footerTop = 264;
 
 struct alignas(DWORD) Template {
@@ -97,6 +98,7 @@ struct Dialog {
 struct WidthChoice {
     int width, mode;
     Dialog ui;
+    bool wrap = true;
 };
 
 struct ColorChoice {
@@ -113,12 +115,13 @@ inline void resize(HWND dialog, const RECT& bounds) {
 inline void widthLayout(HWND dialog, Dialog& ui) {
     ui.layout(dialog);
     auto& theme = ui.theme;
-    theme.place(dialog, widthLabelId, 24, 101, 432, 22);
-    theme.place(dialog, editId, 38, 136, 404, 24);
-    theme.place(dialog, modeLabelId, 24, 183, 432, 22);
+    theme.place(dialog, widthLabelId, 24, 86, 432, 22);
+    theme.place(dialog, editId, 38, 121, 404, 24);
+    theme.place(dialog, modeLabelId, 24, 162, 432, 22);
     SendDlgItemMessageW(dialog, modeId, CB_SETITEMHEIGHT, (WPARAM)-1, theme.px(36));
     SendDlgItemMessageW(dialog, modeId, CB_SETITEMHEIGHT, 0, theme.px(28));
-    theme.place(dialog, modeId, 24, 208, 432, 130);
+    theme.place(dialog, modeId, 24, 187, 432, 130);
+    theme.place(dialog, wrapId, 24, 232, 432, 24);
     InvalidateRect(dialog, nullptr, TRUE);
 }
 
@@ -201,6 +204,9 @@ inline INT_PTR CALLBACK widthProc(HWND dialog, UINT message, WPARAM wp, LPARAM l
             SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)ui.tr(text));
         }
         SendMessageW(combo, CB_SETCURSEL, choice->mode, 0);
+        HWND wrap = ui.control(dialog, L"BUTTON", ui.tr(L"标签过多时自动换行"), WS_TABSTOP | BS_AUTOCHECKBOX, wrapId);
+        SetWindowSubclass(wrap, dialogui::checkboxProc, 2, (DWORD_PTR)&ui.theme);
+        SendMessageW(wrap, BM_SETCHECK, choice->wrap ? BST_CHECKED : BST_UNCHECKED, 0);
         ui.footer(dialog);
         widthLayout(dialog, ui);
         SetWindowSubclass(combo, modeProc, 1, (DWORD_PTR)&ui.theme);
@@ -221,7 +227,7 @@ inline INT_PTR CALLBACK widthProc(HWND dialog, UINT message, WPARAM wp, LPARAM l
         PAINTSTRUCT paint{};
         HDC dc = message == WM_PAINT ? BeginPaint(dialog, &paint) : (HDC)wp;
         auto& theme = ui.theme;
-        ui.paint(dialog, dc, theme.rect(24, 126, 432, 44));
+        ui.paint(dialog, dc, theme.rect(24, 111, 432, 44));
         dialogui::rounded(dc, theme.rect(34, 42, 20, 12), theme.footer, theme.accent, theme.px(4));
         for (int x : {39, 44, 49}) dialogui::fill(dc, theme.rect(x, 43, 1, 5), theme.accent);
         if (message == WM_PAINT) EndPaint(dialog, &paint);
@@ -242,6 +248,7 @@ inline INT_PTR CALLBACK widthProc(HWND dialog, UINT message, WPARAM wp, LPARAM l
         }
         choice->width = value;
         choice->mode = mode;
+        choice->wrap = SendDlgItemMessageW(dialog, wrapId, BM_GETCHECK, 0, 0) == BST_CHECKED;
         EndDialog(dialog, IDOK);
         return TRUE;
     }

@@ -5,7 +5,7 @@
 namespace tablayout {
 constexpr int minWidth=80,maxWidth=360;
 constexpr int compactMinWidth=32,closeMinWidth=72;
-constexpr int rowHeight=32;
+constexpr int rowHeight=32,maxRowsLimit=6;
 inline bool validWidth(int width,int mode){return width>=minWidth&&width<=maxWidth&&mode>=0&&mode<=2;}
 inline bool validAppearance(int accent,int style){return accent>=0&&accent<=2&&style>=0&&style<=1;}
 inline int resized(int initial,int deltaPixels,int scale){
@@ -43,43 +43,66 @@ inline std::vector<int> fitPreferred(const std::vector<int>& caps,int available,
     size_t f=0,n=0;for(int i=0;i<(int)caps.size();i++)result[i]=isManual(manual,i)?fixed[f++]:normal[n++];
     return result;
 }
-inline int rowCount(const std::vector<int>& caps,int available,int minimum,bool shrink,bool wrap,const std::vector<bool>& manual={}){
-    if(!wrap||caps.empty())return 1;
-    long long total=0;for(int i=0;i<(int)caps.size();i++)total+=shrink&&!isManual(manual,i)?minimum:caps[i];
-    return total>available?2:1;
-}
-// At most two rows; beyond their capacity, the existing scroll/list fallback remains.
-inline std::vector<Slot> arrange(const std::vector<int>& caps,int available,int minimum,bool shrink,int rows,int offset=0,int firstRowExtra=0,const std::vector<bool>& manual={}){
-    std::vector<Slot> result;rows=std::clamp(rows,1,2);
-    if(available<minimum||offset<0||offset>=(int)caps.size())return result;
-    int firstRoom=available+(rows==2?std::max(0,firstRowExtra):0);
-    if(shrink){
-        int firstCapacity=firstRoom/minimum,lastCapacity=available/minimum;
-        int count=std::min((int)caps.size()-offset,firstCapacity+(rows==2?lastCapacity:0)),first=count;
-        if(rows==2&&count>1){
-            first=(int)((static_cast<long long>(count)*firstRoom+firstRoom+available-1)/(firstRoom+available));
-            first=std::clamp(first,std::max(1,count-lastCapacity),std::min(firstCapacity,count-1));
-            long long total=0,upper=0,best=std::numeric_limits<long long>::max();
-            for(int i=0;i<count;i++)total+=isManual(manual,offset+i)?caps[offset+i]:minimum;
-            for(int split=1;split<count;split++){
-                upper+=isManual(manual,offset+split-1)?caps[offset+split-1]:minimum;
-                if(split>firstCapacity||count-split>lastCapacity||upper>firstRoom||total-upper>available)continue;
-                long long score=upper*available-(total-upper)*firstRoom;if(score<0)score=-score;
-                if(score<=best){best=score;first=split;}
+// Choose the smallest row count that can honor manual widths and minimum
+// automatic widths. Only the final row reserves space for the action buttons.
+inline int rowCount(const std::vector<int>& caps,int available,int minimum,bool shrink,bool wrap,const std::vector<bool>& manual={},int maxRows=4,int extra=0){
+    if(!wrap||caps.empty()||available<minimum)return 1;
+    maxRows=std::clamp(maxRows,2,maxRowsLimit);
+    for(int rows=1;rows<maxRows;rows++){
+        int index=0;
+        for(int row=0;row<rows&&index<(int)caps.size();row++){
+            int room=available+(row+1<rows?std::max(0,extra):0),used=0;
+            while(index<(int)caps.size()){
+                int need=std::min(room,shrink&&!isManual(manual,index)?minimum:caps[index]);
+                if(used+need>room)break;
+                used+=need;index++;
             }
         }
-        for(int row=0,start=offset;row<rows&&start<offset+count;row++){
-            int length=row==0?first:count-first;
-            std::vector<bool> fixed;for(int i=start;i<start+length;i++)fixed.push_back(isManual(manual,i));
-            auto fit=fitPreferred(std::vector<int>(caps.begin()+start,caps.begin()+start+length),row==0?firstRoom:available,minimum,fixed);
-            for(int width:fit)result.push_back({width,row});start+=length;
+        if(index==(int)caps.size())return rows;
+    }
+    return maxRows;
+}
+// Ordered contiguous rows, with manual widths preferred over automatic widths.
+// Beyond the configured limit, keep the existing wheel/document-list fallback.
+inline std::vector<Slot> arrange(const std::vector<int>& caps,int available,int minimum,bool shrink,int rows,int offset=0,int firstRowExtra=0,const std::vector<bool>& manual={}){
+    std::vector<Slot> result;rows=std::clamp(rows,1,maxRowsLimit);minimum=std::max(1,minimum);
+    if(available<minimum||offset<0||offset>=(int)caps.size())return result;
+    std::vector<int> rooms(rows,available);for(int row=0;row+1<rows;row++)rooms[row]+=std::max(0,firstRowExtra);
+    if(shrink){
+        int capacity=0;for(int room:rooms)capacity+=room/minimum;
+        int count=std::min((int)caps.size()-offset,capacity);
+        // Empty trailing rows can occur while scrolling near the end. Keep the
+        // controls on the final row, and avoid inventing or reordering documents.
+        int occupied=std::min(rows,count);
+        std::vector<long long> prefix(count+1);for(int i=0;i<count;i++)prefix[i+1]=prefix[i]+(isManual(manual,offset+i)?caps[offset+i]:minimum);
+        long double totalRoom=0;for(int row=0;row<occupied;row++)totalRoom+=rooms[row];
+        const long double infinity=std::numeric_limits<long double>::max();
+        std::vector<std::vector<long double>> cost(occupied+1,std::vector<long double>(count+1,infinity));
+        std::vector<std::vector<int>> split(occupied+1,std::vector<int>(count+1,-1));cost[0][0]=0;
+        for(int row=1;row<=occupied;row++)for(int end=row;end<=count;end++){
+            int room=rooms[row-1];
+            for(int begin=std::max(row-1,end-room/minimum);begin<end;begin++){
+                if(cost[row-1][begin]==infinity)continue;
+                long double required=static_cast<long double>(prefix[end]-prefix[begin]);
+                long double excess=std::max(0.0L,required-room);
+                long double balance=required*totalRoom-static_cast<long double>(prefix[count])*room;
+                long double score=cost[row-1][begin]+excess*excess*1.0e12L+balance*balance;
+                if(score<=cost[row][end]){cost[row][end]=score;split[row][end]=begin;}
+            }
+        }
+        std::vector<int> boundaries(occupied+1);boundaries[occupied]=count;
+        for(int row=occupied;row>0;row--)boundaries[row-1]=split[row][boundaries[row]];
+        for(int row=0;row<occupied;row++){
+            int start=offset+boundaries[row],end=offset+boundaries[row+1];
+            std::vector<bool> fixed;for(int i=start;i<end;i++)fixed.push_back(isManual(manual,i));
+            auto fit=fitPreferred(std::vector<int>(caps.begin()+start,caps.begin()+end),rooms[row],minimum,fixed);
+            for(int width:fit)result.push_back({width,row});
         }
     }else{
-        int row=0,used=0,room=firstRoom;
+        int row=0,used=0,room=rooms[0];
         for(int i=offset;i<(int)caps.size();i++){
             int width=std::min(caps[i],room);
-            bool finalTabNeedsControls=row==0&&rows==2&&i==(int)caps.size()-1&&!result.empty()&&used+width>available;
-            if((used+width>room||finalTabNeedsControls)&&row+1<rows){row++;used=0;room=available;width=std::min(caps[i],room);}
+            if(used+width>room&&row+1<rows){row++;used=0;room=rooms[row];width=std::min(caps[i],room);}
             if(room-used<minimum)break;
             width=std::min(width,room-used);result.push_back({width,row});used+=width;
         }

@@ -38,7 +38,8 @@ struct Settings {
     int themeMode=0,frameCloseAction=0,language=0; // language: Windows / Chinese / English
     int position=1; // msoCTPDockPositionTop
     int tabWidth=120,widthMode=2; // DIP; fixed, title, shrink
-    bool wrapTabs=true; // Overflow uses up to two rows; preferences UI follows visual acceptance.
+    bool wrapTabs=true;
+    int maxTabRows=4; // Automatic wrapping is bounded to preserve the document area.
     int accentPosition=1,barStyle=1; // 0 bottom / 1 top / 2 none; 0 panel / 1 blended
     COLORREF barColor=RGB(240,240,240);
     bool customBarColor=false;

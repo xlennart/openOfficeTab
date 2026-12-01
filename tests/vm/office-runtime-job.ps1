@@ -1,5 +1,6 @@
-﻿param([ValidateSet('Preflight','Run','Cleanup','RecoverFixtures','Inspect')][string]$Action='Preflight',[Parameter(Mandatory)][string]$JobDirectory)
+﻿param([ValidateSet('Preflight','Run','Cleanup','RecoverFixtures','Inspect')][string]$Action='Preflight',[Parameter(Mandatory)][string]$JobDirectory,[string]$OperationId)
 $ErrorActionPreference='Stop'
+if($OperationId -and $OperationId -notmatch '^[a-f0-9]{32}$'){throw 'Invalid operation identity.'}
 $jobDirectory=[IO.Path]::GetFullPath($JobDirectory)
 if([IO.Path]::GetDirectoryName($jobDirectory) -ne 'C:\OOT-QA\runs' -or [IO.Path]::GetFileName($jobDirectory) -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$'){throw 'Invalid guest job directory.'}
 $request=Get-Content (Join-Path $jobDirectory 'request.json') -Raw|ConvertFrom-Json
@@ -28,7 +29,7 @@ public static class OfficeVmDesktop {
 }
 '@
 function Preflight {
- return @{jobId=$jobId;status='complete';utc=[DateTime]::UtcNow.ToString('o');unlocked=[OfficeVmDesktop]::Unlocked();session=(Get-Process -Id $PID).SessionId;dpi=[OfficeVmDesktop]::GetDpiForSystem();officeCount=@(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue).Count;centerCount=@(Get-Process openOfficetab.Center -ErrorAction SilentlyContinue).Count;sleepPolicy=(& powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE|Out-String)}
+ return @{jobId=$jobId;operationId=$OperationId;status='complete';utc=[DateTime]::UtcNow.ToString('o');unlocked=[OfficeVmDesktop]::Unlocked();session=(Get-Process -Id $PID).SessionId;dpi=[OfficeVmDesktop]::GetDpiForSystem();officeCount=@(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue).Count;centerCount=@(Get-Process openOfficetab.Center -ErrorAction SilentlyContinue).Count;sleepPolicy=(& powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE|Out-String)}
 }
 if($Action -eq 'Preflight'){Preflight|ConvertTo-Json -Depth 6|Set-Content (Join-Path $jobDirectory 'preflight.json') -Encoding UTF8;return}
 if($Action -eq 'Inspect'){
@@ -43,10 +44,10 @@ if($Action -eq 'Inspect'){
    $windows+=@{pid=$process.Id;startUtc=$process.StartTime.ToUniversalTime().ToString('o');title=$window.Current.Name;hwnd=$window.Current.NativeWindowHandle;class=$window.Current.ClassName;buttons=$buttons}
   }
  }
- @{jobId=$jobId;status='passed';unlocked=[OfficeVmDesktop]::Unlocked();windows=$windows}|ConvertTo-Json -Depth 7|Set-Content (Join-Path $jobDirectory 'inspection.json') -Encoding UTF8;return
+ @{jobId=$jobId;operationId=$OperationId;status='passed';unlocked=[OfficeVmDesktop]::Unlocked();windows=$windows}|ConvertTo-Json -Depth 7|Set-Content (Join-Path $jobDirectory 'inspection.json') -Encoding UTF8;return
 }
 if($Action -eq 'Cleanup'){
- $cleanup=@{jobId=$jobId;status='blocked';utc=[DateTime]::UtcNow.ToString('o')}
+ $cleanup=@{jobId=$jobId;operationId=$OperationId;status='blocked';utc=[DateTime]::UtcNow.ToString('o')}
  try{
   $ready=Preflight;if($ready.officeCount -or $ready.centerCount){throw 'Application still running; cleanup stopped.'}
   $state=Get-Content (Join-Path $jobDirectory 'result.json') -Raw|ConvertFrom-Json
@@ -60,6 +61,7 @@ if($Action -eq 'Cleanup'){
 }
 $report=@{jobId=$jobId;version=$request.version;status='running';startedUtc=[DateTime]::UtcNow.ToString('o');executorPid=$PID;executorStartUtc=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o');stages=@()}
 function Write-Report([string]$name){
+ $report.operationId=$OperationId
  # The host may be copying the previous report. Never truncate that file;
  # atomically replace it, allowing a bounded wait for a non-delete-sharing reader.
  $target=Join-Path $jobDirectory $name;$temporary=$target+'.'+$PID+'.tmp'
@@ -108,6 +110,26 @@ function Close-Fixtures([switch]$RecoverLifecycle) {
   $app=[OfficeRot]::Attach($hostName)
   if($hostName -eq 'Word'){$docs=$app.Documents}elseif($hostName -eq 'Excel'){$docs=$app.Workbooks}else{$docs=$app.Presentations}
   if($RecoverLifecycle -and $hostName -eq 'Word'){
+   $denseFolder=$null
+   foreach($directory in @(Get-ChildItem (Join-Path $root 'artifacts') -Directory -Filter 'dense-runtime-Word-*')){
+    $recordPath=Join-Path $directory.FullName 'result.json';if(-not(Test-Path $recordPath)){continue}
+    $record=Get-Content $recordPath -Raw|ConvertFrom-Json
+    if($record.pid -eq $nativeProcess.Id -and ([datetime]$record.processStartUtc).ToUniversalTime().Ticks -eq $nativeProcess.StartTime.ToUniversalTime().Ticks -and $record.documentCount -eq 40){$denseFolder=$directory.FullName;break}
+   }
+   if($denseFolder){
+    if($docs.Count -ne 40){throw 'Dense recovery count changed; preserved.'}
+    $expectedHash=(Get-FileHash (Join-Path $root 'tests/fixtures/word-demo.docx')).Hash
+    for($index=1;$index -le $docs.Count;$index++){
+     $candidate=$docs.Item($index)
+     try{if([IO.Path]::GetDirectoryName($candidate.FullName) -ine $denseFolder -or [IO.Path]::GetFileName($candidate.FullName) -notmatch '^\d{2}-demo\.docx$' -or -not $candidate.Saved -or (Get-FileHash $candidate.FullName).Hash -ne $expectedHash){throw 'Unknown/edited dense document preserved.'}}
+     finally{Release-OotOfficeReferences @($candidate) -Borrowed;$candidate=$null}
+    }
+    for($index=$docs.Count;$index -ge 1;$index--){$candidate=$docs.Item($index);try{$candidate.Close()}finally{Release-OotOfficeReferences @($candidate) -Borrowed;$candidate=$null}}
+    try{Invoke-OotOfficeQuit -Application $app -HostName Word}catch{if(-not $nativeProcess.HasExited){throw}}
+    Release-OotOfficeReferences @($docs,$app);$docs=$null;$app=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers()
+    if(-not $nativeProcess.WaitForExit(30000)){throw 'Dense recovery did not exit normally.'}
+    $report.stages+=@{name='dense-fixture-normal-exit';pid=$nativeProcess.Id;status='passed'};Report;continue
+   }
    if($docs.Count -gt 4){throw 'Unexpected recovery document count.'}
    $owned=@();$hasMarker=$false;$hasFixture=$false;$recoveryMarker='PRIVATE_TEST_MARKER_not_for_diagnostics'
    $automationOwned=$false
@@ -194,6 +216,7 @@ try{
  }
  $report.suite=if($request.suite){$request.suite}else{'full'}
  Run 'ribbon-icons' (Join-Path $root 'tests/ribbon-icons-runtime.ps1') @('-Architecture','x86')
+ foreach($hostName in 'Word','Excel','PowerPoint'){Run ('dense-'+$hostName) (Join-Path $root 'tests/dense-tabs-process-runtime.ps1') @('-HostName',$hostName,'-Architecture','x86')}
  Run 'mixed-office' (Join-Path $root 'tests/mixed-office-runtime.ps1') @('-Architecture','x86')
  Run 'powerpoint-live-rename' (Join-Path $root 'tests/powerpoint-live-rename-runtime.ps1') @('-Architecture','x86')
  # Entry-point integration only: full management-center UI coverage is on

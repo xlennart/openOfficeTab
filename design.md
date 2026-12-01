@@ -21,6 +21,8 @@
 - 弹窗采用一致的标题、内容和底部操作区。关闭文档、覆盖或删除文件等操作写明后果，保留安全的默认选项和取消路径。默认焦点、Enter 和 Esc 的结果应与按钮语义一致。
 - 沿用共享语言偏好，支持跟随 Windows、简体中文和 English。同步控件名称、动态状态和错误文案。文档名、路径及内容按原样显示。文档中的操作步骤使用对应语言的实际控件名称。
 
+- 标签拥挤时默认自动换行，最多 4 行（可选 2–6 行）。三个控件位于末行，其他行使用完整宽度，保留单标签右缘调宽；管理中心和引导同时提供单行滚动选择。
+
 ### 界面验收
 
 混合 Office 标签组继续使用窗口内的现有标签控件。同组呈现一个当前文档窗口和一个任务栏入口，其他成员保持遮蔽且可恢复；切换后在同一位置显示真实文档和功能区。宽度与顺序属于共享组视图，合并已有组时保留全部成员。验收须检查窗口是否实际暴露及能否恢复，不能只检查前台 HWND。
@@ -49,6 +51,8 @@
 - Keep frequent entries in the tab bar's **…** menu, place full preferences in its submenu, and put diagnostics/maintenance in the Ribbon and management center. Mixed tabs use centered application icons in equally sized badges, sourced from local Office installations. Menu strokes use antialiasing.
 - Use a consistent heading, body, and action area in dialogs. Explain the consequences of closing documents, overwriting, or deleting files, and provide a safe default and cancellation path. Align default focus, Enter, and Esc with the action labels.
 - Use the shared language preference for Follow Windows, Simplified Chinese, and English. Localize control names, dynamic states, and errors. Display document names, paths, and content as provided. Use the actual localized control names in instructions.
+
+- Crowded tabs wrap by default, up to four rows (configurable two to six). Keep the three action controls after the final row, preserve full width on earlier rows, and retain individual right-edge resizing. Offer single-row scrolling as a peer setting in the center and setup guide.
 
 ### UI acceptance
 

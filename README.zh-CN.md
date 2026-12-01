@@ -15,7 +15,7 @@
 
 [English](README.md) · **简体中文**
 
-**测试版：[0.3.0-beta.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.3)。** 将 Word、Excel、PowerPoint 加入窗口内的混合标签组，同步单标签宽度及整组窗口行为。入口在 openOfficeTab 功能区、标签栏“…”和管理中心“概览”。“…”已精简，完整偏好归入“标签设置”；普通/Strict PPTX 重命名保持文稿打开。详见[试用步骤与边界](docs/mixed-office-groups.md)、[发布说明](docs/release-notes-v0.3.0-beta.3.md)和[验证记录](docs/validation-v0.3.0-beta.3.md)。通过“关于与更新 → 更新通道 → Beta 版”加入测试。默认正式版仍为 0.2.3。
+**测试版：[0.3.0-beta.4](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.4)。** 将 Word、Excel、PowerPoint 加入窗口内的混合标签组，同步单标签宽度及整组窗口行为。入口在 openOfficeTab 功能区、标签栏“…”和管理中心“概览”。“…”已精简，完整偏好归入“标签设置”；普通/Strict PPTX 重命名保持文稿打开。详见[试用步骤与边界](docs/mixed-office-groups.md)、[发布说明](docs/release-notes-v0.3.0-beta.4.md)和[验证记录](docs/validation-v0.3.0-beta.4.md)。通过“关于与更新 → 更新通道 → Beta 版”加入测试。默认正式版仍为 0.2.3。
 
 [下载安装](https://github.com/xlennart/openOfficeTab/releases/latest) · [使用指南](#使用指南) · [版本更新](#版本更新) · [反馈问题](https://github.com/xlennart/openOfficeTab/issues) · [开发说明](docs/development.md)
 
@@ -213,7 +213,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 
 在 **… → 默认标签宽度…** 或功能区的 **标签宽度** 中设置 80–360。数值按显示缩放适配；标题长度与压缩模式将该数值作为上限。取消对话框不改变设置。
 
-**开发中，尚未发布：** 改进“空间不足时压缩”模式，拥挤时可缩至 32 DIP，让更多文档直接显示在一行；手动调节的宽度优先分配空间，其余标签和分行位置随之调整，空间不足时仍受可用宽度约束。默认在一行放不下时展开为两行，空间恢复后收回单行；新建、文档列表、更多设置三个控件位于最后一行末尾，第一行使用完整宽度。超过两行容量后仍可滚动或使用文档列表。窄标签收起关闭按钮，仍可拖动右边缘调宽（手动范围 80–360 DIP）；悬停查看完整文件名，中键或右键仍可关闭；混合组在极窄时只显示应用图标。管理中心“自动压缩”对应宽度策略，换行选择项及引导页尚待本轮外观验收后接入。此改动不包含在已发布的 0.3.0-beta.3 中。
+**Beta.4：** 标签可自动压缩至 32 DIP，并在容量不足时继续换行，默认最多 4 行，可选 2–6 行。在管理中心或设置引导选择“标签过多时 → 自动多行 / 单行滚动”。三个按钮位于末行末尾，其余行使用完整宽度。仍可拖动单个标签的右边缘调宽，优先保留手动宽度；超过行数上限后仍可滚动或使用文档列表。窄标签隐藏关闭按钮，悬停显示完整文件名，中键和右键仍可关闭。
 
 ### 诊断和恢复
 

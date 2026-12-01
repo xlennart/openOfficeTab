@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.3.0-beta.4 · 2026-12-01
+
+- 兼容 Excel 重建窗格容器，重新请求多行高度。 / Handle rebuilt Excel pane containers and reapply multi-row height.
+- 密集标签自动压缩与多行换行，默认最多 4 行，可选 2–6 行或单行滚动。
+- 按钮移至末行，其余行用满宽度；保留单标签手动调宽优先级。
+- 管理中心、设置引导和原生宽度窗口提供换行选择，单行溢出增加滚轮提示。
+- Dense compression and automatic wrapping, with a default four-row limit, configurable from two to six or single-row scrolling.
+- Final-row action controls, full-width upper rows, and prioritized per-tab manual resizing.
+- Wrapping preferences in the center, setup guide and native width dialog; mouse-wheel hint for single-row overflow.
+
+
 ## 0.3.0-beta.3 · 2026-11-30
 
 - 修订功能区无效图标引用，为单任务栏、混合组、恢复排列及恢复按钮提供本地图片，补回图标并保留原命令。

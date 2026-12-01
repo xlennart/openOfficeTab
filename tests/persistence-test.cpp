@@ -26,6 +26,10 @@ int wmain(int argc,wchar_t** argv){
     // retained as savePending and retried at idle, rather than silently lost.
     auto saved=[](Settings& setting){for(int retry=0;retry<100;retry++){if(setting.save())return true;assert(setting.savePending);Sleep(10);}return false;};
     assert(a.group&&b.group); // clean profile defaults to single taskbar
+    assert(a.maxTabRows==4&&b.maxTabRows==4);
+    a.maxTabRows=6;assert(saved(a));b.dark=true;assert(saved(b));assert(b.synchronize()&&b.maxTabRows==6);assert(a.synchronize());
+    a.maxTabRows=4;assert(saved(a));assert(b.synchronize()&&b.maxTabRows==4);
+    a.dark=false;b.dark=false;assert(saved(a)&&saved(b));
     assert(a.wrapTabs&&b.wrapTabs); // Existing profiles without this key also wrap.
     a.wrapTabs=false;assert(saved(a));b.dark=true;assert(saved(b));
     assert(b.synchronize()&&!b.wrapTabs);assert(a.synchronize()&&a.dark&&!a.wrapTabs);

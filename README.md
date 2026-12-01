@@ -15,7 +15,7 @@ Free · Open source · Native C++ · Windows desktop Office
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Beta: [0.3.0-beta.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.3).** Try mixed Word/Excel/PowerPoint groups with tabs inside Office, shared tab widths and group window behavior. Open grouping from the openOfficeTab Ribbon, **…**, or the management center's Overview page. The shorter **…** menu keeps full preferences in **Tab settings**. Regular/Strict PPTX rename keeps the presentation open. See [trial steps and limits](docs/mixed-office-groups.md), [release notes](docs/release-notes-v0.3.0-beta.3.md) and [validation](docs/validation-v0.3.0-beta.3.md). Opt in through **About and updates → Update channel → Beta**. Stable remains 0.2.3.
+**Beta: [0.3.0-beta.4](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.4).** Try mixed Word/Excel/PowerPoint groups with tabs inside Office, shared tab widths and group window behavior. Open grouping from the openOfficeTab Ribbon, **…**, or the management center's Overview page. The shorter **…** menu keeps full preferences in **Tab settings**. Regular/Strict PPTX rename keeps the presentation open. See [trial steps and limits](docs/mixed-office-groups.md), [release notes](docs/release-notes-v0.3.0-beta.4.md) and [validation](docs/validation-v0.3.0-beta.4.md). Opt in through **About and updates → Update channel → Beta**. Stable remains 0.2.3.
 
 [Download](https://github.com/xlennart/openOfficeTab/releases/latest) · [User guide](#user-guide) · [Release history](#release-history) · [Report an issue](https://github.com/xlennart/openOfficeTab/issues) · [Development](docs/development.md)
 
@@ -216,7 +216,7 @@ Appearance changes redraw the add-in controls without rebuilding Office panes. O
 
 Use **… → Default tab width…** or **Tab width** on the ribbon to set 80–360 DIP. Widths scale with the display; title-based and compressed modes use the value as their upper limit. Cancelling leaves settings unchanged.
 
-**In development, not released:** Improved **Shrink to fit** can reduce crowded tabs to 32 DIP so more documents remain visible in one row. Manual widths get priority; other tabs and row breaks adjust around them, within the available space. Overflow wraps to two rows by default and returns to one when space permits. New, document list and settings controls follow the last tab in the final row; the first row uses the full width. Scrolling and the document list remain available beyond two-row capacity. Narrow tabs hide their close button but keep their right-edge resize grip (manual range 80–360 DIP); hover for the full name, or use middle-click / the context menu to close. Very narrow mixed tabs show the application icon. The wrapping preference and setup-guide option await this visual review. This change is not included in the published 0.3.0-beta.3.
+**Beta.4:** Crowded tabs compress to 32 DIP and wrap automatically, up to four rows by default (configurable from two to six). Choose **Tab overflow → Wrap to multiple rows** or **Scroll in one row** in the center or setup guide. The controls follow the final row; other rows use the full width. Manual right-edge resizing keeps priority, and scrolling/document list remain available beyond capacity. Narrow tabs hide their close button; hover shows the full name and middle-click/context-menu closing remain available.
 
 ### Diagnose and recover
 

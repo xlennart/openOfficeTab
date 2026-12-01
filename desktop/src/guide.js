@@ -12,7 +12,7 @@ export function bindGuide(panel, applyAppearance, exit) {
     {app:'PowerPoint', name:'项目汇报.pptx', ribbon:'幻灯片放映'}
   ];
   const modes = {separate:'各窗口独立',application:'按应用分组',mixed:'跨应用混合组（实验）'};
-  const defaults = {themeMode:0,barStyle:1,position:1,autoHide:false,group:true,frameCloseAction:0};
+  const defaults = {themeMode:0,barStyle:1,position:1,wrapTabs:true,maxTabRows:4,autoHide:false,group:true,frameCloseAction:0};
   let step = 0;
   let draft = {...defaults};
   let baseline = {...defaults};
@@ -30,6 +30,8 @@ export function bindGuide(panel, applyAppearance, exit) {
     preview.dataset.theme = ['auto','light','dark','system'][draft.themeMode];
     preview.dataset.style = draft.barStyle === 1 ? 'open' : 'panel';
     preview.dataset.position = draft.position === 3 ? 'bottom' : 'top';
+    preview.dataset.wrap = String(draft.wrapTabs);
+    preview.style.setProperty('--p-rows',draft.maxTabRows);
     preview.dataset.app = sample.app;
     find('[data-guide-name]').textContent = sample.app + ' · ' + t(sample.name);
     find('[data-guide-ribbon]').textContent = t(sample.ribbon);
@@ -60,12 +62,13 @@ export function bindGuide(panel, applyAppearance, exit) {
     all('[data-guide-setting]').forEach(control => {
       const value = draft[control.dataset.guideSetting];
       if(control.type === 'checkbox') control.checked = value;
-      else control.value = String(value);
+      else control.value = control.dataset.guideSetting === 'wrapTabs' ? (value ? '1' : '0') : String(value);
+      if(control.dataset.guideSetting === 'maxTabRows') control.disabled = !draft.wrapTabs;
     });
     all('[data-guide-close]').forEach(node => node.hidden = grouping === 'separate');
     find('[data-guide-mixed-note]').hidden = grouping !== 'mixed';
     find('[data-guide-summary]').textContent = t(modes[grouping]);
-    const labels = all('[data-guide-setting] option:checked').map(option => option.textContent);
+    const labels = all('[data-guide-setting]:not(:disabled) option:checked').map(option => option.textContent);
     if(grouping === 'separate') labels.pop();
     if(draft.autoHide) labels.push(t('单标签时自动隐藏'));
     find('[data-guide-summary-options]').textContent = labels.join(' · ');
@@ -94,7 +97,7 @@ export function bindGuide(panel, applyAppearance, exit) {
     render();
   });
   all('[data-guide-setting]').forEach(control => control.onchange = () => {
-    draft[control.dataset.guideSetting] = control.type === 'checkbox' ? control.checked : Number(control.value);
+    draft[control.dataset.guideSetting] = control.type === 'checkbox' ? control.checked : control.dataset.guideSetting === 'wrapTabs' ? control.value === '1' : Number(control.value);
     render();
   });
   find('[data-guide-single]').onchange = renderPreview;

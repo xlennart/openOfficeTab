@@ -92,15 +92,23 @@ int main(){
     SetParent(content,chromeBar);assert(!windowlayout::ribbonInitializing(chromeRoot));
     ShowWindow(chromeBar,SW_HIDE);assert(!windowlayout::ribbonInitializing(chromeRoot)); // intentionally hidden
     DestroyWindow(chromeRoot);
-    HWND ole=window(L"STATIC",strip,0,0,800,30),wrongOle=window(L"STATIC",ribbon,0,0,800,30);
+    WNDCLASSW workClass=cls;workClass.lpszClassName=L"MsoWorkPane";RegisterClassW(&workClass);
+    HWND work=window(L"MsoWorkPane",strip,0,0,800,40);
+    HWND ole=window(L"STATIC",work,0,0,800,30),wrongOle=window(L"STATIC",ribbon,0,0,800,30);
     assert(windowlayout::reserveFrame(strip,ole,root));
+    SetWindowPos(strip,nullptr,0,0,800,MulDiv(192,dpi(strip),96),SWP_NOMOVE|SWP_NOZORDER);assert(windowlayout::reserveFrame(strip,ole,root));
+    HWND inner=window(L"MsoCommandBar",work,0,0,800,30),innerOle=window(L"STATIC",inner,0,0,800,30);
+    assert(windowlayout::reserveFrame(strip,innerOle,root));assert(!windowlayout::reserveFrame(inner,innerOle,root));DestroyWindow(inner);
+    HWND nested=window(L"MsoCommandBar",strip,0,0,800,30),nestedWork=window(L"MsoWorkPane",nested,0,0,800,30),nestedOle=window(L"STATIC",nestedWork,0,0,800,30);
+    assert(!windowlayout::reserveFrame(strip,nestedOle,root));assert(windowlayout::reserveFrame(nested,nestedOle,root));DestroyWindow(nested);
+    SetWindowPos(strip,nullptr,0,0,800,40,SWP_NOMOVE|SWP_NOZORDER);
     assert(!windowlayout::reserveFrame(ribbon,wrongOle,root));
     assert(!windowlayout::reserveFrame(strip,ole,other));
     assert(!windowlayout::reserveFrame(strip,wrongOle,root));
-    Ptr<Site> site(new Site(),false);site->parent=strip;
+    Ptr<Site> site(new Site(),false);site->parent=work;
     Ptr<Tabs> tabs(new Tabs(),false);RECT pos{0,0,800,40};
     for(auto verb:{OLEIVERB_SHOW,OLEIVERB_INPLACEACTIVATE,OLEIVERB_UIACTIVATE,OLEIVERB_PRIMARY}){
-        assert(SUCCEEDED(tabs->DoVerb(verb,nullptr,site.get(),0,strip,&pos)));
+        assert(SUCCEEDED(tabs->DoVerb(verb,nullptr,site.get(),0,work,&pos)));
         assert(site->placeActivations==1&&site->uiActivations==0);
     }
     DWORD status=0;assert(SUCCEEDED(tabs->GetMiscStatus(DVASPECT_CONTENT,&status))&&(status&OLEMISC_NOUIACTIVATE));
@@ -110,9 +118,23 @@ int main(){
     HWND input=window(L"EDIT",other,0,0,100,30);assert(input);
     SetActiveWindow(other);SetFocus(input);
     assert(GetActiveWindow()==other&&GetFocus()==input);
-    assert(SUCCEEDED(tabs->DoVerb(OLEIVERB_UIACTIVATE,nullptr,site.get(),0,strip,&pos)));
+    assert(SUCCEEDED(tabs->DoVerb(OLEIVERB_UIACTIVATE,nullptr,site.get(),0,work,&pos)));
     assert(GetActiveWindow()==other&&GetFocus()==input);
     DestroyWindow(input);
+    HWND parkingPane=window(L"MsoWorkPane",root,0,0,50,50);HWND originalParent=GetParent(tabs->OleWindow());
+    SetParent(tabs->OleWindow(),parkingPane);
+    assert(windowlayout::parkedOle(tabs->OleWindow(),root));
+    assert(!windowlayout::reserveFrame(parkingPane,tabs->OleWindow(),root));
+    assert(!windowlayout::reserveFrame(strip,tabs->OleWindow(),root));
+    assert(windowlayout::reserveFrame(strip,tabs->OleWindow(),root,true));
+    HWND originalDisplay=tabs->NativeWindow();assert(tabs->Mount(strip)&&tabs->NativeWindow()==originalDisplay);
+    assert(!tabs->Mount(parkingPane)&&!tabs->Mount(ribbon));
+    SetWindowPos(parkingPane,nullptr,0,0,800,128,SWP_NOMOVE|SWP_NOZORDER);
+    assert(!windowlayout::parkedOle(tabs->OleWindow(),root)&&!windowlayout::reserveFrame(strip,tabs->OleWindow(),root,true));
+    SetParent(tabs->OleWindow(),originalParent);DestroyWindow(parkingPane);
+    assert(windowlayout::reserveFrame(strip,tabs->OleWindow(),root));
+    assert(tabs->Mount(nullptr)&&!(GetWindowLongPtrW(originalDisplay,GWL_STYLE)&WS_VISIBLE));
+    assert(tabs->Mount(strip)&&tabs->NativeWindow()==originalDisplay);
     tabs->Unmount();tabs->Close(0);tabs.reset();site.reset();
     Ptr<IDispatch> app(new Application(),false);auto session=std::make_shared<Session>(app.get());session->settings=Settings{};session->settings.group=false;
     // Activation notifications must not reenter Office to mount or size CTPs.

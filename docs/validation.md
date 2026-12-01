@@ -1,5 +1,7 @@
 # 验证记录
 
+当前 Beta.4 最终载荷的分层检查及实际状态见[版本化验证记录](validation-v0.3.0-beta.4.md)。下列开发记录保留历史身份，不改绑为最终发行证据。 / See the [versioned Beta.4 record](validation-v0.3.0-beta.4.md) for final-payload checks and current status. Development records below retain their historical identities.
+
 ## 开发中：两行标签 / In development: two-row tabs · 2026-11-30
 
 - 默认超过单行容量时换成两行，按原有顺序排列；三个操作控件跟在最后一行末尾，第一行使用全部可用宽度，并按两行可用空间分配标签。Office 自有窗格负责预留高度，插件不覆盖正文。选择单行/换行的正式控件、设置引导和单行滚动提示留待本轮外观验收后接入，尚未发布。 / Overflow wraps to two rows by default without reordering. The action controls follow the final row; the first row uses its full width, with tabs allocated by each row's available space. Office reserves pane height rather than overlaying document content. The preference UI, setup guide and single-row scroll hint await this visual review; this is unreleased.

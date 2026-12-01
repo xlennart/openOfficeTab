@@ -74,11 +74,13 @@ void previewWidth(Host host, bool dark, int language, const wchar_t* path) {
     assert(std::wstring(label) == (language == 1 ? L"默认宽度（80–360）" : L"Default width (80–360)"));
     assert(SendDlgItemMessageW(dialog, appearanceui::modeId, CB_GETCOUNT, 0, 0) == 3);
     assert(SendDlgItemMessageW(dialog, appearanceui::modeId, CB_GETCURSEL, 0, 0) == 2);
+    assert(SendDlgItemMessageW(dialog, appearanceui::wrapId, BM_GETCHECK, 0, 0) == BST_CHECKED);
     capture(dialog, path);
+    SendDlgItemMessageW(dialog, appearanceui::wrapId, BM_SETCHECK, BST_UNCHECKED, 0);
     SetDlgItemInt(dialog, appearanceui::editId, 240, FALSE);
     SendDlgItemMessageW(dialog, appearanceui::modeId, CB_SETCURSEL, 1, 0);
     SendMessageW(dialog, WM_COMMAND, IDOK, 0);
-    assert(choice.width == 240 && choice.mode == 1);
+    assert(choice.width == 240 && choice.mode == 1 && !choice.wrap);
     DestroyWindow(dialog);
 }
 

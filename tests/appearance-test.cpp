@@ -25,7 +25,7 @@ int main(){
     for(unsigned long long id=1;id<=2;id++){auto v=std::make_shared<View>();v->id=id;v->title=L"Example";session->views.push_back(v);}
     session->activeId=1;session->groupActives[1]=1;
     Ptr<Tabs> tabs(new Tabs(),false);tabs->Bind(session.get(),nullptr);
-    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-80;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
+    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-192;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
     void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);auto old=SelectObject(dc,image);
     RECT bounds{0,0,720,40};auto paint=[&]{tabs->paint(dc,bounds);GdiFlush();};
     auto countAccent=[&](int top,int bottom,COLORREF expected=RGB(16,124,65)){int count=0;for(int y=top;y<bottom;y++)for(int x=24;x<100;x++)if(GetPixel(dc,x,y)==expected)count++;return count;};
@@ -114,12 +114,26 @@ int main(){
         assert(session->tabRows(nullptr,800)==2&&session->tabRows(nullptr,1440)==1);
         // Before Office shrinks the pane, one row still owns the old full height.
         session->settings.wrapTabs=false;paint();visible.clear();for(int x=0;x<800;x++){auto id=tabs->at(POINT{x,16});if(id)visible.insert(id);assert(tabs->at(POINT{x,48})==id);}
-        assert(visible.size()<30);session->settings.wrapTabs=true;
+        assert(visible.size()<30);
+        session->settings.language=1;assert(tabs->hintAt(POINT{740,20}).find(L"滚动")!=std::wstring::npos);
+        session->settings.language=2;assert(tabs->hintAt(POINT{740,20}).find(L"mouse wheel")!=std::wstring::npos);
+        session->settings.language=0;session->settings.wrapTabs=true;paint();
+        assert(tabs->hintAt(POINT{740,48}).find(L"mouse wheel")==std::wstring::npos);
     }
+    session->settings.maxTabRows=4;
+    for(int count:{30,40,100}){
+        session->views.resize(30);for(int id=31;id<=count;id++){auto v=std::make_shared<View>();v->id=id;v->title=L"Overflow";v->groupId=1;v->saved=true;session->views.push_back(v);}
+        session->activeId=1;session->groupActives[1]=1;bounds.right=400;int rows=session->tabRows(nullptr,400);assert(rows>=3&&rows<=4);bounds.bottom=rows*32;paint();
+        visible.clear();int last=0;for(int row=0;row<rows;row++)for(int x=0;x<400;x++){auto id=tabs->at(POINT{x,row*32+16});if(id){assert((int)id>=last);last=(int)id;visible.insert(id);}}
+        if(count<=40)assert(visible.size()==(size_t)count);else assert(visible.size()<100);
+        for(int row=0;row+1<rows;row++)assert(tabs->at(POINT{360,row*32+16})!=0);
+        assert(tabs->at(POINT{360,(rows-1)*32+16})==0);
+    }
+    session->views.resize(30);
     session->settings.themeMode=1;session->settings.dark=false;session->settings.position=1;session->settings.barStyle=1;bounds={0,0,1440,40};
     assert(session->setViewWidth(1,320)&&session->setViewWidth(2,80));
     // Returning to a wide row restores the stored manual preference.
     session->views.resize(2);paint();assert(tabs->at(POINT{300,20})==1&&tabs->closeAt(POINT{320,20}));
     tabs->Bind(nullptr,nullptr);tabs.reset();session.reset();app.reset();SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);CoUninitialize();
-    std::cout<<"Appearance, resizing, dense and two-row mixed-tab hit targets passed.\n";
+    std::cout<<"Appearance, resizing, dense and multi-row mixed-tab hit targets passed.\n";
 }

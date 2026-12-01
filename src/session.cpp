@@ -23,7 +23,7 @@ class PaneChrome {
         // Office may show its reserve frame while rebuilding a document view.
         // Keep that frame hidden before the show is committed, rather than
         // showing its title chrome and immediately hiding it again.
-        if(m==WM_WINDOWPOSCHANGING&&keep&&keep->NativeWindow()!=keep->OleWindow()&&windowlayout::reserveFrame(w,keep->OleWindow(),GetAncestor(keep->NativeWindow(),GA_ROOT))){
+        if(m==WM_WINDOWPOSCHANGING&&keep&&keep->NativeWindow()!=keep->OleWindow()&&windowlayout::reserveFrame(w,keep->OleWindow(),GetAncestor(keep->NativeWindow(),GA_ROOT),true)){
             auto pos=(WINDOWPOS*)b;
             if(pos->flags&SWP_SHOWWINDOW)pos->flags=(pos->flags&~SWP_SHOWWINDOW)|SWP_HIDEWINDOW;
         }
@@ -33,21 +33,15 @@ class PaneChrome {
     }
 public:
     ~PaneChrome(){detach();}
-    bool mounted()const{return frame&&IsWindow(frame);}
+    bool mounted()const{return frame&&IsWindow(frame)&&control&&windowlayout::reserveFrame(frame,control->OleWindow(),GetAncestor(control->NativeWindow(),GA_ROOT),true);}
     HWND window()const{return frame;}
     bool attach(ITabBinding* binding){
-        HWND h=binding->OleWindow();bool foundContent=false;
-        for(int i=0;h&&i<12;i++,h=GetParent(h)){
-            wchar_t cls[128];GetClassNameW(h,cls,128);
-            if(!_wcsicmp(cls,L"MsoWorkPane"))foundContent=true;
-            if(foundContent&&!_wcsicmp(cls,L"MsoCommandBar")){
-                if(!windowlayout::reserveFrame(h,binding->OleWindow(),GetAncestor(binding->NativeWindow(),GA_ROOT))){log(L"chrome.frameRejected");return false;}
-                if(!SetWindowSubclass(h,proc,110,(DWORD_PTR)this)){log((L"chrome.subclassFailed.current="+std::to_wstring(GetCurrentThreadId())+L".frame="+std::to_wstring(GetWindowThreadProcessId(h,nullptr))+L".control="+std::to_wstring(GetWindowThreadProcessId(binding->NativeWindow(),nullptr))).c_str(),HRESULT_FROM_WIN32(GetLastError()));return false;}
-                control=Ptr<ITabBinding>(binding);frame=h;
-                if(!control->Mount(h)){log(L"chrome.mountFailed");detach();return false;}
-                log(L"chrome.compactMounted");return true;
-            }
-        }return false;
+        HWND h=windowlayout::paneFrame(binding->OleWindow(),GetAncestor(binding->NativeWindow(),GA_ROOT));
+        if(!h||!windowlayout::reserveFrame(h,binding->OleWindow(),GetAncestor(binding->NativeWindow(),GA_ROOT))){log(L"chrome.frameRejected");return false;}
+        if(!SetWindowSubclass(h,proc,110,(DWORD_PTR)this)){log(L"chrome.subclassFailed",HRESULT_FROM_WIN32(GetLastError()));return false;}
+        control=Ptr<ITabBinding>(binding);frame=h;
+        if(!control->Mount(h)){log(L"chrome.mountFailed");detach();return false;}
+        log(L"chrome.compactMounted");return true;
     }
     void layout(){if(frame&&control)control->Mount(frame);}
     void detach(){if(frame&&IsWindow(frame)){RemoveWindowSubclass(frame,proc,110);if(control)control->Unmount();}frame=nullptr;control.reset();}
@@ -342,21 +336,24 @@ void Session::syncPanes(){
             // Height includes Office's title chrome, and is in pixels. Measure the actual
             // ActiveX content after showing instead of assuming a fixed chrome height.
             HWND control=it->control->NativeWindow();
-            if(it->chrome&&!it->chrome->mounted())it->chrome.reset();
-            if(show&&control&&!it->chrome){auto chrome=std::make_shared<PaneChrome>();if(chrome->attach(it->control.get()))it->chrome=chrome;}
+            if(it->chrome&&!it->chrome->mounted()){it->chrome.reset();it->requestedHeight=0;}
+            if(show&&control&&!it->chrome){auto chrome=std::make_shared<PaneChrome>();if(chrome->attach(it->control.get())){it->chrome=chrome;it->requestedHeight=0;}}
             // OLE activation and Office's parent hierarchy arrive asynchronously.
             // Retry briefly during initialization; do not wait for the idle timer.
             if(show&&!it->chrome&&it->initAttempts<50){it->initAttempts++;SetTimer(timer,2,20,nullptr);}
             else if(it->chrome)it->initAttempts=0;
             if(show&&control){
-                RECT bounds{};HWND native=it->control->NativeWindow();
-                {windowlayout::PhysicalCoordinates physical;GetWindowRect(native,&bounds);}
+                // OLE may be parked in a 50x50 host during Office activation.
+                // Its transient width must not shrink the requested tab height.
+                RECT bounds{};
+                {windowlayout::PhysicalCoordinates physical;GetClientRect(v->hwnd,&bounds);}
                 long desired=MulDiv(tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
                 // Respect an Office minimum instead of repeatedly fighting it.
                 if(it->requestedHeight!=desired){put(it->office.get(),L"Height",Var(desired));it->requestedHeight=desired;}
             }
             if(it->chrome)it->chrome->layout();
-            HWND display=it->control->NativeWindow();if(display&&((GetWindowLongPtrW(display,GWL_STYLE)&WS_VISIBLE)!=0)!=show)diagnostic::show(display,show?SW_SHOWNOACTIVATE:SW_HIDE);
+            HWND display=it->control->NativeWindow();bool displayReady=show&&(display==it->control->OleWindow()||(it->chrome&&it->chrome->mounted()));
+            if(display&&((GetWindowLongPtrW(display,GWL_STYLE)&WS_VISIBLE)!=0)!=displayReady)diagnostic::show(display,displayReady?SW_SHOWNOACTIVATE:SW_HIDE);
         }catch(...){}
     }
 }
@@ -863,7 +860,7 @@ bool Session::recover(){
     panes.clear();settings.save();bool ok=refresh();lastOperation=ok?L"recovery.completed":L"recovery.deferred";if(ok)lastError=S_OK;defer();return ok;
 }
 std::wstring Session::state()const{
-    std::wstring r=L"{\"version\":\"0.3.0-beta.3\",\"host\":"+json(hostName(host))+L",\"style\":"+json(settings.barStyle==1?L"open":L"browser")+L",\"activeId\":"+std::to_wstring(activeId)+L",\"activeTabId\":"+std::to_wstring(activeTabId())+L",\"tabCount\":"+std::to_wstring(tabViews().size())+L",\"visible\":"+(settings.visible?L"true":L"false")+L",\"group\":"+(settings.group?L"true":L"false")+L",\"panes\":"+std::to_wstring(panes.size())+L",\"views\":[";
+    std::wstring r=L"{\"version\":\"0.3.0-beta.4\",\"host\":"+json(hostName(host))+L",\"style\":"+json(settings.barStyle==1?L"open":L"browser")+L",\"activeId\":"+std::to_wstring(activeId)+L",\"activeTabId\":"+std::to_wstring(activeTabId())+L",\"tabCount\":"+std::to_wstring(tabViews().size())+L",\"visible\":"+(settings.visible?L"true":L"false")+L",\"group\":"+(settings.group?L"true":L"false")+L",\"panes\":"+std::to_wstring(panes.size())+L",\"views\":[";
     for(size_t i=0;i<views.size();i++){auto& v=views[i];if(i)r+=L",";r+=L"{\"id\":"+std::to_wstring(v->id)+L",\"hwnd\":"+std::to_wstring((UINT_PTR)v->hwnd)+L",\"title\":"+json(v->title)+L",\"groupId\":"+std::to_wstring(v->groupId)+L",\"saved\":"+(v->saved?L"true":L"false")+L",\"readOnly\":"+(v->readOnly?L"true":L"false")+L",\"locked\":"+(v->locked?L"true":L"false")+L",\"independent\":"+(v->independent?L"true":L"false")+L",\"taskbarRemoved\":"+(v->taskbarRemoved?L"true":L"false")+L",\"manualTabWidth\":"+std::to_wstring(v->manualTabWidth)+L",\"moved\":"+(v->moved?L"true":L"false")+L"}";}
     r+=L"],\"mixedTabs\":[";
     auto current=find(activeId);bool firstMixed=true;
@@ -929,5 +926,5 @@ void Session::options(HWND owner,POINT pt){
     if(cmd>=30&&cmd<=33)setThemeMode((int)cmd-30);if(cmd>=40&&cmd<=42)setFrameCloseAction((int)cmd-40);
     if(cmd>=50&&cmd<=52)setLanguage((int)cmd-50);
     if(cmd==17)recentMenu(owner,pt);if(cmd==18)resetAllFilePreferences();
-    if(cmd==11)MessageBoxW(owner,tr(L"openOfficeTab 0.3.0-beta.3\n永久免费 · MIT 开源\nWord / Excel / PowerPoint\n\n浏览器圆角标签 · 原生 Office 文档与保存流程\n拖动排序，中键关闭，右键更多操作。\n\n标签锁定仅防止标签栏误关，不替代 Office 文档保护。"),tr(L"关于 openOfficeTab"),MB_OK|MB_ICONINFORMATION);
+    if(cmd==11)MessageBoxW(owner,tr(L"openOfficeTab 0.3.0-beta.4\n永久免费 · MIT 开源\nWord / Excel / PowerPoint\n\n浏览器圆角标签 · 原生 Office 文档与保存流程\n拖动排序，中键关闭，右键更多操作。\n\n标签锁定仅防止标签栏误关，不替代 Office 文档保护。"),tr(L"关于 openOfficeTab"),MB_OK|MB_ICONINFORMATION);
 }

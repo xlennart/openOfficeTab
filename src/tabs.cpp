@@ -27,8 +27,8 @@ void Tabs::destroy(){
     Unmount();if(oleHwnd&&IsWindow(oleHwnd))DestroyWindow(oleHwnd);oleHwnd=nullptr;tooltip=nullptr;
 }
 bool Tabs::Mount(HWND frame){
-    if(!frame){compactFrame=nullptr;if(seamWindow)ShowWindow(seamWindow,SW_HIDE);return true;}
-    if(!windowlayout::reserveFrame(frame,oleHwnd,hostWindow))return false;
+    if(!frame){compactFrame=nullptr;if(hwnd)ShowWindow(hwnd,SW_HIDE);if(seamWindow)ShowWindow(seamWindow,SW_HIDE);return true;}
+    if(!windowlayout::reserveFrame(frame,oleHwnd,hostWindow,frame==compactFrame))return false;
     RECT reserved{};if(!GetWindowRect(frame,&reserved)||reserved.right<=reserved.left||reserved.bottom<=reserved.top)return false;
     if(compactFrame==frame){layout();return true;}
     // Keep rendering independent of Office's replaceable OLE/pane containers.
@@ -46,18 +46,18 @@ bool Tabs::Mount(HWND frame){
     layout();ShowWindow(hwnd,session&&session->showTabs(hostWindow)?SW_SHOWNOACTIVATE:SW_HIDE);return true;
 }
 void Tabs::Unmount(){
-    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
+    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
     compactFrame=nullptr;
     if(seamWindow&&IsWindow(seamWindow)){SetWindowLongPtrW(seamWindow,GWLP_USERDATA,0);DestroyWindow(seamWindow);}seamWindow=nullptr;
     if(tooltip)DestroyWindow(tooltip);tooltip=nullptr;if(hwnd&&IsWindow(hwnd))DestroyWindow(hwnd);hwnd=nullptr;
 }
 void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
-    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow)){if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
+    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)){if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
     layingOut=true;
     auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));RECT r{},current{};GetWindowRect(compactFrame,&r);MapWindowPoints(nullptr,hostWindow,(POINT*)&r,2);GetWindowRect(hwnd,&current);MapWindowPoints(nullptr,hostWindow,(POINT*)&current,2);
     if(!EqualRect(&r,&current))SetWindowPos(hwnd,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE);
     else if(::GetWindow(hostWindow,GW_CHILD)!=hwnd&&::GetWindow(hostWindow,GW_CHILD)!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
-    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
+    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
     layoutSeam();
     if(context)SetThreadDpiAwarenessContext(context);
     layingOut=false;
@@ -128,6 +128,12 @@ HRESULT Tabs::TranslateAccelerator(LPMSG m){
     return S_FALSE;
 }
 unsigned long long Tabs::at(POINT p)const{for(auto& x:hit)if(PtInRect(&x.second,p))return x.first;return 0;}
+std::wstring Tabs::hintAt(POINT p)const{
+    auto view=session?session->find(at(p)):nullptr;if(view)return view->path.empty()?view->title:view->path;
+    int language=session?session->language():0;
+    if(PtInRect(&listRect,p))return i18n::text(language,session&&!session->settings.wrapTabs&&hasOverflow?L"文档列表\n在标签栏滚动鼠标滚轮，可查看其他文档标签。":L"文档列表");
+    return i18n::text(language,L"openOfficeTab · + 新建 · ▾ 文档列表 · ⋯ 设置\n拖动排序，中键关闭，右键更多操作");
+}
 static bool showsClose(const RECT& r,int scale){return r.right-r.left>=MulDiv(tablayout::closeMinWidth,scale,96);}
 bool Tabs::closeAt(POINT p)const{
     int scale=dpi(hwnd);for(auto& x:hit)if(PtInRect(&x.second,p))return showsClose(x.second,scale)&&p.x>=x.second.right-MulDiv(32,scale,96);return false;
@@ -186,7 +192,7 @@ int Session::tabRows(HWND root,int width)const{
     HDC dc=GetDC(nullptr);HFONT font=tabFont(scale);auto old=SelectObject(dc,font);
     auto widths=preferredWidths(*this,root,dc,scale,available);SelectObject(dc,old);DeleteObject(font);ReleaseDC(nullptr,dc);
     std::vector<bool> manual;for(auto& view:tabViews(root))manual.push_back(view->manualTabWidth!=0);
-    bool shrink=settings.widthMode==2;return tablayout::rowCount(widths,available,MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96),shrink,true,manual);
+    bool shrink=settings.widthMode==2;return tablayout::rowCount(widths,available,MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96),shrink,true,manual,settings.maxTabRows,3*MulDiv(30,scale,96));
 }
 void Tabs::paint(HDC target,RECT rc){
     if(hwnd&&compactFrame&&!layingOut)layoutSeam();
@@ -219,7 +225,7 @@ void Tabs::paint(HDC target,RECT rc){
     if(!contrast&&panelRadius){HRGN clip=CreateRoundRectRgn(panel.left,panel.top,panel.right+1,panel.bottom+1,panelRadius,panelRadius);ExtSelectClipRgn(d,clip,RGN_AND);DeleteObject(clip);}
     if(blended){tabH=panel.bottom;RECT baseline{panel.left,towardTop?panel.top:panel.bottom-1,panel.right,towardTop?panel.top+1:panel.bottom};fill(d,baseline,border);}
     HFONT font=tabFont(scale);auto oldFont=SelectObject(d,font);int rows=1,rowH=tabH;
-    hit.clear();int nextButton=panelInset+pad;
+    hit.clear();hasOverflow=false;int nextButton=panelInset+pad;
     int contentLeft=panelInset+pad,contentRight=std::max<int>(contentLeft,panel.right-pad-3*button);
     int available=contentRight-contentLeft;
     if(session){
@@ -229,17 +235,17 @@ void Tabs::paint(HDC target,RECT rc){
         auto widths=preferredWidths(*session,hostWindow,d,scale,available);
         std::vector<bool> manual;for(auto& view:views)manual.push_back(view->manualTabWidth!=0);
         int minimum=MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96);
-        int wantedRows=tablayout::rowCount(widths,available,minimum,shrink,session->settings.wrapTabs,manual);
+        int wantedRows=tablayout::rowCount(widths,available,minimum,shrink,session->settings.wrapTabs,manual,session->settings.maxTabRows,3*button);
         rows=std::min(wantedRows,std::max(1,height/MulDiv(tablayout::rowHeight,scale,96)));rowH=height/rows;
-        auto all=tablayout::arrange(widths,available,minimum,shrink,rows,0,3*button,manual);if(all.size()==views.size())offset=0;
+        auto all=tablayout::arrange(widths,available,minimum,shrink,rows,0,3*button,manual);hasOverflow=all.size()<views.size();if(!hasOverflow)offset=0;
         offset=std::clamp(offset,0,std::max(0,(int)views.size()-1));
         if(lastSelected!=selectedId){lastSelected=selectedId;for(int i=0;i<(int)views.size();i++)if(views[i]->id==selectedId){if(i<offset)offset=i;while(offset<i&&offset+(int)tablayout::arrange(widths,available,minimum,shrink,rows,offset,3*button,manual).size()<=i)offset++;break;}}
         auto slots=tablayout::arrange(widths,available,minimum,shrink,rows,offset,3*button,manual);int x=contentLeft,previousRow=0;
-        if(rows>1){RECT divider{panel.left,rowH,panel.right,rowH+1};fill(d,divider,border);}
+        for(int row=1;row<rows;row++){RECT divider{panel.left,row*rowH,panel.right,row*rowH+1};fill(d,divider,border);}
         for(int slot=0;slot<(int)slots.size();slot++){
             auto placement=slots[slot];if(placement.row!=previousRow){x=contentLeft;previousRow=placement.row;}
             int tabW=placement.width,rowTop=placement.row*rowH,rowBottom=placement.row==rows-1?tabH:rowTop+rowH;
-            int rowRight=contentRight+(rows>1&&placement.row==0?3*button:0);
+            int rowRight=contentRight+(placement.row<rows-1?3*button:0);
             auto& v=views[offset+slot];RECT r{x,rowTop+MulDiv(3,scale,96),std::min(rowRight,x+tabW-MulDiv(3,scale,96)),rowBottom-MulDiv(3,scale,96)};
             bool active=v->id==selectedId;
             if(active)++paintedActive;else if(v->id==hover)++paintedHover;
@@ -308,7 +314,7 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
     }
     if(msg==WM_LBUTTONDOWN){auto edge=edgeAt(p);if(edge){auto v=s->find(edge);if(v){resizing=edge;resizeOriginalWidth=v->manualTabWidth;for(auto& x:hit)if(x.first==edge)resizeStartWidth=std::max(1,MulDiv(x.second.right-x.second.left+MulDiv(3,dpi(hwnd),96),96,dpi(hwnd)));down=p;pressed=0;dragging=false;resizePreviousFocus=GetFocus();if(hwnd)SetFocus(hwnd);SetCapture(hwnd);SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));}return;}}
     if(msg==WM_LBUTTONUP&&resizing){finishResize(false);if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);return;}
-    if(msg==WM_MOUSEMOVE){if(hover!=id){hover=id;if(tooltip)SendMessageW(tooltip,TTM_UPDATE,0,0);InvalidateRect(hwnd,nullptr,FALSE);}
+    if(msg==WM_MOUSEMOVE){int button=PtInRect(&listRect,p)?2:PtInRect(&addRect,p)?1:PtInRect(&settingsRect,p)?3:0;if(hover!=id||hoverButton!=button){hover=id;hoverButton=button;if(tooltip)SendMessageW(tooltip,TTM_UPDATE,0,0);InvalidateRect(hwnd,nullptr,FALSE);}
         if(pressed&&GetCapture()==hwnd&&(abs(p.x-down.x)>GetSystemMetrics(SM_CXDRAG)||abs(p.y-down.y)>GetSystemMetrics(SM_CYDRAG))&&!pressedClose){dragging=true;down=p;InvalidateRect(hwnd,nullptr,FALSE);}return;}
     if(msg==WM_LBUTTONDOWN){pressed=id;down=p;pressedClose=closeAt(p);if(id)SetCapture(hwnd);return;}
     if(msg==WM_LBUTTONUP){auto was=pressed;bool moved=dragging,closeHit=pressedClose;pressed=0;dragging=false;if(GetCapture()==hwnd)ReleaseCapture();
@@ -337,7 +343,7 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(m==WM_SETCURSOR&&LOWORD(b)==HTCLIENT){POINT p{};GetCursorPos(&p);ScreenToClient(w,&p);if(self->resizing||self->edgeAt(p)){SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));return TRUE;}}
         if(m==WM_CAPTURECHANGED){self->finishResize(true);self->pressed=0;self->dragging=false;}
         if(m==WM_CANCELMODE){self->finishResize(true);self->pressed=0;self->dragging=false;if(GetCapture()==w)ReleaseCapture();return 0;}
-        if(m==WM_NOTIFY&&((NMHDR*)b)->code==TTN_GETDISPINFOW){auto info=(NMTTDISPINFOW*)b;POINT p;GetCursorPos(&p);ScreenToClient(w,&p);auto v=self->session?self->session->find(self->at(p)):nullptr;self->hint=v?(v->path.empty()?v->title:v->path):i18n::text(self->session?self->session->language():0,L"openOfficeTab · + 新建 · ▾ 文档列表 · ⋯ 设置\n拖动排序，中键关闭，右键更多操作");info->lpszText=self->hint.data();return 0;}
+        if(m==WM_NOTIFY&&((NMHDR*)b)->code==TTN_GETDISPINFOW){auto info=(NMTTDISPINFOW*)b;POINT p;GetCursorPos(&p);ScreenToClient(w,&p);self->hint=self->hintAt(p);info->lpszText=self->hint.data();return 0;}
         if(m==WM_NCDESTROY){if(self->hwnd==w)self->hwnd=nullptr;if(self->oleHwnd==w)self->oleHwnd=nullptr;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     }catch(const ComError& e){if(self->session)self->session->report(e);}catch(...){log(L"control.exception",E_FAIL);}
     return DefWindowProcW(w,m,a,b);

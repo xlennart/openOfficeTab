@@ -54,3 +54,6 @@ Source commit `f8342dda868176cf8eb72782f6b6b21b400326a3` and tag `v0.3.0-beta.3`
 两端公开 latest 页面仍指向 `v0.2.3`。CNB 匿名 latest API 返回 401，未记作匿名 API 成功；公开下载与 latest 页面跳转已独立核验。 / Both public latest pages still resolve to `v0.2.3`. CNB's anonymous latest API returns 401 and is not recorded as API success; public downloads and the latest-page redirect were verified independently.
 
 最终客户端实际读取公开源：Stable 返回 0.2.3，Beta 返回 0.3.0-beta.3；当前已安装 Beta.3 时两通道均不触发降级或重复安装。issue #9 已发布下载及复测说明，保持打开。 / The final client reads Stable 0.2.3 and Beta 0.3.0-beta.3 from public sources; neither channel requests a downgrade or duplicate installation over the installed Beta.3. Issue #9 received the download/retest notice and remains open.
+
+
+2026-12-01 后续：#9 报告者确认“0.3.0-beta.3 没问题了”，维护者已感谢并按已解决关闭。以上“保持打开”描述保留当时发行状态。 / Follow-up on 2026-12-01: the reporter confirmed Beta.3 works; the maintainer acknowledged and closed #9 as completed. Earlier open-state statements retain the historical release status.

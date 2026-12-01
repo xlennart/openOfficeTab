@@ -62,5 +62,17 @@ int main(){
     std::vector<int> custom(30,120);custom[0]=320;custom[1]=80;std::vector<bool> manual(30,false);manual[0]=manual[1]=true;
     auto preferredManual=arrange(custom,678,32,true,2,0,90,manual);
     assert(preferredManual.size()==30&&preferredManual[0].width==320&&preferredManual[1].width==80&&preferredManual.back().row==1);
-    std::cout<<"Width bounds, dense compression, two-row capacity and DPI layout passed.\n";
+    for(int count=1;count<=150;count++)for(int limit=2;limit<=6;limit++){
+        std::vector<int> many(count,120);int rows=rowCount(many,280,32,true,true,{},limit,90);
+        assert(rows>=1&&rows<=limit);
+        auto slots=arrange(many,280,32,true,rows,0,90);int used[6]{},last=-1;
+        for(auto slot:slots){assert(slot.row>=last&&slot.row<rows);last=slot.row;used[slot.row]+=slot.width;assert(slot.width>=32);}
+        for(int row=0;row<rows;row++)assert(used[row]<=280+(row+1<rows?90:0));
+        int capacity=(rows-1)*(370/32)+280/32;assert(slots.size()==(size_t)std::min(count,capacity));
+    }
+    assert(rowCount(std::vector<int>(30,120),280,32,true,true,{},4,90)==3);
+    assert(rowCount(std::vector<int>(40,120),280,32,true,true,{},4,90)==4);
+    assert(rowCount(std::vector<int>(100,120),280,32,true,true,{},4,90)==4);
+    auto multiManual=arrange(custom,280,32,true,4,0,90,manual);assert(multiManual.size()==30&&multiManual[0].width==320&&multiManual[1].width==80);
+    std::cout<<"Width bounds, dense compression, multi-row capacity and DPI layout passed.\n";
 }
