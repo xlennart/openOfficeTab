@@ -21,7 +21,7 @@ Version 0.3.0 selects native 32-bit or 64-bit Office support automatically on **
 3. For the ZIP package, extract all files and run `Install.cmd`.
 4. Reopen an Office document. The tab bar appears below the ribbon.
 
-Installation is per user and needs no administrator rights. The installer does not close your documents or change Office security policy. Windows x64 with 32-bit or 64-bit Office is required. The 0.3.0 test environments are host Windows 11 Enterprise 26300 / Office 16.0.20527.20196 x64 and VMware Windows 11 Enterprise Evaluation LTSC 26100 / Office 16.0.20625.20142 x86; other builds and display setups have not all been verified. The installer is unsigned; compare the download with `SHA256SUMS.txt`.
+Installation is per user and needs no administrator rights. The installer does not close your documents or change Office security policy. Windows x64 with 32-bit or 64-bit Office is required. The 0.3.0 test environments are host Windows 11 Enterprise 26300 / Office 16.0.20625.20142 x64 and VMware Windows 11 Enterprise Evaluation LTSC 26100 / Office 16.0.20625.20142 x86; other builds and display setups have not all been verified. The installer is unsigned; compare the download with `SHA256SUMS.txt`.
 
 ## Interface language
 

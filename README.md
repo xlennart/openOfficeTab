@@ -31,7 +31,7 @@ openOfficeTab adds a document tab bar below the Office ribbon. Switch documents 
 
 The add-in supports English and Simplified Chinese through **… → Tab settings → Language**. The installer and management center share the same saved language setting, with a language selector in the sidebar or setup content area and Windows display-language detection by default. The screenshots below show the English interface; [English installation instructions](docs/installation.en.md) are also available. Most supporting technical documents are in Chinese.
 
-Downloads: [GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB mirror](https://cnb.cool/xlennart/openofficetab/-/releases). Both provide the same release assets and checksums.
+Downloads: [GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB mirror](https://cnb.cool/xlennart/openofficetab/-/releases). Both provide the same release assets and checksums. [OSS backup (last fallback)](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.3.0/openOfficetab-0.3.0-setup-x64.exe).
 
 The installer and management center remain x64; both Office DLLs are included. See the [architecture and test notes](docs/office-x86.en.md).
 
@@ -247,7 +247,7 @@ These versions describe the development environment, rather than minimum require
 | Earlier runtime-tested environment | Windows 11; Office Home 2024 x64; Word / Excel / PowerPoint 16.0.20430.20146. |
 | Tested display scale | 200%. This Office installation imposes a minimum horizontal pane height of 80 physical pixels, approximately 40 DIP. |
 | Release architecture | 0.3.0: automatic x86/x64 Office selection on 64-bit Windows, with both native payloads in the same installer. |
-| x86 / other Office versions | 0.3.0: host Office 16.0.20527.20196 x64; VMware Office 16.0.20625.20142 x86. Other builds are not all covered; see [validation](docs/validation-v0.3.0.md). |
+| x86 / other Office versions | 0.3.0: host Office 16.0.20625.20142 x64; VMware Office 16.0.20625.20142 x86. Other builds are not all covered; see [validation](docs/validation-v0.3.0.md). |
 | Office for the web / macOS | Unsupported. This is a native Windows COM add-in. |
 
 This is an early usable release, with no claim of feature parity with mature commercial tab add-ins. Configurable global shortcuts and complete accessibility support are not yet available. See the [validation record](docs/validation.md) for methods and limits.

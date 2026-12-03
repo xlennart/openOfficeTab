@@ -75,7 +75,7 @@ powershell -NoProfile -File scripts/uninstall.ps1 -RemoveSettings
 
 设置和日志位于 `%LOCALAPPDATA%\openOfficetab`。遇到未显示标签的情况，先重开 Office，再核对 COM 加载项及标签显隐设置。
 
-0.3.0 的宿主机环境为 Windows 11 企业版 26300 / Office 16.0.20527.20196 x64；VMware 环境为 Windows 11 企业版评估版 LTSC 26100 x64 / Office 16.0.20625.20142 x86。其他版本和 ARM64 未全量实测，不支持 Office 网页版或 macOS。安装程序尚未做代码签名；Release 提供 SHA256SUMS，更新元数据另有 RSA 签名。详见[验证记录](https://github.com/xlennart/openOfficeTab/blob/main/docs/validation-v0.3.0.md)。
+0.3.0 的宿主机环境为 Windows 11 企业版 26300 / Office 16.0.20625.20142 x64；VMware 环境为 Windows 11 企业版评估版 LTSC 26100 x64 / Office 16.0.20625.20142 x86。其他版本和 ARM64 未全量实测，不支持 Office 网页版或 macOS。安装程序尚未做代码签名；Release 提供 SHA256SUMS，更新元数据另有 RSA 签名。详见[验证记录](https://github.com/xlennart/openOfficeTab/blob/main/docs/validation-v0.3.0.md)。
 
 完整说明、截图、源码和问题反馈：[xlennart/openOfficeTab](https://github.com/xlennart/openOfficeTab)。
 

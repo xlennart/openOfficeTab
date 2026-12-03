@@ -10,7 +10,9 @@
 - 纳入安装阶段提示、脱敏诊断导出、GitHub 反馈入口、自动化退出清理修订，以及 Beta.4 后补的英文“文档列表”提示。
 - 统一 EXE/ZIP 包含 x86 和 x64 Office 插件，按实际 Office 位数选择。正式通道与 0.3.0 Beta 均可升级至本版，无需改换通道。
 
-32 位 Office 在 VMware 的 Windows 11 企业版评估版 LTSC 26100（64 位）、Microsoft 365 Apps 16.0.20625.20142（32 位）上测试；64 位 Office 在宿主机 Windows 11 企业版 26300、Microsoft 365 Apps 16.0.20527.20196 上测试。实际最终载荷结果、失败复测与未覆盖范围见[验证记录](https://github.com/xlennart/openOfficeTab/blob/main/docs/validation-v0.3.0.md)。这不代表覆盖所有 Office 版本，也不宣称所有间歇性后台进程或窗口问题已彻底解决。
+32 位 Office 在 VMware 的 Windows 11 企业版评估版 LTSC 26100（64 位）、Microsoft 365 Apps 16.0.20625.20142（32 位）上测试；64 位 Office 在宿主机 Windows 11 企业版 26300、Microsoft 365 Apps 16.0.20625.20142 上测试。实际最终载荷结果、失败复测与未覆盖范围见[验证记录](https://github.com/xlennart/openOfficeTab/blob/main/docs/validation-v0.3.0.md)。这不代表覆盖所有 Office 版本，也不宣称所有间歇性后台进程或窗口问题已彻底解决。
+
+环境号更正：已发布安装包及签名说明中的宿主 Office 16.0.20527.20196 是旧基线；最终记录为 16.0.20625.20142 x64，发行文件保持原字节。
 
 升级前保存并退出全部 Office 和管理中心。问题请使用 GitHub 故障模板，提供复现步骤、Office 版本与位数；可先审阅导出的脱敏诊断，再自行添加到公开 Issue。程序不自动上传日志。
 
@@ -24,6 +26,8 @@
 - Includes installation-stage messages, redacted diagnostic export, GitHub feedback links, automation shutdown/cleanup improvements, and the English document-list tooltip fixed after Beta.4.
 - One EXE/ZIP contains x86 and x64 Office add-ins, selected by actual Office bitness. Stable clients and 0.3.0 Beta clients can upgrade without changing channels.
 
-32-bit Office was tested in VMware on Windows 11 Enterprise Evaluation LTSC build 26100 (64-bit), Microsoft 365 Apps 16.0.20625.20142 (32-bit). Host testing uses Windows 11 Enterprise build 26300 and Microsoft 365 Apps 16.0.20527.20196 (64-bit). See the [validation record](https://github.com/xlennart/openOfficeTab/blob/main/docs/validation-v0.3.0.md) for final-payload results, failed/retested runs and coverage limits. This does not cover every Office version or establish that all intermittent background-process or window issues are resolved.
+32-bit Office was tested in VMware on Windows 11 Enterprise Evaluation LTSC build 26100 (64-bit), Microsoft 365 Apps 16.0.20625.20142 (32-bit). Host testing uses Windows 11 Enterprise build 26300 and Microsoft 365 Apps 16.0.20625.20142 (64-bit). See the [validation record](https://github.com/xlennart/openOfficeTab/blob/main/docs/validation-v0.3.0.md) for final-payload results, failed/retested runs and coverage limits. This does not cover every Office version or establish that all intermittent background-process or window issues are resolved.
+
+Environment correction: the host Office 16.0.20527.20196 in packaged/signed notes was an older baseline. Final records show 16.0.20625.20142 x64; published files remain unchanged.
 
 Save and exit all Office applications and the center before upgrading. Use the GitHub bug template with reproduction steps and Office version/bitness. Review exported redacted diagnostics before attaching them to a public issue; logs are never uploaded automatically.

@@ -31,7 +31,7 @@ openOfficeTab 为桌面 Office 的功能区下方增加一条文档标签栏：�
 
 原生标签栏、菜单支持中英文。安装器和管理中心支持中英文，在侧栏底部或安装内容区选择语言，与原生插件共享设置，默认跟随 Windows 显示语言。
 
-下载：[GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB 国内镜像](https://cnb.cool/xlennart/openofficetab/-/releases)。两端提供相同安装包和校验文件。
+下载：[GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB 国内镜像](https://cnb.cool/xlennart/openofficetab/-/releases)。两端提供相同安装包和校验文件。[OSS 备用下载（最后兜底）](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.3.0/openOfficetab-0.3.0-setup-x64.exe)。
 
 安装器与管理中心仍为 x64，同一安装包包含两种 Office 插件。见 [架构与测试说明](docs/office-x86.md)。
 
@@ -248,7 +248,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 | 早期实机验证环境 | Windows 11、Office Home 2024 x64、Word / Excel / PowerPoint 16.0.20430.20146 |
 | 已验证缩放 | 200% 缩放；水平栏被本机 Office 限制为至少 80 物理像素，约 40 DIP |
 | 发布架构 | 0.3.0：64 位 Windows 下自动匹配 x86/x64 Office，同一安装包包含两种原生载荷 |
-| x86 / 其他 Office 版本 | 0.3.0：宿主 Office 16.0.20527.20196 x64；VMware 内 Office 16.0.20625.20142 x86。其他构建未全覆盖，见[验证记录](docs/validation-v0.3.0.md) |
+| x86 / 其他 Office 版本 | 0.3.0：宿主 Office 16.0.20625.20142 x64；VMware 内 Office 16.0.20625.20142 x86。其他构建未全覆盖，见[验证记录](docs/validation-v0.3.0.md) |
 | Office 网页版 / macOS | 不支持；这是 Windows 原生 COM 加载项 |
 
 目前是可使用的早期版本，不承诺覆盖成熟商用标签插件的全部功能。尚未提供全局快捷键和完整辅助技术语义。验证方法与边界见 [验证记录](docs/validation.md)。
