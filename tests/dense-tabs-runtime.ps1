@@ -117,18 +117,27 @@ try {
  $proc=@(Get-Process @{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$HostName]);if($proc.Count -ne 1){throw 'Ambiguous process identity.'}
  $process=$proc[0];$report.pid=$process.Id;$report.processStartUtc=$process.StartTime.ToUniversalTime().ToString('o')
  $addin=$app.COMAddIns.Item('openOfficetab.Connect');$api=$addin.Object
- $state=$api.GetState()|ConvertFrom-Json;if($state.version -ne '0.3.0-beta.4' -or $state.views.Count -ne $DocumentCount){throw 'Wrong version or document count.'}
+ $state=$api.GetState()|ConvertFrom-Json;if($state.version -ne '0.3.0' -or $state.views.Count -ne $DocumentCount){throw 'Wrong version or document count.'}
  $dll=[OpenOfficeTab.Desktop.Api]::RegisteredDll($Architecture);if(-not([OpenOfficeTab.Desktop.Api]::ModulePaths($process.Id) -contains $dll)){throw 'Candidate module not loaded.'}
  $report.dllSha256=(Get-FileHash $dll).Hash;$report.officeVersion=$state.diagnostics.officeVersion
  $window=$app.ActiveWindow;if($HostName -eq 'PowerPoint'){$app.WindowState=1}elseif($HostName -eq 'Excel'){$app.WindowState=-4143;$window.WindowState=-4143}else{$window.WindowState=0}
  $view=$state.views|Where-Object id -eq $state.activeId;$hwnd=[IntPtr][long]$view.hwnd;$dpi=[DenseNative]::GetDpiForWindow($hwnd)
  $cases=if($DocumentCount -eq 40){@(@{width=700;rows=3},@{width=500;rows=4})}else{@(@{width=1000;rows=3},@{width=700;rows=4})}
  foreach($case in $cases){
-  $focus=[DenseNative]::FocusOwnedRoot([long]$view.hwnd,[long[]]$state.views.hwnd,$process.Id)
+  if($PhysicalInput){
+   $focus=[DenseNative]::FocusOwnedRoot([long]$view.hwnd,[long[]]$state.views.hwnd,$process.Id)
+   $report.foregroundEstablished=$true
+  }else{
+   # HWND-targeted messages do not require physical focus. Keep the strict
+   # occlusion guard for actual mouse input, and verify this fixture's PID.
+   [DenseNative]::RestoreOwned([long]$view.hwnd,$process.Id)
+   $api.Activate([long]$view.id)|Out-Null;Start-Sleep -Milliseconds 200
+   $focus=[long]$view.hwnd
+   $report.foregroundEstablished=$false
+  }
   $api.Refresh()|Out-Null;$state=$api.GetState()|ConvertFrom-Json
   $view=$state.views|Where-Object hwnd -eq $focus
-  if(-not $view -or $state.activeId -ne $view.id){throw 'Native foreground and plugin selection disagree.'}
-  $report.foregroundEstablished=$true
+  if(-not $view -or $state.activeId -ne $view.id){throw 'Fixture window and plugin selection disagree.'}
   $api.SetTabWidth(120,$(if($DocumentCount -eq 40){2}else{0}))|Out-Null
   $api.Activate([long]$view.id)|Out-Null;Start-Sleep -Milliseconds 200
   Release-OotOfficeReferences @($window) -Borrowed;$window=$null;$window=$app.ActiveWindow

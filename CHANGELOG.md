@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.3.0 · 2026-12-03
+
+- 发布 0.3.0 正式版，纳入 Beta 系列的窗口内混合组（实验）、设置引导、精简菜单、功能区本地图标及多行密集标签。
+- 默认最多四行，可选2–6行或单行滚动，保留单标签手动宽度；修复 Beta.4 英文文档列表短提示。
+- Stable 0.3.0 includes the Beta-series in-window mixed groups (experimental), setup guide, streamlined menus, local Ribbon icons and dense multirow tabs.
+- Four rows by default, configurable from two to six or single-row scrolling, with manual per-tab widths retained. Includes the English document-list tooltip fixed after Beta.4.
+- [发布说明 / Release notes](docs/release-notes-v0.3.0.md) · [验证 / Validation](docs/validation-v0.3.0.md)
+
 ## 0.3.0-beta.4 · 2026-12-01
 
 - 兼容 Excel 重建窗格容器，重新请求多行高度。 / Handle rebuilt Excel pane containers and reapply multi-row height.

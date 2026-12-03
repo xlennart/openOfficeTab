@@ -1,9 +1,9 @@
-﻿param([string]$Version='0.3.0-beta.4',[switch]$SkipBuild,[string]$OutputDirectory)
+﻿param([string]$Version='0.3.0',[switch]$SkipBuild,[string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 $ootRoot=Split-Path $PSScriptRoot -Parent
 $ootBeta=$Version -match '-beta\.[1-9][0-9]*$'
 $ootManifestName=if($ootBeta){'openofficetab-update-beta.json'}else{'openofficetab-update.json'}
-if($Version -ne '0.3.0-beta.4'){throw 'Update the native, service and Tauri versions together before packaging a different version.'}
+if($Version -ne '0.3.0'){throw 'Update the native, service and Tauri versions together before packaging a different version.'}
 if(-not $SkipBuild){& (Join-Path $PSScriptRoot 'build-desktop.ps1')}
 $ootCenter=Join-Path $ootRoot 'dist\desktop\openOfficetab.Center.exe'
 $ootDll=Join-Path $ootRoot 'dist\x64\openOfficetab.dll'

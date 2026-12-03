@@ -15,7 +15,7 @@
 
 [English](README.md) · **简体中文**
 
-**测试版：[0.3.0-beta.4](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0-beta.4)。** 将 Word、Excel、PowerPoint 加入窗口内的混合标签组，同步单标签宽度及整组窗口行为。入口在 openOfficeTab 功能区、标签栏“…”和管理中心“概览”。“…”已精简，完整偏好归入“标签设置”；普通/Strict PPTX 重命名保持文稿打开。详见[试用步骤与边界](docs/mixed-office-groups.md)、[发布说明](docs/release-notes-v0.3.0-beta.4.md)和[验证记录](docs/validation-v0.3.0-beta.4.md)。通过“关于与更新 → 更新通道 → Beta 版”加入测试。默认正式版仍为 0.2.3。
+**正式版：[0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0)。** 新增默认多行标签、设置引导与窗口内混合 Office 标签组（实验）。详见[发布说明](docs/release-notes-v0.3.0.md)、[混合组指南](docs/mixed-office-groups.md)与[验证记录](docs/validation-v0.3.0.md)。
 
 [下载安装](https://github.com/xlennart/openOfficeTab/releases/latest) · [使用指南](#使用指南) · [版本更新](#版本更新) · [反馈问题](https://github.com/xlennart/openOfficeTab/issues) · [开发说明](docs/development.md)
 
@@ -27,15 +27,15 @@ https://github.com/user-attachments/assets/1a013993-c86d-4efa-9c00-f8e019e599b9
 
 openOfficeTab 为桌面 Office 的功能区下方增加一条文档标签栏：点击切换、拖动排序、右键管理，并能将某个文档移出标签组，继续用独立窗口编辑。它保留 Office 原有文档对象和保存提示，不需要把文件转换成其他格式。
 
-当前版本为 **0.2.3**：统一原生菜单与对话框，新增安全的本机文件重命名，纳入 Beta 诊断及赞助按钮，保留 x86/x64 Office 统一安装。见[本版说明](docs/release-notes-v0.2.3.md)及[验证记录](docs/validation-v0.2.3.md)。
+当前版本为 **0.3.0**：标签自动压缩与多行换行，支持单标签调宽、首次设置引导、精简菜单和混合 Office 标签组（实验）。保留 x86/x64 Office 统一安装、原生保存与脱敏诊断。见[本版说明](docs/release-notes-v0.3.0.md)及[验证记录](docs/validation-v0.3.0.md)。
 
 原生标签栏、菜单支持中英文。安装器和管理中心支持中英文，在侧栏底部或安装内容区选择语言，与原生插件共享设置，默认跟随 Windows 显示语言。
 
-下载：[GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB 国内镜像](https://cnb.cool/xlennart/openofficetab/-/releases)。两端提供相同安装包和校验文件。[OSS 备用下载（最后兜底）](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.2.3/openOfficetab-0.2.3-setup-x64.exe)。
+下载：[GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB 国内镜像](https://cnb.cool/xlennart/openofficetab/-/releases)。两端提供相同安装包和校验文件。
 
 安装器与管理中心仍为 x64，同一安装包包含两种 Office 插件。见 [架构与测试说明](docs/office-x86.md)。
 
-32 位 Office 在 VMware 虚拟机中测试：Windows 11 企业版 LTSC 26100（64 位），Microsoft 365 Apps（32 位，上次核验基线 16.0.20527.20112，0.2.3 本轮未重新采集补丁版本）。此环境不覆盖所有 Office 版本。如遇问题，请按[故障报告模板](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml)提供复现步骤、Office 版本与位数，附上导出的脱敏诊断日志，必要时附视频。
+32 位 Office 在 VMware 虚拟机中测试：Windows 11 企业版评估版 LTSC 26100（64 位），Microsoft 365 Apps 16.0.20625.20142（32 位）。此环境不覆盖所有 Office 版本。如遇问题，请按[故障报告模板](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml)提供复现步骤、Office 版本与位数，附上导出的脱敏诊断日志，必要时附视频。
 
 ## 看看效果
 
@@ -121,19 +121,19 @@ openOfficeTab 为桌面 Office 的功能区下方增加一条文档标签栏：�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.2.3-setup-x64.exe`。
+1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.3.0-setup-x64.exe`。
 2. 保存文档并退出 Word、Excel、PowerPoint。
 3. 双击安装程序，在安装页选择组件后点击 **安装**。
 4. 重新打开 Office 文档，标签栏会出现在功能区下方。
 
 安装按当前 Windows 用户注册，无需管理员权限。安装程序不会替你关闭 Office 窗口。
 
-也可下载 `openOfficetab-0.2.3-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
+也可下载 `openOfficetab-0.3.0-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
 
 Release 附有 `SHA256SUMS.txt`。安装程序尚未做代码签名，可先核对文件校验值，或自行从源码构建。
 
 ```powershell
-Get-FileHash .\openOfficetab-0.2.3-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.0-setup-x64.exe -Algorithm SHA256
 ```
 
 ### 卸载
@@ -213,7 +213,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 
 在 **… → 默认标签宽度…** 或功能区的 **标签宽度** 中设置 80–360。数值按显示缩放适配；标题长度与压缩模式将该数值作为上限。取消对话框不改变设置。
 
-**Beta.4：** 标签可自动压缩至 32 DIP，并在容量不足时继续换行，默认最多 4 行，可选 2–6 行。在管理中心或设置引导选择“标签过多时 → 自动多行 / 单行滚动”。三个按钮位于末行末尾，其余行使用完整宽度。仍可拖动单个标签的右边缘调宽，优先保留手动宽度；超过行数上限后仍可滚动或使用文档列表。窄标签隐藏关闭按钮，悬停显示完整文件名，中键和右键仍可关闭。
+**多行标签：**** 标签可自动压缩至 32 DIP，并在容量不足时继续换行，默认最多 4 行，可选 2–6 行。在管理中心或设置引导选择“标签过多时 → 自动多行 / 单行滚动”。三个按钮位于末行末尾，其余行使用完整宽度。仍可拖动单个标签的右边缘调宽，优先保留手动宽度；超过行数上限后仍可滚动或使用文档列表。窄标签隐藏关闭按钮，悬停显示完整文件名，中键和右键仍可关闭。
 
 ### 诊断和恢复
 
@@ -247,8 +247,8 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 | :--- | :--- |
 | 早期实机验证环境 | Windows 11、Office Home 2024 x64、Word / Excel / PowerPoint 16.0.20430.20146 |
 | 已验证缩放 | 200% 缩放；水平栏被本机 Office 限制为至少 80 物理像素，约 40 DIP |
-| 发布架构 | 0.2.3：64 位 Windows 下自动匹配 x86/x64 Office，同一安装包包含两种原生载荷 |
-| x86 / 其他 Office 版本 | 0.2.3：宿主机 Office 16.0.20527.20150 x64；VMware 内 32 位 Office（上次核验基线 16.0.20527.20112，本轮未重采补丁版本）；其他版本未全部覆盖 |
+| 发布架构 | 0.3.0：64 位 Windows 下自动匹配 x86/x64 Office，同一安装包包含两种原生载荷 |
+| x86 / 其他 Office 版本 | 0.3.0：宿主 Office 16.0.20527.20196 x64；VMware 内 Office 16.0.20625.20142 x86。其他构建未全覆盖，见[验证记录](docs/validation-v0.3.0.md) |
 | Office 网页版 / macOS | 不支持；这是 Windows 原生 COM 加载项 |
 
 目前是可使用的早期版本，不承诺覆盖成熟商用标签插件的全部功能。尚未提供全局快捷键和完整辅助技术语义。验证方法与边界见 [验证记录](docs/validation.md)。
@@ -273,6 +273,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0) | 2026-12-03 | 多行密集标签、设置引导、窗口内混合组（实验）、精简菜单及功能区兼容修订。 |
 | [0.2.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.3) | 2026-11-12 | 统一原生菜单与弹窗、安全重命名、纳入 Beta 诊断、爱发电入口及 OSS 最后兜底。 |
 | [0.2.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.2) | 2026-10-30 | 统一 x86/x64 Office 安装器、独立更新窗口、加载诊断及标签选择修复。 |
 | [0.2.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.1) | 2026-10-29 | 安装器与管理中心中英双语，共享语言偏好，修正小窗口布局和英文说明控件名称。 |
