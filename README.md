@@ -21,7 +21,7 @@ Free · Open source · Native C++ · Windows desktop Office
 
 </div>
 
-https://github.com/user-attachments/assets/a5109e5d-9893-47cd-a9d3-8ce726861605
+https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
 ---
 
