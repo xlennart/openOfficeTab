@@ -69,11 +69,11 @@ Onglets intégrés avec un accent vert :
 
 </details>
 
-### PowerPoint · Accent orange-rouge
+### PowerPoint · Accent orange
 
-Onglets intégrés avec un accent orange-rouge :
+Onglets intégrés avec un accent orange :
 
-![PowerPoint avec onglets de présentations intégrés et accent orange-rouge (interface en anglais)](docs/images/en/powerpoint-blended.png)
+![PowerPoint avec onglets de présentations intégrés et accent orange (interface en anglais)](docs/images/en/powerpoint-blended.png)
 
 <details>
 <summary>Comparaison : onglets séparés dans PowerPoint</summary>
@@ -82,7 +82,7 @@ Onglets intégrés avec un accent orange-rouge :
 
 </details>
 
-Ces captures d’écran fournies par des utilisateurs montrent la version 0.1.7. Choisissez l’une ou l’autre apparence via **… → Apparence des onglets** ; l’arrière-plan clair fondu par défaut est `#F0F0F0`. Le [README chinois](README.zh-CN.md#看看效果) propose des captures équivalentes de l’interface en chinois.
+Ces captures d’écran fournies par des utilisateurs montrent la version 0.1.7. Choisissez l’une ou l’autre apparence via **… → Apparence des onglets** ; l’arrière-plan clair par défaut pour les onglets intégrés est `#F0F0F0`. Le [README chinois](README.zh-CN.md#看看效果) propose des captures équivalentes de l’interface en chinois.
 
 ## Fonctionnalités
 
@@ -205,13 +205,13 @@ La fermeture d’un groupe exclut les fenêtres indépendantes et les autres gro
 
 Ouvrez **… → Apparence des onglets** :
 
-- **Fondre avec l’application (onglets intégrés)** : arrière-plan clair `#F0F0F0`, sans panneau blanc séparé ni ombre de panneau. Le cadre extérieur conserve ses coins arrondis et des marges latérales de 8 DIP alignées sur le ruban. L’onglet sélectionné s’ouvre vers la zone du document, y compris lorsque la barre est ancrée en bas. Une surcouche d’arrière-plan adoucit la jonction avec le ruban natif, uniquement dans les dispositions reconnues.
-- **Barre d’onglets séparée (onglets séparés)** : un panneau blanc arrondi avec un onglet sélectionné gris à bords fermés.
-- **Ligne d’accent** : en haut, en bas ou aucune. Word utilise le bleu, Excel le vert et PowerPoint l’orange-rouge.
+- **Intégré à l’application (onglets intégrés)** : arrière-plan clair `#F0F0F0`, sans onglet blanc séparé ni ombre. Le cadre extérieur conserve ses coins arrondis et des marges latérales de 8 DIP alignées sur le ruban. L’onglet sélectionné s’ouvre vers la zone du document, y compris lorsque la barre est ancrée en bas. Une surcouche d’arrière-plan adoucit la jonction avec le ruban natif, uniquement dans les dispositions reconnues.
+- **Barre d’onglets séparée (onglets séparés)** : les onglets sont sur un panneau blanc, celui sélectionné est en gris.
+- **Ligne d’accent** : en haut, en bas ou aucune. Word utilise le bleu, Excel le vert et PowerPoint le orange.
 
-Par défaut, le style fondu avec une ligne d’accent en haut est appliqué. Le thème suit Office par défaut, et suit Windows lorsqu’Office utilise le paramètre du système. **Thème** propose aussi « toujours clair », « toujours sombre » ou le suivi de Windows uniquement. Les thèmes Office noirs utilisent `#262626` pour la barre fondue et la jonction supérieure ; Gris foncé utilise une palette plus sombre assortie. Les dispositions fondues sombres s’alignent sur le ruban sombre et conservent le séparateur inférieur.
+Par défaut, le style appliqué est onglets intégrés avec une ligne d’accent en haut. Le thème suit Office par défaut, et suit Windows lorsqu’Office utilise le paramètre du système. **Thème** propose aussi « toujours clair », « toujours sombre » ou le suivi de Windows uniquement. Les thèmes Office noirs utilisent `#262626` pour la barre des onglets intégrés et la jonction supérieure ; Gris foncé utilise une palette plus sombre assortie. Les modes sombres des onglets intégrés sont adapté au ruban sombre et le séparateur inférieur est conservé.
 
-Choisissez **Couleur de la barre d’onglets …** pour saisir un code `#RRGGBB` ou sélectionner une couleur dans la palette. Les couleurs personnalisées fonctionnent aussi avec le panneau séparé. **Rétablir la couleur par défaut** restaure `#F0F0F0` en mode fondu ou le blanc pour le panneau séparé. Le mode sombre et le contraste élevé de Windows sont prioritaires sur les couleurs personnalisées. Annuler laisse les paramètres inchangés.
+Choisissez **Couleur de la barre d’onglets …** pour saisir un code `#RRGGBB` ou sélectionner une couleur dans la palette. Les couleurs personnalisées fonctionnent aussi avec les onglets séparés. **Rétablir la couleur par défaut** restaure `#F0F0F0` pour les onglets intégrés ou le blanc pour les onglets séparés. Le mode sombre et le contraste élevé de Windows sont prioritaires sur les couleurs personnalisées. Annuler laisse les paramètres inchangés.
 
 Les changements d’apparence redessinent les contrôles du complément sans reconstruire les volets d’Office. Les autres instances en cours d’exécution reçoivent normalement les changements en moins d’une seconde, ou plus tard si Office est occupé ou affiche une boîte de dialogue modale.
 
