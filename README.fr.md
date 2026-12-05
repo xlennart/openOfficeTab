@@ -104,7 +104,7 @@ La version 0.2.3 intègre les modifications de la bêta de diagnostic. Le probl�
 | Diagnostics et récupération | Inspectez le chargement, exportez des diagnostics nettoyés et récupérez onglets et fenêtres. Le programme d’installation peut inspecter et réparer l’enregistrement. |
 | Verrouillage d’onglet | Empêche la fermeture accidentelle depuis la barre d’onglets. |
 | Coordination des fenêtres | Conserve la taille et la position actuelles lors d’un changement de document au sein d’un groupe, y compris dans les dispositions en écran partagé. Le mode barre des tâches unique coordonne aussi le déplacement, le redimensionnement, l’agrandissement, la réduction et la restauration. Les fenêtres indépendantes et les autres groupes sont exclus. |
-| Apparence | Onglets intégrés ou onglets séparé ; ligne d’accent en haut, en bas ou absente ; accents propres à chaque application et suivi du thème d’Office / de Windows. |
+| Apparence | Onglets intégrés ou onglets séparés ; ligne d’accent en haut, en bas ou absente ; accents propres à chaque application et suivi du thème d’Office / de Windows. |
 
 La commande Tout enregistrer et les fermetures en lot ne concernent que le groupe d’onglets actuel. Elles excluent les fenêtres indépendantes et les autres groupes. La fermeture du dernier onglet visible ne quitte pas Office s’il reste d’autres documents, des classeurs masqués ou des fenêtres en mode protégé.
 
