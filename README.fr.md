@@ -97,7 +97,7 @@ La version 0.2.3 intègre les modifications de la bêta de diagnostic. Le probl�
 | Fenêtres indépendantes | Sortez un document de son groupe d’onglets en conservant sa fenêtre d’origine, son fichier et ses modifications non enregistrées. |
 | Plusieurs groupes d’onglets | Faites glisser un onglet à l’extérieur pour créer un groupe, déposez-le sur une autre barre d’onglets pour fusionner, ou choisissez un groupe cible dans le menu. |
 | Onglets redimensionnables | Faites glisser le bord droit d’un onglet pour le redimensionner entre 80 et 360 DIP. Choisissez une largeur par défaut fixe, adaptée au titre ou compressée. |
-| Fermés récemment | Rouvrez jusqu’à 20 fichiers enregistrés par application ; un fichier déjà ouvert est activé au lieu d’être dupliqué. La liste peut être effacée à tout moment. |
+| Fermés récemment | Réouvrez jusqu’à 20 fichiers enregistrés par application ; un fichier déjà ouvert est activé au lieu d’être dupliqué. La liste peut être effacée à tout moment. |
 | Préférences par fichier | Mémorise, d’un redémarrage à l’autre, la largeur d’onglet manuelle et la préférence de fenêtre indépendante de chaque fichier enregistré, avec des options de réinitialisation. |
 | Langue de l’interface | Anglais, chinois simplifié, ou sélection automatique d’après la langue d’affichage de Windows ; conservée d’un redémarrage à l’autre. |
 | Synchronisation des paramètres | Synchronise la langue, le mode barre des tâches unique, le thème, la préférence de fermeture de fenêtre, l’apparence, la couleur et la largeur par défaut entre les instances d’Office en cours d’exécution. |
@@ -113,7 +113,7 @@ La commande Tout enregistrer et les fermetures en lot ne concernent que le group
 1. Téléchargez `openOfficetab-0.3.0-setup-x64.exe` depuis les [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Enregistrez votre travail et quittez complètement Word, Excel et PowerPoint, y compris d’éventuelles anciennes instances en arrière-plan.
 3. Lancez le programme d’installation, sélectionnez les composants, puis cliquez sur **Installer**.
-4. Rouvrez un document Office. La barre d’onglets apparaît sous le ruban.
+4. Réouvrez un document Office. La barre d’onglets apparaît sous le ruban.
 
 L’installation s’effectue par utilisateur Windows et ne nécessite pas de droits d’administrateur. Le programme d’installation ne ferme pas les fenêtres Office à votre place.
 
@@ -157,11 +157,11 @@ Ouvrez **… → Paramètres des onglets → Langue**. Sélectionnez **Suivre Wi
 
 Faites un clic droit sur un onglet → **Renommer le fichier …**, ou utilisez le ruban openOfficeTab → **Renommer le fichier …** et saisissez un nom sans extension puis cliquez sur **Renommer**. Fermer la boîte de dialogue ou annuler n'enregistre ni ne modifie le fichier. Les onglets distants d'un groupe mixte doivent d'abord être activés dans l'application correspondante.
 
-​Les fichiers PowerPoint `.pptx` standards et stricts restent ouverts grâce à `Enregistrer sous` respectant le format. Le complément réserve la destination de manière atomique et empêche son remplacement, vérifie le chemin, l'identité et le format enregistrés, puis tente de supprimer le fichier d'origine. Si le fichier d'origine a été modifié ou est occupé, il est conservé avec un avertissement. Word, Excel et les autres formats PowerPoint enregistrent le document, le ferment, le renomment de manière atomique dans le même dossier sans écraser une cible existante, puis le rouvrent ; la réouverture réinitialise l'historique d'annulation. Les références externes vers l'ancien chemin doivent être mises à jour séparément.
+​Les fichiers PowerPoint `.pptx` standards et stricts restent ouverts grâce à `Enregistrer sous` respectant le format. Le complément réserve la destination de manière atomique et empêche son remplacement, vérifie le chemin, l'identité et le format enregistrés, puis tente de supprimer le fichier d'origine. Si le fichier d'origine a été modifié ou est occupé, il est conservé avec un avertissement. Word, Excel et les autres formats PowerPoint enregistrent le document, le ferment, le renomment de manière atomique dans le même dossier sans écraser une cible existante, puis le réouvrent ; la réouverture réinitialise l'historique d'annulation. Les références externes vers l'ancien chemin doivent être mises à jour séparément.
 
 ### Utiliser une fenêtre indépendante
 
-Faites un clic droit sur un onglet et sélectionnez **Afficher dans une fenêtre indépendante**. La fenêtre masque sa barre d’onglets, cesse de suivre le groupe et retrouve son propre bouton dans la barre des tâches. Le document n’est ni fermé ni rouvert.
+Faites un clic droit sur un onglet et sélectionnez **Afficher dans une fenêtre indépendante**. La fenêtre masque sa barre d’onglets, cesse de suivre le groupe et retrouve son propre bouton dans la barre des tâches. Le document n’est ni fermé ni réouvert.
 
 Pour le réintégrer, sélectionnez **Rejoindre / déplacer vers un groupe** dans le ruban **openOfficeTab** et choisissez un groupe. Le ruban et le menu des onglets proposent également **Nouveau document indépendant**.
 
@@ -181,7 +181,7 @@ Les largeurs manuelles sont enregistrées localement pour les fichiers enregistr
 
 Utilisez **Réinitialiser les paramètres d’onglet de ce fichier** pour effacer sa largeur et sa préférence de fenêtre indépendante. **Effacer les paramètres de fichiers mémorisés pour cette application** efface toutes les préférences de fichiers de l’application actuelle et réinitialise les largeurs d’onglets actuelles. Les fenêtres indépendantes existantes restent en place ; une réouverture applique le comportement de regroupement par défaut.
 
-### Rouvrir des fichiers récemment fermés
+### Réouvrir des fichiers récemment fermés
 
 Ouvrez **Fichiers récemment fermés …** depuis le ruban, le menu contextuel d’un onglet ou `…`. Chaque application mémorise jusqu’à 20 fichiers locaux enregistrés, y compris les chemins UNC accessibles. Un fichier déjà ouvert est activé ; les fichiers déplacés ou supprimés restent dans la liste avec une erreur si l’ouverture échoue.
 
@@ -259,7 +259,7 @@ Il s’agit d’une version précoce mais utilisable, sans prétention à la par
 
 **Pourquoi n’y a-t-il pas de barre d’onglets après un double-clic sur un fichier ?**
 
-Enregistrez votre travail et quittez Office, réinstallez, puis rouvrez le document. Vérifiez si `openOfficetab` figure bien dans la liste des compléments COM d’Office, puis vérifiez la visibilité des onglets et le masquage automatique d’un onglet unique. Le mode sans échec, le mode protégé ou une stratégie d’organisation peuvent restreindre les compléments ; vérifiez dans une fenêtre d’édition normale, sans modifier les paramètres de sécurité d’Office.
+Enregistrez votre travail et quittez Office, réinstallez, puis réouvrez le document. Vérifiez si `openOfficetab` figure bien dans la liste des compléments COM d’Office, puis vérifiez la visibilité des onglets et le masquage automatique d’un onglet unique. Le mode sans échec, le mode protégé ou une stratégie d’organisation peuvent restreindre les compléments ; vérifiez dans une fenêtre d’édition normale, sans modifier les paramètres de sécurité d’Office.
 
 Lorsque l’installation s’exécute depuis l’environnement de développement Codex, le script délègue l’enregistrement à un processus de bureau distinct afin d’éviter des vues isolées du registre et d’AppData.
 
