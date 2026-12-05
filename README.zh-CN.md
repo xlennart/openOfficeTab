@@ -13,7 +13,7 @@
 [![Build](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml/badge.svg)](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/xlennart/openOfficetab)](https://github.com/xlennart/openOfficeTab/releases/latest)
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** ⋅ [Français](README.fr.md)
 
 **正式版：[0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0)。** 新增默认多行标签、设置引导与窗口内混合 Office 标签组（实验）。详见[发布说明](docs/release-notes-v0.3.0.md)、[混合组指南](docs/mixed-office-groups.md)与[验证记录](docs/validation-v0.3.0.md)。
 
