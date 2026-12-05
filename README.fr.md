@@ -37,7 +37,7 @@ Téléchargements : [GitHub Releases](https://github.com/xlennart/openOfficeTab/
 
 Le programme d’installation et le centre de gestion restent en x64 ; les DLL pour Office 32 bits et 64 bits sont toutes deux incluses. Consultez les [notes d’architecture et de test](docs/office-x86.en.md) (en anglais).
 
-Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation LTSC build 26100 (64 bits) et Microsoft 365 Apps 16.0.20625.20142 (32 bits). Ce test ne couvre pas toutes les versions d’Office. Merci d’utiliser le [modèle de rapport de bogue](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), en indiquant les étapes de reproduction, la version et l’architecture (32/64 bits) d’Office ainsi que les diagnostics expurgés exportés ; ajoutez une vidéo si c’est utile.
+Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation LTSC build 26100 (64 bits) et Microsoft 365 Apps 16.0.20625.20142 (32 bits). Ce test ne couvre pas toutes les versions d’Office. Merci d’utiliser le [modèle de rapport de bogue](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), en indiquant les étapes de reproduction, la version et l’architecture (32/64 bits) d’Office ainsi que les diagnostics nettoyés exportés ; ajoutez une vidéo si c’est utile.
 
 ## Captures d’écran
 
@@ -101,7 +101,7 @@ La version 0.2.3 intègre les modifications de la bêta de diagnostic. Le probl�
 | Préférences par fichier | Mémorise, d’un redémarrage à l’autre, la largeur d’onglet manuelle et la préférence de fenêtre indépendante de chaque fichier enregistré, avec des options de réinitialisation. |
 | Langue de l’interface | Anglais, chinois simplifié, ou sélection automatique d’après la langue d’affichage de Windows ; conservée d’un redémarrage à l’autre. |
 | Synchronisation des paramètres | Synchronise la langue, le mode barre des tâches unique, le thème, la préférence de fermeture de fenêtre, l’apparence, la couleur et la largeur par défaut entre les instances d’Office en cours d’exécution. |
-| Diagnostics et récupération | Inspectez le chargement, exportez des diagnostics expurgés et récupérez onglets et fenêtres. Le programme d’installation peut inspecter et réparer l’enregistrement. |
+| Diagnostics et récupération | Inspectez le chargement, exportez des diagnostics nettoyés et récupérez onglets et fenêtres. Le programme d’installation peut inspecter et réparer l’enregistrement. |
 | Verrouillage d’onglet | Empêche la fermeture accidentelle depuis la barre d’onglets. |
 | Coordination des fenêtres | Conserve la taille et la position actuelles lors d’un changement de document au sein d’un groupe, y compris dans les dispositions en écran partagé. Le mode barre des tâches unique coordonne aussi le déplacement, le redimensionnement, l’agrandissement, la réduction et la restauration. Les fenêtres indépendantes et les autres groupes sont exclus. |
 | Apparence | Onglets intégrés ou onglets séparé ; ligne d’accent en haut, en bas ou absente ; accents propres à chaque application et suivi du thème d’Office / de Windows. |
@@ -223,9 +223,9 @@ Utilisez **… → Largeur d’onglet par défaut …** ou **Largeur des onglets
 
 ### Diagnostiquer et récupérer
 
-Le ruban propose **Diagnostics de chargement**, **Exporter les diagnostics expurgés** et **Récupérer les onglets et les fenêtres**. La récupération reconstruit la barre propre au complément, affiche les onglets et désactive le masquage automatique d’un onglet unique, tout en préservant les documents, les modifications, l’appartenance aux groupes, l’ordre et la préférence de barre des tâches unique.
+Le ruban propose **Diagnostics de chargement**, **Exporter les diagnostics nettoyés** et **Récupérer les onglets et les fenêtres**. La récupération reconstruit la barre propre au complément, affiche les onglets et désactive le masquage automatique d’un onglet unique, tout en préservant les documents, les modifications, l’appartenance aux groupes, l’ordre et la préférence de barre des tâches unique.
 
-Si le complément ne se charge pas du tout, ouvrez **Diagnostics et réparation** dans le centre de gestion. Enregistrez votre travail et quittez Office avant de sélectionner **Réparer**. Les diagnostics expurgés excluent les noms de fichiers, les chemins, le contenu des documents, les comptes et les journaux bruts. La réparation ne modifie pas la stratégie de sécurité d’Office.
+Si le complément ne se charge pas du tout, ouvrez **Diagnostics et réparation** dans le centre de gestion. Enregistrez votre travail et quittez Office avant de sélectionner **Réparer**. Les diagnostics nettoyés excluent les noms de fichiers, les chemins, le contenu des documents, les comptes et les journaux bruts. La réparation ne modifie pas la stratégie de sécurité d’Office.
 
 Les paramètres sont accessibles depuis `…` ou **Paramètres des onglets** dans le ruban. Le verrouillage d’un onglet protège uniquement contre la fermeture depuis la barre d’onglets ; une fermeture de groupe explicite depuis la barre de titre passe toujours par le processus d’enregistrement normal d’Office.
 
@@ -265,7 +265,7 @@ Lorsque l’installation s’exécute depuis l’environnement de développement
 
 **Où sont stockés les paramètres et les journaux ?**
 
-Dans `%LOCALAPPDATA%\openOfficetab`. `settings.ini` contient les paramètres globaux ; `documents.ini` contient les préférences de fichiers par application et les chemins des fichiers récemment fermés. Les chemins sont encodés, non chiffrés. Ces fichiers restent en local et ne sont pas envoyés ; les diagnostics expurgés excluent l’historique des chemins. Évitez de publier des noms de fichiers et des chemins privés dans vos rapports de problème.
+Dans `%LOCALAPPDATA%\openOfficetab`. `settings.ini` contient les paramètres globaux ; `documents.ini` contient les préférences de fichiers par application et les chemins des fichiers récemment fermés. Les chemins sont encodés, non chiffrés. Ces fichiers restent en local et ne sont pas envoyés ; les diagnostics nettoyés excluent l’historique des chemins. Évitez de publier des noms de fichiers et des chemins privés dans vos rapports de problème.
 
 **Pourquoi une autre fenêtre n’a-t-elle pas pris en compte mes paramètres ?**
 
@@ -279,7 +279,7 @@ La langue, l’apparence, la couleur, la largeur par défaut, le mode barre des 
 | [0.2.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.3) | 2026-11-12 | Menus et boîtes de dialogue natifs thématisés, renommage sûr des fichiers locaux, diagnostics bêta intégrés, soutien via Afdian et solution de secours OSS finale. |
 | [0.2.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.2) | 2026-10-30 | Programme d’installation unifié pour Office x86/x64, fenêtre de mise à jour distincte, diagnostics de chargement et correctifs de sélection d’onglets. |
 | [0.2.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.1) | 2026-10-29 | Installation et centre de gestion en anglais et en chinois, paramètres de langue partagés, correctifs de mise en page adaptative et libellés de documentation en anglais. |
-| [0.2.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.0) | 2026-10-28 | Centre de gestion, chronologies d’opérations expurgées, sélection automatique de la source de mise à jour et premières améliorations de l’alignement onglets/documents. |
+| [0.2.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.0) | 2026-10-28 | Centre de gestion, chronologies d’opérations nettoyées, sélection automatique de la source de mise à jour et premières améliorations de l’alignement onglets/documents. |
 | [0.1.9](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.9) | 2026-10-23 | Préserve la saisie de formules dans Excel lors du changement d’onglet pour sélectionner des cellules d’autres classeurs ; reporte la coordination des fenêtres jusqu’à la fin de l’édition. |
 | [0.1.8](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.8) | 2026-10-19 | Mise en file d’attente des commandes natives de nouveau document ; création des volets et coordination des fenêtres différées jusqu’à ce que le contenu du ruban soit prêt ; contrôles de non-régression renforcés sur le contenu réel du ruban. |
 | [0.1.7](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.7) | 2026-10-18 | Interface en anglais et en chinois ; sélection de langue enregistrée avec détection de la langue d’affichage de Windows ; traduction du ruban en direct ; programme d’installation et instructions du package bilingues. |
