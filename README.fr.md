@@ -21,6 +21,8 @@ Gratuit · Open source · C++ natif · Office de bureau pour Windows
 
 </div>
 
+> **À propos de cette traduction.** Ce README est une traduction française du [README anglais](README.md). Le français n’est pas encore disponible dans le logiciel lui-même : l’interface actuelle est en anglais et en chinois simplifié (voir le suivi dans l’issue #11). Les libellés d’interface cités ci-dessous sont les traductions françaises **proposées** ; ils pourront changer une fois la version française validée. Les captures d’écran restent en **anglais**, et la plupart des documents techniques sont en chinois ou en anglais.
+
 https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
 ---
@@ -153,7 +155,9 @@ Ouvrez **… → Paramètres des onglets → Langue**. Sélectionnez **Suivre Wi
 
 ### Renommer un fichier
 
-Faites un clic droit sur un onglet → **Renommer le fichier…** et saisissez un nom sans l’extension. Office enregistre les modifications en cours dans le format existant, ferme le document, puis le rouvre une fois le fichier renommé par Windows. Le renommage échoue si la destination existe déjà. Disponible pour les documents enregistrés, modifiables et ouverts dans une seule fenêtre. Consultez la [liste de validation](docs/rename-validation.md) (en chinois) pour connaître les limites.
+Faites un clic droit sur un onglet → **Renommer le fichier …**, ou utilisez le ruban openOfficeTab → **Renommer le fichier …** et saisissez un nom sans extension puis cliquez sur **Renommer**. Fermer la boîte de dialogue ou annuler n'enregistre ni ne modifie le fichier. Les onglets distants d'un groupe mixte doivent d'abord être activés dans l'application correspondante.
+
+​Les fichiers PowerPoint `.pptx` standards et stricts restent ouverts grâce à `Enregistrer sous` respectant le format. Le plugin réserve la destination de manière atomique et empêche son remplacement, vérifie le chemin, l'identité et le format enregistrés, puis tente de supprimer le fichier d'origine. Si le fichier d'origine a été modifié ou est occupé, il est conservé avec un avertissement. Word, Excel et les autres formats PowerPoint enregistrent le document, le ferment, le renomment de manière atomique dans le même dossier sans écraser une cible existante, puis le rouvrent ; la réouverture réinitialise l'historique d'annulation. Les références externes vers l'ancien chemin doivent être mises à jour séparément.
 
 ### Utiliser une fenêtre indépendante
 
@@ -165,7 +169,7 @@ Les fichiers locaux enregistrés mémorisent ce choix d’un redémarrage à l�
 
 ### Scinder et fusionner des groupes d’onglets
 
-Faites glisser un onglet hors de la barre d’onglets pour créer une nouvelle fenêtre de groupe avec sa propre barre d’onglets. Déposez-le sur la barre d’onglets d’une autre fenêtre pour rejoindre ce groupe. Le menu contextuel propose aussi **Déplacer vers une nouvelle fenêtre de groupe d’onglets** et **Déplacer vers un groupe d’onglets…**.
+Faites glisser un onglet hors de la barre d’onglets pour créer une nouvelle fenêtre de groupe avec sa propre barre d’onglets. Déposez-le sur la barre d’onglets d’une autre fenêtre pour rejoindre ce groupe. Le menu contextuel propose aussi **Déplacer vers une nouvelle fenêtre de groupe d’onglets** et **Déplacer vers un groupe d’onglets …**.
 
 Les groupes fonctionnent au sein d’une seule instance d’une seule application Office. Les déplacements entre processus et l’appartenance persistante à un groupe ne sont pas pris en charge. Une fenêtre indépendante n’a pas de barre d’onglets et doit rejoindre un groupe via le ruban.
 
@@ -173,13 +177,13 @@ Les groupes fonctionnent au sein d’une seule instance d’une seule applicatio
 
 Placez le pointeur sur le bord droit d’un onglet et faites glisser lorsque le curseur de redimensionnement horizontal apparaît. Seule la largeur de cet onglet change, sans le sélectionner, le fermer ni le déplacer. Appuyez sur Échap pour annuler.
 
-Les largeurs manuelles sont enregistrées localement pour les fichiers enregistrés et restaurées à la réouverture. Un document non enregistré hérite de sa largeur actuelle lors du premier enregistrement, et Enregistrer sous reporte les préférences vers le nouveau chemin. **Largeur d’onglet par défaut…** s’applique aux onglets sans largeur manuelle.
+Les largeurs manuelles sont enregistrées localement pour les fichiers enregistrés et restaurées à la réouverture. Un document non enregistré hérite de sa largeur actuelle lors du premier enregistrement, et Enregistrer sous reporte les préférences vers le nouveau chemin. **Largeur d’onglet par défaut …** s’applique aux onglets sans largeur manuelle.
 
 Utilisez **Réinitialiser les paramètres d’onglet de ce fichier** pour effacer sa largeur et sa préférence de fenêtre indépendante. **Effacer les paramètres de fichiers mémorisés pour cette application** efface toutes les préférences de fichiers de l’application actuelle et réinitialise les largeurs d’onglets actuelles. Les fenêtres indépendantes existantes restent en place ; une réouverture applique le comportement de regroupement par défaut.
 
 ### Rouvrir des fichiers récemment fermés
 
-Ouvrez **Fichiers récemment fermés…** depuis le ruban, le menu contextuel d’un onglet ou `…`. Chaque application mémorise jusqu’à 20 fichiers locaux enregistrés, y compris les chemins UNC accessibles. Un fichier déjà ouvert est activé ; les fichiers déplacés ou supprimés restent dans la liste avec une erreur si l’ouverture échoue.
+Ouvrez **Fichiers récemment fermés …** depuis le ruban, le menu contextuel d’un onglet ou `…`. Chaque application mémorise jusqu’à 20 fichiers locaux enregistrés, y compris les chemins UNC accessibles. Un fichier déjà ouvert est activé ; les fichiers déplacés ou supprimés restent dans la liste avec une erreur si l’ouverture échoue.
 
 Les fermetures annulées, les documents masqués qui restent ouverts et les autres vues d’un fichier ouvert ne sont pas considérés comme des fichiers fermés. Les documents non enregistrés relèvent de la récupération de documents d’Office. **Effacer les fichiers récemment fermés** vide la liste. Cet historique conserve des chemins, pas le contenu des documents ni les modifications non enregistrées, et ne constitue pas une sauvegarde.
 
@@ -207,13 +211,13 @@ Ouvrez **… → Apparence des onglets** :
 
 Par défaut, le style fondu avec une ligne d’accent en haut est appliqué. Le thème suit Office par défaut, et suit Windows lorsqu’Office utilise le paramètre du système. **Thème** propose aussi « toujours clair », « toujours sombre » ou le suivi de Windows uniquement. Les thèmes Office noirs utilisent `#262626` pour la barre fondue et la jonction supérieure ; Gris foncé utilise une palette plus sombre assortie. Les dispositions fondues sombres s’alignent sur le ruban sombre et conservent le séparateur inférieur.
 
-Choisissez **Couleur de la barre d’onglets…** pour saisir un code `#RRGGBB` ou sélectionner une couleur dans la palette. Les couleurs personnalisées fonctionnent aussi avec le panneau séparé. **Rétablir la couleur par défaut** restaure `#F0F0F0` en mode fondu ou le blanc pour le panneau séparé. Le mode sombre et le contraste élevé de Windows sont prioritaires sur les couleurs personnalisées. Annuler laisse les paramètres inchangés.
+Choisissez **Couleur de la barre d’onglets …** pour saisir un code `#RRGGBB` ou sélectionner une couleur dans la palette. Les couleurs personnalisées fonctionnent aussi avec le panneau séparé. **Rétablir la couleur par défaut** restaure `#F0F0F0` en mode fondu ou le blanc pour le panneau séparé. Le mode sombre et le contraste élevé de Windows sont prioritaires sur les couleurs personnalisées. Annuler laisse les paramètres inchangés.
 
 Les changements d’apparence redessinent les contrôles du complément sans reconstruire les volets d’Office. Les autres instances en cours d’exécution reçoivent normalement les changements en moins d’une seconde, ou plus tard si Office est occupé ou affiche une boîte de dialogue modale.
 
 ### Définir une largeur par défaut
 
-Utilisez **… → Largeur d’onglet par défaut…** ou **Largeur des onglets** dans le ruban pour définir une valeur de 80 à 360 DIP. Les largeurs s’adaptent à l’affichage ; les modes « adapté au titre » et « compressé » utilisent la valeur comme limite supérieure. Annuler laisse les paramètres inchangés.
+Utilisez **… → Largeur d’onglet par défaut …** ou **Largeur des onglets** dans le ruban pour définir une valeur de 80 à 360 DIP. Les largeurs s’adaptent à l’affichage ; les modes « adapté au titre » et « compressé » utilisent la valeur comme limite supérieure. Annuler laisse les paramètres inchangés.
 
 **Onglets multilignes :** lorsque les onglets sont nombreux, ils se compressent jusqu’à 32 DIP et passent automatiquement à la ligne, jusqu’à quatre lignes par défaut (configurable de deux à six). Choisissez **Trop d’onglets → Passer automatiquement à la ligne** ou **Défilement sur une seule ligne** dans le centre de gestion ou l’assistant de configuration. Les contrôles suivent la dernière ligne ; les autres lignes utilisent toute la largeur. Le redimensionnement manuel par le bord droit reste prioritaire, et le défilement ainsi que la liste des documents restent disponibles au-delà de la capacité. Les onglets étroits masquent leur bouton de fermeture ; le survol affiche le nom complet, et la fermeture par clic central ou par menu contextuel reste possible.
 
