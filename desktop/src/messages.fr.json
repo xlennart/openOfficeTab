@@ -237,7 +237,7 @@
   "已保存，下次启动对应 Office 应用时生效。": "Enregistré. Les modifications prendront effet au prochain démarrage de l’application Office sélectionnée.",
   "已导出诊断与脱敏操作时间线，可作为 issue 附件。": "Diagnostics et chronologie nettoyée des opérations exportés. Joignez le fichier JSON à votre ticket.",
   "正在修复组件与管理中心…": "Réparation des composants et du centre de gestion …",
-  "修复结果已校验，请重新打开 Office。": "Réparation vérifiée. Rouvrez Office.",
+  "修复结果已校验，请重新打开 Office。": "Réparation vérifiée. Réouvrez Office.",
   "正在保存更新偏好…": "Enregistrement des préférences de mise à jour …",
   "更新偏好已保存。": "Préférences de mise à jour enregistrées.",
   "管理中心 0.2.2 · 更新检查暂不可用": "Centre de gestion 0.2.2 · Recherche de mises à jour indisponible",
