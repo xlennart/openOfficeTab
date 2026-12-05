@@ -39,44 +39,44 @@ Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation 
 
 ## Captures d’écran
 
-Office et openOfficeTab en anglais, avec des fichiers d’exemple vierges. Les deux apparences d’onglets sont présentées : **onglets fondus à bord ouvert** et **panneau arrondi séparé**. Dépliez chaque comparaison pour voir l’autre apparence.
+Office et openOfficeTab en anglais, avec des fichiers d’exemple vierges. Les deux apparences d’onglets sont présentées : **Onglets intégrés** et **Onglets séparés**. Dépliez chaque comparaison pour voir l’autre apparence.
 
 ### Word · Accent bleu
 
-Onglets fondus à bord ouvert, ruban du complément et menu de paramètres en anglais :
+Onglets intégrés, ruban du complément et menu de paramètres en anglais :
 
-![Word avec onglets fondus à bord ouvert et menu de paramètres en anglais (interface en anglais)](docs/images/en/word-settings.png)
+![Word avec onglets intégrés et menu de paramètres en anglais (interface en anglais)](docs/images/en/word-settings.png)
 
 <details>
-<summary>Comparaison : panneau arrondi séparé dans Word</summary>
+<summary>Comparaison : onglets séparés dans Word</summary>
 
-![Word avec un panneau arrondi séparé et un onglet sélectionné à bords fermés (interface en anglais)](docs/images/en/word-panel.png)
+![Word avec onglets séparés et un onglet sélectionné (interface en anglais)](docs/images/en/word-panel.png)
 
 </details>
 
 ### Excel · Accent vert
 
-Onglets fondus à bord ouvert avec un accent vert :
+Onglets intégrés avec un accent vert :
 
-![Excel avec onglets de classeurs fondus à bord ouvert et accent vert (interface en anglais)](docs/images/en/excel-blended.png)
+![Excel avec onglets de classeurs intégrés et accent vert (interface en anglais)](docs/images/en/excel-blended.png)
 
 <details>
-<summary>Comparaison : panneau arrondi séparé dans Excel</summary>
+<summary>Comparaison : onglets séparés dans Excel</summary>
 
-![Excel avec un panneau arrondi séparé et un onglet sélectionné à bords fermés (interface en anglais)](docs/images/en/excel-panel.png)
+![Excel avec onglets séparés et un onglet sélectionné (interface en anglais)](docs/images/en/excel-panel.png)
 
 </details>
 
 ### PowerPoint · Accent orange-rouge
 
-Onglets fondus à bord ouvert avec un accent orange-rouge :
+Onglets intégrés avec un accent orange-rouge :
 
-![PowerPoint avec onglets de présentations fondus à bord ouvert et accent orange-rouge (interface en anglais)](docs/images/en/powerpoint-blended.png)
+![PowerPoint avec onglets de présentations intégrés et accent orange-rouge (interface en anglais)](docs/images/en/powerpoint-blended.png)
 
 <details>
-<summary>Comparaison : panneau arrondi séparé dans PowerPoint</summary>
+<summary>Comparaison : onglets séparés dans PowerPoint</summary>
 
-![PowerPoint avec un panneau arrondi séparé et un onglet sélectionné à bords fermés (interface en anglais)](docs/images/en/powerpoint-panel.png)
+![PowerPoint avec onglets séparés et un onglet sélectionné (interface en anglais)](docs/images/en/powerpoint-panel.png)
 
 </details>
 
@@ -102,7 +102,7 @@ La version 0.2.3 intègre les modifications de la bêta de diagnostic. Le probl�
 | Diagnostics et récupération | Inspectez le chargement, exportez des diagnostics expurgés et récupérez onglets et fenêtres. Le programme d’installation peut inspecter et réparer l’enregistrement. |
 | Verrouillage d’onglet | Empêche la fermeture accidentelle depuis la barre d’onglets. |
 | Coordination des fenêtres | Conserve la taille et la position actuelles lors d’un changement de document au sein d’un groupe, y compris dans les dispositions en écran partagé. Le mode barre des tâches unique coordonne aussi le déplacement, le redimensionnement, l’agrandissement, la réduction et la restauration. Les fenêtres indépendantes et les autres groupes sont exclus. |
-| Apparence | Onglets fondus à bord ouvert ou panneau blanc arrondi séparé ; ligne d’accent en haut, en bas ou absente ; accents propres à chaque application et suivi du thème d’Office / de Windows. |
+| Apparence | Onglets intégrés ou onglets séparé ; ligne d’accent en haut, en bas ou absente ; accents propres à chaque application et suivi du thème d’Office / de Windows. |
 
 La commande Tout enregistrer et les fermetures en lot ne concernent que le groupe d’onglets actuel. Elles excluent les fenêtres indépendantes et les autres groupes. La fermeture du dernier onglet visible ne quitte pas Office s’il reste d’autres documents, des classeurs masqués ou des fenêtres en mode protégé.
 
@@ -201,8 +201,8 @@ La fermeture d’un groupe exclut les fenêtres indépendantes et les autres gro
 
 Ouvrez **… → Apparence des onglets** :
 
-- **Fondre avec l’application (onglets à bord ouvert)** : arrière-plan clair `#F0F0F0`, sans panneau blanc séparé ni ombre de panneau. Le cadre extérieur conserve ses coins arrondis et des marges latérales de 8 DIP alignées sur le ruban. L’onglet sélectionné s’ouvre vers la zone du document, y compris lorsque la barre est ancrée en bas. Une surcouche d’arrière-plan adoucit la jonction avec le ruban natif, uniquement dans les dispositions reconnues.
-- **Barre d’onglets séparée (panneau arrondi)** : un panneau blanc arrondi avec un onglet sélectionné gris à bords fermés.
+- **Fondre avec l’application (onglets intégrés)** : arrière-plan clair `#F0F0F0`, sans panneau blanc séparé ni ombre de panneau. Le cadre extérieur conserve ses coins arrondis et des marges latérales de 8 DIP alignées sur le ruban. L’onglet sélectionné s’ouvre vers la zone du document, y compris lorsque la barre est ancrée en bas. Une surcouche d’arrière-plan adoucit la jonction avec le ruban natif, uniquement dans les dispositions reconnues.
+- **Barre d’onglets séparée (onglets séparés)** : un panneau blanc arrondi avec un onglet sélectionné gris à bords fermés.
 - **Ligne d’accent** : en haut, en bas ou aucune. Word utilise le bleu, Excel le vert et PowerPoint l’orange-rouge.
 
 Par défaut, le style fondu avec une ligne d’accent en haut est appliqué. Le thème suit Office par défaut, et suit Windows lorsqu’Office utilise le paramètre du système. **Thème** propose aussi « toujours clair », « toujours sombre » ou le suivi de Windows uniquement. Les thèmes Office noirs utilisent `#262626` pour la barre fondue et la jonction supérieure ; Gris foncé utilise une palette plus sombre assortie. Les dispositions fondues sombres s’alignent sur le ruban sombre et conservent le séparateur inférieur.
@@ -282,7 +282,7 @@ La langue, l’apparence, la couleur, la largeur par défaut, le mode barre des 
 | [0.1.6](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.6) | 2026-10-17 | Mode barre des tâches unique persistant et activé par défaut pour les nouvelles configurations ; suivi du thème Office / Windows ; opérations de fenêtres coordonnées et choix de fermeture ; correctifs du redimensionnement et de l’activation dans PowerPoint. |
 | [0.1.5](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.5) | 2026-10-15 | Fichiers récemment fermés, mémorisation des largeurs par fichier et des fenêtres indépendantes, synchronisation de l’apparence en direct et amélioration de la jonction avec le ruban. |
 | [0.1.4](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.4) | 2026-10-13 | Changement d’onglet en écran partagé dans les trois applications, correctifs de la gestion du ruban et couleurs de barre d’onglets personnalisées avec `#F0F0F0` par défaut. |
-| [0.1.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.3) | 2026-10-11 | Onglets fondus à bord ouvert, trois positions de ligne d’accent et redimensionnement des onglets par leur bord. |
+| [0.1.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.3) | 2026-10-11 | Onglets intégrés, trois positions de ligne d’accent et redimensionnement des onglets par leur bord. |
 | [0.1.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.2) | 2026-10-11 | Fermeture de l’application après le dernier document, fenêtres indépendantes, groupes multiples, règles de largeur, diagnostics et récupération. |
 | [0.1.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.1.1) | 2026-10-10 | Première version publique : onglets natifs pour Word, Excel et PowerPoint, gestion des documents et packages EXE / ZIP x64. |
 
