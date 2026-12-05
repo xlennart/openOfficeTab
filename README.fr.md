@@ -205,7 +205,7 @@ La fermeture d’un groupe exclut les fenêtres indépendantes et les autres gro
 
 Ouvrez **… → Apparence des onglets** :
 
-- **Intégré à l’application (onglets intégrés)** : arrière-plan clair `#F0F0F0`, sans onglet blanc séparé ni ombre. Le cadre extérieur conserve ses coins arrondis et des marges latérales de 8 DIP alignées sur le ruban. L’onglet sélectionné s’ouvre vers la zone du document, y compris lorsque la barre est ancrée en bas. Une surcouche d’arrière-plan adoucit la jonction avec le ruban natif, uniquement dans les dispositions reconnues.
+- **Intégrés à l’application (onglets intégrés)** : arrière-plan clair `#F0F0F0`, sans onglet blanc séparé ni ombre. Le cadre extérieur conserve ses coins arrondis et des marges latérales de 8 DIP alignées sur le ruban. L’onglet sélectionné s’ouvre vers la zone du document, y compris lorsque la barre est ancrée en bas. Une surcouche d’arrière-plan adoucit la jonction avec le ruban natif, uniquement dans les dispositions reconnues.
 - **Barre d’onglets séparée (onglets séparés)** : les onglets sont sur un panneau blanc, celui sélectionné est en gris.
 - **Ligne d’accent** : en haut, en bas ou aucune. Word utilise le bleu, Excel le vert et PowerPoint le orange.
 
