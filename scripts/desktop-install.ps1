@@ -55,9 +55,9 @@ function Install-OotDesktop {
     $center=Join-Path $directory 'openOfficetab.Center.exe'
     $key='HKCU:\Software\openOfficetab';New-Item -Path $key -Force | Out-Null
     Set-ItemProperty -LiteralPath $key -Name CenterPath -Value $center
-    Set-ItemProperty -LiteralPath $key -Name DesktopVersion -Value '0.3.1-beta.1'
+    Set-ItemProperty -LiteralPath $key -Name DesktopVersion -Value '0.3.1-beta.2'
     $uninstall='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOfficetab';New-Item -Path $uninstall -Force | Out-Null
-    foreach($pair in @{DisplayName='openOfficeTab';DisplayVersion='0.3.1-beta.1';Publisher='xlennart';DisplayIcon=($center+',0');UninstallString=('"'+$center+'" --uninstall');URLInfoAbout='https://github.com/xlennart/openOfficetab';InstallLocation=$directory}.GetEnumerator()){Set-ItemProperty -LiteralPath $uninstall -Name $pair.Key -Value $pair.Value}
+    foreach($pair in @{DisplayName='openOfficeTab';DisplayVersion='0.3.1-beta.2';Publisher='xlennart';DisplayIcon=($center+',0');UninstallString=('"'+$center+'" --uninstall');URLInfoAbout='https://github.com/xlennart/openOfficetab';InstallLocation=$directory}.GetEnumerator()){Set-ItemProperty -LiteralPath $uninstall -Name $pair.Key -Value $pair.Value}
     Set-ItemProperty -LiteralPath $uninstall -Name NoModify -Value 1 -Type DWord
     Set-ItemProperty -LiteralPath $uninstall -Name NoRepair -Value 1 -Type DWord
     Add-Type -Path (Join-Path $directory 'service\openOfficetab.Service.dll')

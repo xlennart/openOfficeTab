@@ -17,7 +17,7 @@ Free · Open source · Native C++ · Windows desktop Office
 
 **Stable: [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0).** Automatic multirow tabs, a setup guide and in-window mixed Office groups (experimental). See the [release notes](docs/release-notes-v0.3.0.md), [mixed-group guide](docs/mixed-office-groups.md) and [validation record](docs/validation-v0.3.0.md).
 
-**0.3.1 Beta** adds French, tab shortcuts, active-title bold, and management-center theme options. [Beta release notes](docs/release-notes-v0.3.1-beta.1.md)
+**0.3.1 Beta.2** adds custom tab shortcuts and two separate-panel palettes, and refines the French translation. [Beta release notes](docs/release-notes-v0.3.1-beta.2.md)
 
 [Download](https://github.com/xlennart/openOfficeTab/releases/latest) · [User guide](#user-guide) · [Release history](#release-history) · [Report an issue](https://github.com/xlennart/openOfficeTab/issues) · [Development](docs/development.md)
 

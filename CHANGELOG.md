@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.3.1-beta.2
+
+- 独立标签栏新增灰栏白签配色，并同步两处预览。 / Added a gray bar with a white active tab in separate-panel mode and updated both previews. [#13](https://github.com/xlennart/openOfficeTab/issues/13)
+- 三项标签操作支持直接录入组合键，兼容原有键位。 / The three tab actions now accept custom key combinations and keep existing assignments. [#14](https://github.com/xlennart/openOfficeTab/issues/14)
+- 改进法语界面文案。 / Refined French UI copy. [PR #18](https://github.com/xlennart/openOfficeTab/pull/18)
+- [发布说明 / Release notes](docs/release-notes-v0.3.1-beta.2.md)
+
 ## 0.3.1-beta.1
 
 - 新增法语、可配置标签快捷键、当前标签标题加粗与管理中心主题联动，修正独立面板预览配色。

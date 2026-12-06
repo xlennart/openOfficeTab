@@ -6,9 +6,9 @@
 
 ## 0.3.1 Beta
 
-0.3.1 Beta 在共享语言选择器中新增 **Français**，自动模式识别法语 Windows 显示语言。在 **外观与交互** 中可设置 **管理中心主题**、启用 **加粗当前标签标题**，也可为切换前后标签和显示或隐藏标签栏分配快捷键。为每项命令选择不同的 Ctrl+Alt+Shift+F2 至 F12 组合，再点击 **应用设置**。详见 [Beta 发布说明](https://github.com/xlennart/openOfficeTab/blob/main/docs/release-notes-v0.3.1-beta.1.md)。
+0.3.1 Beta 在共享语言选择器中新增 **Français**，自动模式识别法语 Windows 显示语言。在 **外观与交互** 中可设置 **管理中心主题**，也可启用 **加粗当前标签标题**。在 **标签样式** 中选择 **独立标签** 后，可切换 **白栏灰签** 或 **灰栏白签**。
 
-在支持快捷键录入的版本中，点击命令的当前键位，再按下组合键。使用 Ctrl 或 Alt，可加 Shift，搭配字母、数字、F1–F12、Tab、方向键、Home、End、Page Up 或 Page Down。点击 **清除** 可移除键位，点击 **应用设置** 保存。已分配的组合键可能优先于 Office 命令，请选择平时未使用的组合。在 **标签样式** 中选择 **独立标签** 后，可切换 **白栏灰签** 或 **灰栏白签**。
+在 Beta.2 中，点击命令的当前键位，再按下组合键。使用 Ctrl 或 Alt，可加 Shift，搭配字母、数字、F1–F12、Tab、方向键、Home、End、Page Up 或 Page Down。点击 **清除** 可移除键位，点击 **应用设置** 保存。已分配的组合键可能优先于 Office 命令，请选择平时未使用的组合。[Beta.2 发布说明](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1-beta.2)
 
 ## 0.3.0
 

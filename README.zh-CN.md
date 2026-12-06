@@ -17,7 +17,7 @@
 
 **正式版：[0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0)。** 新增默认多行标签、设置引导与窗口内混合 Office 标签组（实验）。详见[发布说明](docs/release-notes-v0.3.0.md)、[混合组指南](docs/mixed-office-groups.md)与[验证记录](docs/validation-v0.3.0.md)。
 
-**0.3.1 Beta** 新增法语、标签快捷键、当前标签标题加粗及管理中心主题选项。 [Beta 发布说明](docs/release-notes-v0.3.1-beta.1.md)
+**0.3.1 Beta.2** 新增自定义标签快捷键和两套独立标签栏配色，并改进法语文案。 [Beta 发布说明](docs/release-notes-v0.3.1-beta.2.md)
 
 [下载安装](https://github.com/xlennart/openOfficeTab/releases/latest) · [使用指南](#使用指南) · [版本更新](#版本更新) · [反馈问题](https://github.com/xlennart/openOfficeTab/issues) · [开发说明](docs/development.md)
 

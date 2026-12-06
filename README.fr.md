@@ -39,7 +39,7 @@ Le programme d’installation et le centre de gestion restent en x64 ; les DLL p
 
 Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation LTSC build 26100 (64 bits) et Microsoft 365 Apps 16.0.20625.20142 (32 bits). Ce test ne couvre pas toutes les versions d’Office. Merci d’utiliser le [modèle de rapport de bogue](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), en indiquant les étapes de reproduction, la version et l’architecture (32/64 bits) d’Office ainsi que les diagnostics nettoyés exportés ; ajoutez une vidéo si c’est utile.
 
-La [version 0.3.1 bêta](docs/release-notes-v0.3.1-beta.1.md) ajoute les raccourcis d’onglets, le titre actif en gras et le choix du thème du centre de gestion sous **Apparence**.
+La version **0.3.1 bêta.2** ajoute les raccourcis personnalisables et deux palettes pour la barre d’onglets séparée. Elle améliore aussi les libellés français. [Notes de version](docs/release-notes-v0.3.1-beta.2.md)
 
 ## Captures d’écran
 

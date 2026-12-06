@@ -117,7 +117,7 @@ try {
  $proc=@(Get-Process @{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$HostName]);if($proc.Count -ne 1){throw 'Ambiguous process identity.'}
  $process=$proc[0];$report.pid=$process.Id;$report.processStartUtc=$process.StartTime.ToUniversalTime().ToString('o')
  $addin=$app.COMAddIns.Item('openOfficetab.Connect');$api=$addin.Object
- $state=$api.GetState()|ConvertFrom-Json;if($state.version -ne '0.3.1-beta.1' -or $state.views.Count -ne $DocumentCount){throw 'Wrong version or document count.'}
+ $state=$api.GetState()|ConvertFrom-Json;if($state.version -ne '0.3.1-beta.2' -or $state.views.Count -ne $DocumentCount){throw 'Wrong version or document count.'}
  $dll=[OpenOfficeTab.Desktop.Api]::RegisteredDll($Architecture);if(-not([OpenOfficeTab.Desktop.Api]::ModulePaths($process.Id) -contains $dll)){throw 'Candidate module not loaded.'}
  $report.dllSha256=(Get-FileHash $dll).Hash;$report.officeVersion=$state.diagnostics.officeVersion
  $window=$app.ActiveWindow;if($HostName -eq 'PowerPoint'){$app.WindowState=1}elseif($HostName -eq 'Excel'){$app.WindowState=-4143;$window.WindowState=-4143}else{$window.WindowState=0}

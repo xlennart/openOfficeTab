@@ -4,9 +4,9 @@
 
 ## 0.3.1 Beta
 
-The 0.3.1 Beta adds **Français** to the shared language selector and recognizes French Windows display languages in **Follow Windows** mode. In **Appearance and interaction**, choose **Management center theme**, turn on **Bold the active tab title**, or assign commands for the previous tab, next tab, and tab bar visibility. To assign a shortcut, choose a different combination from Ctrl+Alt+Shift+F2 through F12 for each command and select **Apply settings**. See the [beta release notes](https://github.com/xlennart/openOfficeTab/blob/main/docs/release-notes-v0.3.1-beta.1.md).
+The 0.3.1 Beta adds **Français** to the shared language selector and recognizes French Windows display languages in **Follow Windows** mode. In **Appearance and interaction**, you can choose **Management center theme** and turn on **Bold the active tab title**. In **Tab style**, select **Separate panel** to choose between **White bar, gray active tab** and **Gray bar, white active tab**.
 
-In builds with the shortcut recorder, select the current value for a command and press your combination. Use Ctrl or Alt, optionally with Shift, and a letter, digit, F1–F12, Tab, an arrow, Home, End, Page Up or Page Down. Select **Clear** to remove an assignment, then **Apply settings** to save. An assigned key can take precedence over an Office command, so choose a combination you do not already use. In **Tab style**, choose **Separate panel** to choose between **White bar, gray active tab** and **Gray bar, white active tab**.
+In Beta.2, click the current shortcut value for an action and press your combination. Use Ctrl or Alt, optionally with Shift, and a letter, digit, F1–F12, Tab, an arrow, Home, End, Page Up or Page Down. Select **Clear** to remove an assignment and **Apply settings** to save. An assigned key can take precedence over an Office command, so choose a combination you do not already use. [Beta.2 release notes](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1-beta.2)
 
 ## 0.3.0
 
