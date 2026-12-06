@@ -17,6 +17,8 @@
 
 **正式版：[0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0)。** 新增默认多行标签、设置引导与窗口内混合 Office 标签组（实验）。详见[发布说明](docs/release-notes-v0.3.0.md)、[混合组指南](docs/mixed-office-groups.md)与[验证记录](docs/validation-v0.3.0.md)。
 
+**0.3.1 Beta** 新增法语、标签快捷键、当前标签标题加粗及管理中心主题选项。 [Beta 发布说明](docs/release-notes-v0.3.1-beta.1.md)
+
 [下载安装](https://github.com/xlennart/openOfficeTab/releases/latest) · [使用指南](#使用指南) · [版本更新](#版本更新) · [反馈问题](https://github.com/xlennart/openOfficeTab/issues) · [开发说明](docs/development.md)
 
 </div>
@@ -154,7 +156,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 
 ### 重命名文件
 
-右键标签 → **重命名文件…**，输入不含扩展名的新名称。Office 按原格式保存编辑并关闭文档，Windows 重命名后再重新打开。已有同名目标时保留两个文件。适用于已保存、可写且只有一个窗口的文档。使用边界与验收清单见[重命名验证](docs/rename-validation.md)。
+右键标签 → **重命名文件…**，输入不含扩展名的新名称。普通和 Strict PowerPoint `.pptx` 演示文稿保持打开。Word、Excel 和其他受支持的 PowerPoint 格式会保存、关闭、重命名并重新打开，Office 撤销历史随重开重置。已有同名目标时停止重命名。适用于已保存、可写且只有一个窗口的文档。使用边界与验收清单见[重命名验证](docs/rename-validation.md)。
 
 
 ### 让一个文档使用独立窗口

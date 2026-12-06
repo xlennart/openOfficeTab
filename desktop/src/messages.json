@@ -358,5 +358,12 @@
   "3 行": "3 rows",
   "4 行（推荐）": "4 rows (recommended)",
   "5 行": "5 rows",
-  "6 行": "6 rows"
+  "6 行": "6 rows",
+  "加粗当前标签标题": "Bold the active tab title",
+  "管理中心主题": "Management center theme",
+  "切换到下一个标签": "Switch to next tab",
+  "切换到上一个标签": "Switch to previous tab",
+  "显示或隐藏标签栏": "Show or hide tab bar",
+  "未设置": "Unassigned",
+  "快捷键不能重复。": "Tab shortcuts must be distinct."
 }

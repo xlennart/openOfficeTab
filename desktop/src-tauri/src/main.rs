@@ -47,7 +47,7 @@ fn page(args: &[String]) -> String {
     if args.first().and_then(|name| std::path::Path::new(name).file_name()).is_some_and(|name| name.to_string_lossy().to_lowercase().contains("setup")) { "installer".into() } else { "overview".into() }
 }
 fn language(args: &[String]) -> Option<String> {
-    args.iter().position(|arg| arg=="--language").and_then(|index|args.get(index+1)).filter(|value|["auto","zh-CN","en"].contains(&value.as_str())).cloned()
+    args.iter().position(|arg| arg=="--language").and_then(|index|args.get(index+1)).filter(|value|["auto","zh-CN","en","fr-FR"].contains(&value.as_str())).cloned()
 }
 #[tauri::command]
 fn boot() -> Value {
@@ -57,13 +57,13 @@ fn boot() -> Value {
 }
 #[tauri::command]
 fn set_update_language(app: tauri::AppHandle, language: String) -> Result<(), String> {
-    if !["zh-CN", "en"].contains(&language.as_str()) { return Err("Invalid interface language.".into()); }
+    if !["zh-CN", "en", "fr-FR"].contains(&language.as_str()) { return Err("Invalid interface language.".into()); }
     if let Some(window) = app.get_webview_window("update") { window.emit("update-language", &language).map_err(|e| e.to_string())?; }
     Ok(())
 }
 #[tauri::command]
 async fn open_update_window(app: tauri::AppHandle, language: String) -> Result<(), String> {
-    if !["zh-CN", "en"].contains(&language.as_str()) { return Err("Invalid interface language.".into()); }
+    if !["zh-CN", "en", "fr-FR"].contains(&language.as_str()) { return Err("Invalid interface language.".into()); }
     if let Some(window) = app.get_webview_window("update") {
         window.emit("check-update", &language).map_err(|e| e.to_string())?;
         window.unminimize().map_err(|e| e.to_string())?;

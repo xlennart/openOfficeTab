@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.3.1-beta.1
+
+- 新增法语、可配置标签快捷键、当前标签标题加粗与管理中心主题联动，修正独立面板预览配色。
+- Adds French, configurable tab shortcuts, active-tab title weight, management-center theme synchronization, and matching separate-panel preview colors.
+- [发布说明 / Release notes](docs/release-notes-v0.3.1-beta.1.md)
+
 ## 0.3.0 · 2026-12-03
 
 - 发布 0.3.0 正式版，纳入 Beta 系列的窗口内混合组（实验）、设置引导、精简菜单、功能区本地图标及多行密集标签。

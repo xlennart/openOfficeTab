@@ -60,7 +60,7 @@ void Session::restoreMixedPresentation(){
 // Observe only this Office STA. No injected helper, global hook, COM calls or
 // activation APIs: mouse coordinates come only from a managed document input.
 class WindowInputObserver {
-    Session* session;HHOOK mouse=nullptr,cbt=nullptr;
+    Session* session;HHOOK mouse=nullptr,cbt=nullptr,messages=nullptr;
     long long inputId=0;ULONGLONG inputTick=0;bool held=false,recording=false;
     inline static thread_local WindowInputObserver* current=nullptr;
     HWND root(HWND w)const{
@@ -116,13 +116,29 @@ class WindowInputObserver {
         }
         return CallNextHookEx(nullptr,code,wp,lp);
     }
+    static LRESULT CALLBACK messageProc(int code,WPARAM remove,LPARAM data){
+        auto self=current;
+        if(code==HC_ACTION&&remove==PM_REMOVE&&self){
+            auto& message=*reinterpret_cast<MSG*>(data);
+            if((message.message==WM_KEYDOWN||message.message==WM_SYSKEYDOWN)&&message.wParam>=VK_F2&&message.wParam<=VK_F12
+                &&GetKeyState(VK_CONTROL)<0&&GetKeyState(VK_MENU)<0&&GetKeyState(VK_SHIFT)<0
+                &&GetKeyState(VK_LWIN)>=0&&GetKeyState(VK_RWIN)>=0){
+                auto root=self->root(message.hwnd);
+                if(root&&self->session->queueTabShortcut(root,(UINT)message.wParam,(message.lParam&(1L<<30))!=0))
+                    message.message=WM_NULL;
+            }
+        }
+        return CallNextHookEx(nullptr,code,remove,data);
+    }
 public:
     explicit WindowInputObserver(Session* s):session(s){}
-    ~WindowInputObserver(){if(mouse)UnhookWindowsHookEx(mouse);if(cbt)UnhookWindowsHookEx(cbt);if(current==this)current=nullptr;}
+    ~WindowInputObserver(){if(messages)UnhookWindowsHookEx(messages);if(mouse)UnhookWindowsHookEx(mouse);if(cbt)UnhookWindowsHookEx(cbt);if(current==this)current=nullptr;}
     void attach(){
         if(current&&current!=this){logEvent(L"window.input.unavailable",{{"reason",1}});return;}
         current=this;mouse=SetWindowsHookExW(WH_MOUSE,mouseProc,nullptr,GetCurrentThreadId());
         DWORD mouseError=mouse?0:GetLastError();cbt=SetWindowsHookExW(WH_CBT,cbtProc,nullptr,GetCurrentThreadId());DWORD cbtError=cbt?0:GetLastError();
+        messages=SetWindowsHookExW(WH_GETMESSAGE,messageProc,nullptr,GetCurrentThreadId());
+        if(!messages)logEvent(L"window.shortcuts.unavailable",{{"error",GetLastError()}});
         logEvent(L"window.input.observer",{{"mouseHook",mouse!=nullptr},{"activationHook",cbt!=nullptr},{"mouseError",mouseError},{"activationError",cbtError}});
     }
     bool available()const{return mouse&&cbt;}

@@ -17,6 +17,8 @@ Free · Open source · Native C++ · Windows desktop Office
 
 **Stable: [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0).** Automatic multirow tabs, a setup guide and in-window mixed Office groups (experimental). See the [release notes](docs/release-notes-v0.3.0.md), [mixed-group guide](docs/mixed-office-groups.md) and [validation record](docs/validation-v0.3.0.md).
 
+**0.3.1 Beta** adds French, tab shortcuts, active-title bold, and management-center theme options. [Beta release notes](docs/release-notes-v0.3.1-beta.1.md)
+
 [Download](https://github.com/xlennart/openOfficeTab/releases/latest) · [User guide](#user-guide) · [Release history](#release-history) · [Report an issue](https://github.com/xlennart/openOfficeTab/issues) · [Development](docs/development.md)
 
 </div>
@@ -153,7 +155,7 @@ Open **… → Tab settings → Language**. Select **Follow Windows (default)**,
 
 ### Rename a file
 
-Right-click a tab → **Rename file…** and enter a name without the extension. Office saves current edits in the existing format, closes the document, and reopens it after Windows renames the file. The rename fails if the destination already exists. Available for saved, writable documents with one window. See the [validation checklist](docs/rename-validation.md) for limitations.
+Right-click a tab → **Rename file…** and enter a name without the extension. Regular and Strict PowerPoint `.pptx` presentations stay open. Word, Excel, and other supported PowerPoint formats save, close, rename, and reopen, which resets their Office undo history. The rename fails if the destination already exists. Available for saved, writable documents with one window. See the [validation checklist](docs/rename-validation.md) for limitations.
 
 
 ### Use an independent window

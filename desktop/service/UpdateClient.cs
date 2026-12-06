@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace OpenOfficeTab.Desktop {
- internal sealed class ReleaseInfo {internal Version Version;internal ReleaseVersion Identity;internal string Label {get{return Identity==null?Version.ToString():Identity.Text;}}internal string Tag,Name,Url,Hash,NotesZh="",NotesEn="";internal long Size;}
+ internal sealed class ReleaseInfo {internal Version Version;internal ReleaseVersion Identity;internal string Label {get{return Identity==null?Version.ToString():Identity.Text;}}internal string Tag,Name,Url,Hash,NotesZh="",NotesEn="",NotesFr="";internal long Size;}
  internal sealed class UpdateClient {
   readonly Services services;readonly Action<string,Stream,long> fetch;readonly UpdateRoutes routes;
   internal UpdateClient(Services value){services=value;routes=new UpdateRoutes(value.Store.Root);fetch=routes.Fetch;}

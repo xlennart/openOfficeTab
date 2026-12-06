@@ -177,7 +177,7 @@ static void openTab(HDC d,RECT r,int radius,COLORREF bg,COLORREF border,bool tow
     // Fill closes the outline; DrawPath intentionally leaves the content edge open.
     Pen pen(color(border),1.f);g.DrawPath(&pen,&path);
 }
-static HFONT tabFont(int scale){LOGFONTW lf{};lf.lfHeight=-MulDiv(12,scale,96);wcscpy_s(lf.lfFaceName,L"Microsoft YaHei UI");return CreateFontIndirectW(&lf);}
+static HFONT tabFont(int scale,bool bold=false){LOGFONTW lf{};lf.lfHeight=-MulDiv(12,scale,96);lf.lfWeight=bold?FW_BOLD:FW_NORMAL;wcscpy_s(lf.lfFaceName,L"Microsoft YaHei UI");return CreateFontIndirectW(&lf);}
 static std::vector<int> preferredWidths(const Session& session,HWND root,HDC dc,int scale,int available){
     auto views=session.tabViews(root);std::vector<int> widths;
     for(auto& view:views){SIZE size{};GetTextExtentPoint32W(dc,view->title.c_str(),(int)view->title.size(),&size);
@@ -189,7 +189,7 @@ int Session::tabRows(HWND root,int width)const{
     if(!settings.wrapTabs||width<=0)return 1;
     int scale=dpi(root),inset=darkMode()&&settings.barStyle==1?0:MulDiv(8,scale,96);
     int available=std::max(0,width-2*inset-2*MulDiv(8,scale,96)-3*MulDiv(30,scale,96));
-    HDC dc=GetDC(nullptr);HFONT font=tabFont(scale);auto old=SelectObject(dc,font);
+    HDC dc=GetDC(nullptr);HFONT font=tabFont(scale,settings.boldActiveTab);auto old=SelectObject(dc,font);
     auto widths=preferredWidths(*this,root,dc,scale,available);SelectObject(dc,old);DeleteObject(font);ReleaseDC(nullptr,dc);
     std::vector<bool> manual;for(auto& view:tabViews(root))manual.push_back(view->manualTabWidth!=0);
     bool shrink=settings.widthMode==2;return tablayout::rowCount(widths,available,MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96),shrink,true,manual,settings.maxTabRows,3*MulDiv(30,scale,96));
@@ -224,7 +224,9 @@ void Tabs::paint(HDC target,RECT rc){
     int savedClip=SaveDC(d);
     if(!contrast&&panelRadius){HRGN clip=CreateRoundRectRgn(panel.left,panel.top,panel.right+1,panel.bottom+1,panelRadius,panelRadius);ExtSelectClipRgn(d,clip,RGN_AND);DeleteObject(clip);}
     if(blended){tabH=panel.bottom;RECT baseline{panel.left,towardTop?panel.top:panel.bottom-1,panel.right,towardTop?panel.top+1:panel.bottom};fill(d,baseline,border);}
-    HFONT font=tabFont(scale);auto oldFont=SelectObject(d,font);int rows=1,rowH=tabH;
+    HFONT font=tabFont(scale);auto oldFont=SelectObject(d,font);
+    HFONT boldFont=session&&session->settings.boldActiveTab?tabFont(scale,true):nullptr;
+    int rows=1,rowH=tabH;
     hit.clear();hasOverflow=false;int nextButton=panelInset+pad;
     int contentLeft=panelInset+pad,contentRight=std::max<int>(contentLeft,panel.right-pad-3*button);
     int available=contentRight-contentLeft;
@@ -232,7 +234,10 @@ void Tabs::paint(HDC target,RECT rc){
         auto views=session->tabViews(hostWindow);auto selectedId=session->displayedTabId(hostWindow);
         int paintedActive=0,paintedHover=0;
         bool shrink=session->settings.widthMode==2;
+        // Reserve enough space for the bold title before selection, keeping tab widths stable.
+        if(boldFont)SelectObject(d,boldFont);
         auto widths=preferredWidths(*session,hostWindow,d,scale,available);
+        if(boldFont)SelectObject(d,font);
         std::vector<bool> manual;for(auto& view:views)manual.push_back(view->manualTabWidth!=0);
         int minimum=MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96);
         int wantedRows=tablayout::rowCount(widths,available,minimum,shrink,session->settings.wrapTabs,manual,session->settings.maxTabRows,3*button);
@@ -264,7 +269,11 @@ void Tabs::paint(HDC target,RECT rc){
                 else text(d,v->tabHost==0?L"W":v->tabHost==1?L"X":L"P",app,contrast?fg:brand,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
                 label.left=app.right+MulDiv(6,scale,96);}
             COLORREF tabForeground=contrast?(active?GetSysColor(COLOR_HIGHLIGHTTEXT):fg):tabcolor::foreground(tabColor);
-            if(!iconOnly)text(d,title,label,tabForeground,DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|(showClose?DT_END_ELLIPSIS:0));
+            if(!iconOnly){
+                if(active&&boldFont)SelectObject(d,boldFont);
+                text(d,title,label,tabForeground,DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|(showClose?DT_END_ELLIPSIS:0));
+                if(active&&boldFont)SelectObject(d,font);
+            }
             else if(v->locked||!v->saved){RECT mark{r.right-pad,r.top,r.right,r.top+MulDiv(12,scale,96)};text(d,v->locked?L"●":L"*",mark,tabForeground,DT_CENTER|DT_SINGLELINE|DT_NOPREFIX);}
             if(showClose){RECT closer{r.right-button,r.top,r.right-MulDiv(4,scale,96),r.bottom};text(d,v->locked?L"●":L"×",closer,tabForeground,DT_CENTER|DT_VCENTER|DT_SINGLELINE);}
             POINT cursor{};GetCursorPos(&cursor);ScreenToClient(hwnd,&cursor);
@@ -295,7 +304,7 @@ void Tabs::paint(HDC target,RECT rc){
         else{SolidBrush brush(color(fg));REAL dot=(REAL)scale/96*2.5f;for(int i=-1;i<=1;i++)g.FillEllipse(&brush,cx+i*MulDiv(5,scale,96)-dot/2,cy-dot/2,dot,dot);}
     };icon(addRect,0);icon(listRect,1);icon(settingsRect,2);
     if(dragging){int top=std::clamp<int>(down.y/rowH,0,rows-1)*rowH;RECT marker{down.x-1,top+3,down.x+2,top+rowH-3};fill(d,marker,accent);}
-    SelectObject(d,oldFont);DeleteObject(font);RestoreDC(d,savedClip);BitBlt(target,rc.left,rc.top,width,height,d,0,0,SRCCOPY);SelectObject(d,oldBmp);DeleteObject(bmp);DeleteDC(d);
+    SelectObject(d,oldFont);if(boldFont)DeleteObject(boldFont);DeleteObject(font);RestoreDC(d,savedClip);BitBlt(target,rc.left,rc.top,width,height,d,0,0,SRCCOPY);SelectObject(d,oldBmp);DeleteObject(bmp);DeleteDC(d);
 }
 void Tabs::click(UINT msg,WPARAM,LPARAM lp){
     if(!session)return;

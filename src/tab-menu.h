@@ -360,6 +360,7 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
     add(languages, 50, L"跟随系统（默认）", Glyph::none, settings.language == 0);
     menu.add(languages, 51, L"简体中文", Glyph::none, true, settings.language == 1);
     menu.add(languages, 52, L"English", Glyph::none, true, settings.language == 2);
+    menu.add(languages, 53, L"Français", Glyph::none, true, settings.language == 3);
     add(settingsMenu, 5, L"双击标签关闭", Glyph::none, settings.doubleClose);
     menu.separator();
 

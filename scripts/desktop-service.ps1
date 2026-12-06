@@ -1,7 +1,7 @@
 ﻿param(
     [ValidateSet('state','mixed-group','language','appearance','hosts','install','repair','diagnostics','preferences','check-update','probe-routes','download-update','apply-update','background-update','uninstall','finish-uninstall')][string]$Action='state',
     [switch]$Library,[string]$TestRoot,[int]$WaitForProcess,[string]$ParentStartTicks,[switch]$RemoveSettings,[string]$ResultFile,
-    [ValidateSet('auto','zh-CN','en')][string]$Language='auto'
+    [ValidateSet('auto','zh-CN','en','fr-FR')][string]$Language='auto'
 )
 $ErrorActionPreference='Stop'
 [Console]::InputEncoding=[Text.UTF8Encoding]::new($false)
@@ -17,6 +17,11 @@ function Get-OotPreferences {
     $data=[OpenOfficeTab.Desktop.Api]::Read($script:DataRoot) | ConvertFrom-Json
     return [ordered]@{autoCheck=$data.desktop.autoCheck -ne '0';autoDownload=$data.desktop.autoDownload -eq '1';autoInstall=$data.desktop.autoInstall -eq '1';updateChannel=$(if($data.desktop.updateChannel -eq 'beta'){'beta'}else{'stable'})}
 }
+function Read-OotThemeValue([string]$Path,[string]$Name) {
+    if($TestRoot){return $null}
+    try{return Get-ItemPropertyValue -LiteralPath $Path -Name $Name -ErrorAction Stop}
+    catch{return $null}
+}
 function Get-OotState {
     $data=[OpenOfficeTab.Desktop.Api]::Read($script:DataRoot) | ConvertFrom-Json
     $native=$data.openOfficetab
@@ -24,11 +29,16 @@ function Get-OotState {
     $hosts=if($TestRoot){@()}else{@(foreach($hostStatus in ([OpenOfficeTab.Desktop.Api]::InspectHosts() | ConvertFrom-Json)){$hostStatus})}
     $architecture=if($TestRoot){'unknown'}else{[OpenOfficeTab.Desktop.Api]::OfficeArchitecture()}
     $center=if($TestRoot){$null}else{(Get-ItemProperty 'HKCU:\Software\openOfficetab' -ErrorAction SilentlyContinue).CenterPath}
+    $officeTheme=Read-OotThemeValue 'HKCU:\Software\Microsoft\Office\16.0\Common' 'UI Theme'
+    $lightApps=Read-OotThemeValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme'
+    $windowsDark=$lightApps -eq 0
+    $officeDark=if($officeTheme -in @(3,4)){$true}elseif($officeTheme -in @(0,5)){$false}else{$windowsDark}
     return [ordered]@{
-        version='0.3.0';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
+        version='0.3.1-beta.1';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
         centerInstalled=[bool]($center -and (Test-Path -LiteralPath $center -PathType Leaf))
         architecture=$architecture;compatible=[Environment]::Is64BitOperatingSystem -and $architecture -in @('x64','x86');officeRunning=if($TestRoot){$false}else{[OpenOfficeTab.Desktop.Api]::OfficeRunning()};hosts=$hosts
-        appearance=[ordered]@{themeMode=(Number 'themeMode' 0);barStyle=(Number 'barStyle' 1);tabWidth=(Number 'tabWidth' 120);widthMode=(Number 'widthMode' 2);wrapTabs=$native.wrapTabs -ne '0';maxTabRows=(Number 'maxTabRows' 4);autoHide=$native.autoHide -eq '1';doubleClose=$native.doubleClose -eq '1';group=$native.group -ne '0';position=(Number 'position' 1);frameCloseAction=(Number 'frameCloseAction' 0)}
+        appearance=[ordered]@{themeMode=(Number 'themeMode' 0);barStyle=(Number 'barStyle' 1);tabWidth=(Number 'tabWidth' 120);widthMode=(Number 'widthMode' 2);wrapTabs=$native.wrapTabs -ne '0';maxTabRows=(Number 'maxTabRows' 4);autoHide=$native.autoHide -eq '1';doubleClose=$native.doubleClose -eq '1';group=$native.group -ne '0';position=(Number 'position' 1);frameCloseAction=(Number 'frameCloseAction' 0);boldActiveTab=$native.boldActiveTab -eq '1';centerThemeMode=(Number 'centerThemeMode' 0);shortcutNext=(Number 'shortcutNext' 0);shortcutPrevious=(Number 'shortcutPrevious' 0);shortcutToggle=(Number 'shortcutToggle' 0)}
+        systemThemes=[ordered]@{windowsDark=$windowsDark;officeDark=$officeDark}
         preferences=(Get-OotPreferences);language=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json)
     }
 }
@@ -46,7 +56,7 @@ function Get-OotSelectedHosts($Request,[bool]$AllowEmpty=$true){
 function Invoke-OotDesktopAction([string]$Name,$Request){
     $script:OotLocale=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json).locale
     if($Language -ne 'auto'){$script:OotLocale=$Language}
-    if($Request.language -in @('zh-CN','en')){$script:OotLocale=$Request.language}
+    if($Request.language -in @('zh-CN','en','fr-FR')){$script:OotLocale=$Request.language}
     switch($Name){
         'state' {return Get-OotState}
         'mixed-group' {
@@ -79,7 +89,7 @@ public static class OotMixedForeground {
             }finally{$officeApi=$null;$officeApp=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers()}
         }
         'language' {
-            if(($Request.mode -isnot [int] -and $Request.mode -isnot [long]) -or $Request.mode -lt 0 -or $Request.mode -gt 2){throw 'Invalid interface language.'}
+            if(($Request.mode -isnot [int] -and $Request.mode -isnot [long]) -or $Request.mode -lt 0 -or $Request.mode -gt 3){throw 'Invalid interface language.'}
             [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab',(@{language=[string]$Request.mode}|ConvertTo-Json -Compress))
             return Get-OotState
         }
@@ -88,11 +98,19 @@ public static class OotMixedForeground {
             $changes=@{}
             foreach($property in $Request.changes.PSObject.Properties){
                 $key=$property.Name;$value=$property.Value
-                if($key -in @('autoHide','doubleClose','group','wrapTabs')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
-                $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(1,3)} 'frameCloseAction'{@(0,2)} default{throw 'Unknown appearance preference.'}}
+                if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
+                $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(1,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in @('shortcutNext','shortcutPrevious','shortcutToggle')}{@(0,12)} default{throw 'Unknown appearance preference.'}}
                 if(($value -isnot [int] -and $value -isnot [long]) -or $value -lt $range[0] -or $value -gt $range[1]){throw 'Invalid appearance preference.'}
                 if($key -eq 'position' -and $value -notin @(1,3)){throw 'Invalid appearance preference.'}
                 $changes[$key]=[string]$value
+            }
+            $shortcutKeys=@('shortcutNext','shortcutPrevious','shortcutToggle')
+            $submitted=@($shortcutKeys|Where-Object {$changes.ContainsKey($_)})
+            if($submitted.Count){
+                $assigned=@($submitted|ForEach-Object {[int]$changes[$_]}|Where-Object {$_ -ne 0})
+                if($submitted.Count -ne 3 -or 1 -in $assigned -or @($assigned|Sort-Object -Unique).Count -ne $assigned.Count){
+                    throw 'Tab shortcuts must be distinct.'
+                }
             }
             if($changes.Count){[OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab',($changes|ConvertTo-Json -Compress))}
             return Get-OotState

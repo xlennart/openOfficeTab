@@ -21,7 +21,7 @@ Gratuit · Open source · C++ natif · Office de bureau pour Windows
 
 </div>
 
-> **À propos de cette traduction.** Ce README est une traduction française du [README anglais](README.md). Le français n’est pas encore disponible dans le logiciel lui-même : l’interface actuelle est en anglais et en chinois simplifié (voir le suivi dans l’issue #11). Les libellés d’interface cités ci-dessous sont les traductions françaises **proposées** ; ils pourront changer une fois la version française validée. Les captures d’écran restent en **anglais**, et la plupart des documents techniques sont en chinois ou en anglais.
+> **À propos de cette traduction.** Ce README est une traduction française du [README anglais](README.md). L’interface française est disponible depuis la version 0.3.1 bêta. La version stable 0.3.0 propose l’anglais et le chinois simplifié. Les captures d’écran restent en **anglais**, et la plupart des documents techniques sont en chinois ou en anglais.
 
 https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
@@ -38,6 +38,8 @@ Téléchargements : [GitHub Releases](https://github.com/xlennart/openOfficeTab/
 Le programme d’installation et le centre de gestion restent en x64 ; les DLL pour Office 32 bits et 64 bits sont toutes deux incluses. Consultez les [notes d’architecture et de test](docs/office-x86.en.md) (en anglais).
 
 Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation LTSC build 26100 (64 bits) et Microsoft 365 Apps 16.0.20625.20142 (32 bits). Ce test ne couvre pas toutes les versions d’Office. Merci d’utiliser le [modèle de rapport de bogue](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), en indiquant les étapes de reproduction, la version et l’architecture (32/64 bits) d’Office ainsi que les diagnostics nettoyés exportés ; ajoutez une vidéo si c’est utile.
+
+La [version 0.3.1 bêta](docs/release-notes-v0.3.1-beta.1.md) ajoute les raccourcis d’onglets, le titre actif en gras et le choix du thème du centre de gestion sous **Apparence**.
 
 ## Captures d’écran
 
@@ -147,17 +149,17 @@ Si un problème se reproduit, choisissez **Diagnostics et réparation → Export
 
 ## Guide utilisateur
 
-Les instructions ci-dessous utilisent les libellés français proposés pour l’interface (voir la note en tête de ce document).
+Les instructions ci-dessous utilisent les libellés français de la version bêta.
 
 ### Choisir la langue de l’interface
 
-Ouvrez **… → Paramètres des onglets → Langue**. Sélectionnez **Suivre Windows (par défaut)**, **Chinois simplifié** ou **Anglais**. Le mode automatique utilise le chinois pour les langues d’affichage chinoises de Windows et l’anglais pour les autres langues. Votre choix est conservé d’un redémarrage à l’autre et synchronisé entre les instances d’Office en cours d’exécution. Les libellés du ruban, les menus et les boîtes de dialogue ultérieures du complément se mettent à jour sans recréer les volets de documents. Les noms et le contenu des fichiers restent inchangés ; les invites d’enregistrement d’Office et les boîtes de dialogue natives de Windows conservent leur propre langue. Dans le programme d’installation et le centre de gestion, le sélecteur de langue de la barre latérale ou de la zone de contenu de l’installation utilise ce même paramètre enregistré. Les fenêtres du centre se rafraîchissent au moment de reprendre le focus après un changement de langue natif. Les libellés statiques, les messages d’exécution et les exemples de contenu sont traduits ; les noms de fichiers, les chemins et le contenu de l’utilisateur conservent leur texte d’origine.
+Ouvrez **… → Paramètres des onglets → Langue**. Dans la version bêta, sélectionnez **Français** dans ce menu. Le mode **Suivre Windows (par défaut)** utilise le français ou le chinois simplifié si l’une de ces langues est la langue d’affichage de Windows, et l’anglais dans les autres cas. Votre choix est conservé d’un redémarrage à l’autre et synchronisé entre les instances d’Office en cours d’exécution. Les libellés du ruban, les menus et les boîtes de dialogue ultérieures du complément se mettent à jour sans recréer les volets de documents. Les noms et le contenu des fichiers restent inchangés ; les invites d’enregistrement d’Office et les boîtes de dialogue natives de Windows conservent leur propre langue. Dans le programme d’installation et le centre de gestion, le sélecteur de langue de la barre latérale ou de la zone de contenu de l’installation utilise ce même paramètre enregistré. Les fenêtres du centre se rafraîchissent au moment de reprendre le focus après un changement de langue natif. Les libellés statiques, les messages d’exécution et les exemples de contenu sont traduits ; les noms de fichiers, les chemins et le contenu de l’utilisateur conservent leur texte d’origine.
 
 ### Renommer un fichier
 
 Faites un clic droit sur un onglet → **Renommer le fichier …**, ou utilisez le ruban openOfficeTab → **Renommer le fichier …** et saisissez un nom sans extension puis cliquez sur **Renommer**. Fermer la boîte de dialogue ou annuler n'enregistre ni ne modifie le fichier. Les onglets distants d'un groupe mixte doivent d'abord être activés dans l'application correspondante.
 
-​Les fichiers PowerPoint `.pptx` standards et stricts restent ouverts grâce à `Enregistrer sous` respectant le format. Le complément réserve la destination de manière atomique et empêche son remplacement, vérifie le chemin, l'identité et le format enregistrés, puis tente de supprimer le fichier d'origine. Si le fichier d'origine a été modifié ou est occupé, il est conservé avec un avertissement. Word, Excel et les autres formats PowerPoint enregistrent le document, le ferment, le renomment de manière atomique dans le même dossier sans écraser une cible existante, puis le réouvrent ; la réouverture réinitialise l'historique d'annulation. Les références externes vers l'ancien chemin doivent être mises à jour séparément.
+Les fichiers PowerPoint `.pptx` standards et stricts restent ouverts grâce à `Enregistrer sous` respectant le format. Le complément réserve la destination de manière atomique et empêche son remplacement, vérifie le chemin, l'identité et le format enregistrés, puis tente de supprimer le fichier d'origine. Si le fichier d'origine a été modifié ou est occupé, il est conservé avec un avertissement. Word, Excel et les autres formats PowerPoint enregistrent le document, le ferment, le renomment de manière atomique dans le même dossier sans écraser une cible existante, puis le réouvrent ; la réouverture réinitialise l'historique d'annulation. Les références externes vers l'ancien chemin doivent être mises à jour séparément.
 
 ### Utiliser une fenêtre indépendante
 

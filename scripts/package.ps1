@@ -1,9 +1,9 @@
-﻿param([string]$Version='0.3.0',[switch]$SkipBuild,[string]$OutputDirectory)
+﻿param([string]$Version='0.3.1-beta.1',[switch]$SkipBuild,[string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 $ootRoot=Split-Path $PSScriptRoot -Parent
 $ootBeta=$Version -match '-beta\.[1-9][0-9]*$'
 $ootManifestName=if($ootBeta){'openofficetab-update-beta.json'}else{'openofficetab-update.json'}
-if($Version -ne '0.3.0'){throw 'Update the native, service and Tauri versions together before packaging a different version.'}
+if($Version -ne '0.3.1-beta.1'){throw 'Update the native, service and Tauri versions together before packaging a different version.'}
 if(-not $SkipBuild){& (Join-Path $PSScriptRoot 'build-desktop.ps1')}
 $ootCenter=Join-Path $ootRoot 'dist\desktop\openOfficetab.Center.exe'
 $ootDll=Join-Path $ootRoot 'dist\x64\openOfficetab.dll'
@@ -45,9 +45,10 @@ if(Test-Path -LiteralPath $ootPrivateKey){
     $ootReleaseNotes=Join-Path $ootRoot "docs/release-notes-v$Version.md"
     if(Test-Path -LiteralPath $ootReleaseNotes){
         $ootNotesText=[IO.File]::ReadAllText($ootReleaseNotes);$ootNotes=@{}
-        foreach($pair in @(@('zh-CN','简体中文'),@('en','English'))){
+        foreach($pair in @(@('zh-CN','简体中文'),@('en','English'),@('fr-FR','Français'))){
             $ootMatch=[regex]::Match($ootNotesText,('(?ms)^## '+[regex]::Escape($pair[1])+'\s*\r?\n(.*?)(?=^## |\z)'))
-            if(-not $ootMatch.Success -or $ootMatch.Groups[1].Value.Trim().Length -gt 6000){throw 'Release notes require bounded Chinese and English sections.'}
+            if(-not $ootMatch.Success -and $pair[0] -eq 'fr-FR'){continue}
+            if(-not $ootMatch.Success -or $ootMatch.Groups[1].Value.Trim().Length -gt 6000){throw 'Release notes require bounded Chinese and English sections and an optional bounded French section.'}
             $ootNotes[$pair[0]]=$ootMatch.Groups[1].Value.Trim()
         }
         $ootMetadata.notes=$ootNotes

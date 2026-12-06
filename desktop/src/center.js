@@ -6,13 +6,15 @@ const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,name==='service'?{...args,request:{...args.request,language:currentLocale()}}:name==='export_diagnostics'?{...args,language:currentLocale()}:args);
 const frame=window.__TAURI__.window.getCurrentWindow();
-const defaults={theme:'auto',style:'open',width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false};
+const defaults={theme:'auto',style:'open',width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0};
 const state={route:'installer',host:'Word',active:1,...defaults};
 const files={Word:['项目计划.docx','会议纪要.docx','调研笔记.docx'],Excel:['年度预算.xlsx','采购清单.xlsx','项目统计.xlsx'],PowerPoint:['项目汇报.pptx','研究展示.pptx','团队介绍.pptx']};
 const colors={Word:'#235bb4',Excel:'#107c41',PowerPoint:'#c43b1c'};
 let snapshot=null,savedNative=null,savedAppearance={...defaults},busy=false,release=null,waitingUpdate=false,updateGeneration=0;
 let languageOverride=null,toastState=null,updatePhase='checked',automaticCheckFailed=false,installedHosts=null;
 const translateStatic=bindStaticTranslations(root);
+const shortcuts=[...root.querySelectorAll('[data-shortcut]')];
+for(const select of shortcuts)for(let key=2;key<=12;key++)select.add(new Option('Ctrl+Alt+Shift+F'+key,String(key)));
 let lastDiagnostics=null;
 let captionUpdate=Promise.resolve();
 function refreshCaption(){
@@ -27,7 +29,7 @@ function placeLanguage(){
 }
 function applySnapshotLanguage(value){
  const saved=value.language||{mode:0,locale:resolveLanguage(0,navigator.language),systemLocale:navigator.language};
- const mode=languageOverride==null?saved.mode:({'auto':0,'zh-CN':1,en:2}[languageOverride]??saved.mode);
+ const mode=languageOverride==null?saved.mode:({'auto':0,'zh-CN':1,en:2,'fr-FR':3}[languageOverride]??saved.mode);
  const locale=languageOverride==null?saved.locale:resolveLanguage(mode,saved.systemLocale);
  const changed=currentLocale()!==locale||!root.dataset.languageReady;
  if(changed){setLocale(locale);translateStatic();refreshCaption();root.dataset.languageReady='true';invoke('set_update_language',{language:locale}).catch(()=>{});}
@@ -68,20 +70,33 @@ function route(name){
  placeLanguage();
  root.querySelectorAll('[id^="oot-page-"]').forEach(page=>page.hidden=page.id!=='oot-page-'+name);
  root.querySelectorAll('[data-route]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.route===name));if(button.closest('.o-nav')){if(button.dataset.route===name)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}});
- if(name==='guide')guide.open(snapshot?.appearance);
+ if(name==='guide')guide.open(snapshot?.appearance,snapshot?.systemThemes);
  toast('');if(name==='repair')void diagnostics();
 }
 function renderPreview(){
- const sample=$('oot-sample');sample.dataset.theme=state.theme;sample.dataset.style=state.style;sample.dataset.wrap=String(state.wrapTabs);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',colors[state.host]);sample.style.setProperty('--p-width',state.width+'px');
+ const system=snapshot?.systemThemes;
+ const dark=state.theme==='dark'||(state.theme==='system'&&system?.windowsDark)||(state.theme==='auto'&&system?.officeDark);
+ const sample=$('oot-sample');sample.dataset.theme=dark?'dark':'light';sample.dataset.style=state.style;sample.dataset.wrap=String(state.wrapTabs);sample.dataset.bold=String(state.boldActiveTab);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',colors[state.host]);sample.style.setProperty('--p-width',state.width+'px');
  const names=files[state.host].map(name=>t(name));if(state.active>=names.length)state.active=0;
  const list=$('oot-file-tabs');list.hidden=state.autoHide&&names.length===1;list.replaceChildren();
  names.forEach((name,index)=>{const button=document.createElement('button');button.type='button';button.id='oot-doc-'+index;button.className='o-file-tab cursor-interaction';button.setAttribute('role','tab');button.setAttribute('aria-controls','oot-preview-content');button.setAttribute('aria-selected',String(state.active===index));button.setAttribute('aria-label',name);button.style.flexBasis=(state.widthMode==='title'?Math.max(96,Math.min(220,name.length*8+30)):state.width)+'px';button.textContent=name;button.addEventListener('click',()=>{state.active=index;renderPreview();});list.append(button);});
  $('oot-preview-content').setAttribute('aria-labelledby','oot-doc-'+state.active);$('oot-sample-title').textContent=names[state.active];$('oot-width-value').textContent=state.width+' DIP';
  for(const [attribute,key] of [['preview-host','host'],['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.setAttribute('aria-pressed',String(button.getAttribute('data-'+attribute)===state[key])));
  $('oot-tab-width').value=state.width;$('oot-width-mode').value=state.widthMode;$('oot-overflow-mode').value=state.wrapTabs?'wrap':'scroll';$('oot-max-rows').value=state.maxTabRows;$('oot-max-rows').disabled=!state.wrapTabs;$('oot-auto-hide').checked=state.autoHide;$('oot-double-close').checked=state.doubleClose;
+ $('oot-bold-active').checked=state.boldActiveTab;$('oot-center-theme').value=String(state.centerThemeMode);
+ for(const select of shortcuts){
+  select.value=String(state[select.dataset.shortcut]);
+  for(const option of select.options)option.disabled=option.value!=='0'&&shortcuts.some(other=>other!==select&&state[other.dataset.shortcut]===Number(option.value));
+ }
 }
-function appearanceFromNative(value){return {theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose};}
-function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose};}
+function appearanceFromNative(value){return {...defaults,theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose,boldActiveTab:value.boldActiveTab??false,centerThemeMode:value.centerThemeMode??0,shortcutNext:value.shortcutNext??0,shortcutPrevious:value.shortcutPrevious??0,shortcutToggle:value.shortcutToggle??0};}
+function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose,boldActiveTab:state.boldActiveTab,centerThemeMode:state.centerThemeMode,shortcutNext:state.shortcutNext,shortcutPrevious:state.shortcutPrevious,shortcutToggle:state.shortcutToggle};}
+function applyCenterTheme(value){
+ const themes=value.systemThemes;
+ const mode=value.appearance?.centerThemeMode;
+ root.dataset.centerTheme=(mode===1&&themes?.windowsDark)||(mode===2&&themes?.officeDark)?'dark':'light';
+ document.documentElement.dataset.centerTheme=root.dataset.centerTheme;
+}
 function renderEnvironment(){
  const running=snapshot?.officeRunning;const compatible=snapshot?.compatible;
  $('oot-env').classList.toggle('blocked',Boolean(snapshot&&(!compatible||running)));
@@ -92,6 +107,7 @@ function renderEnvironment(){
 }
 function setSnapshot(value,loadAppearance=false){
  snapshot=value;const localeChanged=applySnapshotLanguage(value);
+ applyCenterTheme(value);
  root.querySelectorAll('[data-enabled-host]').forEach(input=>input.checked=Boolean(value.hosts.find(host=>host.name===input.dataset.enabledHost)?.enabled));
  root.querySelectorAll('.o-app-card').forEach((card,index)=>{
   const host=value.hosts[index];if(!host)return;const lines=card.querySelectorAll('.o-app-desc span');
@@ -157,10 +173,16 @@ $('oot-max-rows').addEventListener('change',event=>{state.maxTabRows=Number(even
 $('oot-overflow-mode').addEventListener('change',event=>{state.wrapTabs=event.target.value==='wrap';renderPreview();});
 $('oot-auto-hide').addEventListener('change',event=>{state.autoHide=event.target.checked;renderPreview();});
 $('oot-double-close').addEventListener('change',event=>state.doubleClose=event.target.checked);
+$('oot-bold-active').addEventListener('change',event=>{state.boldActiveTab=event.target.checked;renderPreview();});
+$('oot-center-theme').addEventListener('change',event=>state.centerThemeMode=Number(event.target.value));
+for(const select of shortcuts)select.addEventListener('change',()=>{state[select.dataset.shortcut]=Number(select.value);renderPreview();});
 $('oot-reset-appearance').addEventListener('click',()=>{Object.assign(state,defaults);renderPreview();toast(t('已恢复默认预览，点击“应用设置”后生效。'));});
 $('oot-cancel-appearance').addEventListener('click',()=>{Object.assign(state,savedAppearance);renderPreview();toast(t('已取消本次更改。'));});
 $('oot-apply-appearance').addEventListener('click',async()=>{
- if(!savedNative)return;const changes=Object.fromEntries(Object.entries(nativeAppearance()).filter(([key,value])=>value!==savedNative[key]));
+ if(!savedNative)return;
+ const changes=Object.fromEntries(Object.entries(nativeAppearance()).filter(([key,value])=>value!==savedNative[key]));
+ if(shortcuts.some(select=>Object.hasOwn(changes,select.dataset.shortcut)))
+  for(const select of shortcuts)changes[select.dataset.shortcut]=state[select.dataset.shortcut];
  const result=await operation('appearance',{changes},t('正在保存外观设置…'));if(result){setSnapshot(result,true);toast(t('设置已保存，正在运行的加载项会自动同步。'));}
 });
 $('oot-apply-hosts').addEventListener('click',async()=>{const hosts=[...root.querySelectorAll('[data-enabled-host]:checked')].map(input=>input.dataset.enabledHost);const result=await operation('hosts',{hosts},t('正在保存启用状态…'));if(result){setSnapshot(result);toast(t('已保存，下次启动对应 Office 应用时生效。'));}});
@@ -214,8 +236,12 @@ try{
  await window.__TAURI__.event.listen('open-page',event=>{if(busy)return;const context=typeof event.payload==='string'?{page:event.payload}:event.payload;if(context.language!=null){languageOverride=context.language;setSnapshot(snapshot);}route(context.page);});
  if(boot.uninstall)$('oot-uninstall').click();
  if(snapshot.preferences.autoCheck&&boot.page!=='installer'&&!busy)void checkUpdate(true);
-}catch(error){setLocale(resolveLanguage(({auto:0,'zh-CN':1,en:2}[languageOverride]??0),navigator.language));translateStatic();refreshCaption();renderPreview();setBusy(false);root.dataset.languageReady='true';toast(error,true);}
+}catch(error){setLocale(resolveLanguage(({auto:0,'zh-CN':1,en:2,'fr-FR':3}[languageOverride]??0),navigator.language));translateStatic();refreshCaption();renderPreview();setBusy(false);root.dataset.languageReady='true';toast(error,true);}
 }
 void initialize();
-window.addEventListener('focus',async()=>{if(!snapshot||busy)return;try{const value=await invoke('service',{action:'state',request:{}});if(value.language.mode!==snapshot.language.mode||value.language.locale!==snapshot.language.locale)setSnapshot(value);}catch{}});
+window.addEventListener('focus',async()=>{if(!snapshot||busy)return;try{
+ const value=await invoke('service',{action:'state',request:{}});
+ const themeChanged=value.systemThemes?.officeDark!==snapshot.systemThemes?.officeDark||value.systemThemes?.windowsDark!==snapshot.systemThemes?.windowsDark;
+ if(value.language.mode!==snapshot.language.mode||value.language.locale!==snapshot.language.locale||themeChanged||value.appearance?.centerThemeMode!==snapshot.appearance?.centerThemeMode){setSnapshot(value);if(themeChanged)renderPreview();}
+}catch{}});
 setInterval(async()=>{if(!waitingUpdate||busy)return;try{const current=await invoke('service',{action:'state',request:{}});snapshot=current;if(!current.officeRunning)await installUpdate();}catch(error){toast(String(error),true);}},15000);

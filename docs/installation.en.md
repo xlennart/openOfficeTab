@@ -2,9 +2,13 @@
 
 [简体中文](installation.md)
 
+## 0.3.1 Beta
+
+The 0.3.1 Beta adds **Français** to the shared language selector and recognizes French Windows display languages in **Follow Windows** mode. In **Appearance and interaction**, choose **Management center theme**, turn on **Bold the active tab title**, or assign commands for the previous tab, next tab, and tab bar visibility. To assign a shortcut, choose a different combination from Ctrl+Alt+Shift+F2 through F12 for each command and select **Apply settings**. See the [beta release notes](https://github.com/xlennart/openOfficeTab/blob/main/docs/release-notes-v0.3.1-beta.1.md).
+
 ## 0.3.0
 
-This is the 0.3.0 stable release; Stable and Beta clients can upgrade. Save and exit all Office applications and the center before upgrading. The installer selects x86/x64 payloads by actual Office bitness. Try disposable document copies: **openOfficeTab Ribbon** or tab bar **… → Mixed Office group (experimental)…**, choose a document in another app, then add the third. The center's **Overview** page has the same entry.
+Version 0.3.0 is the stable release. Both update channels can offer this version to older clients. Save and exit all Office applications and the center before upgrading. The installer selects x86/x64 payloads by actual Office bitness. Try disposable document copies: **openOfficeTab Ribbon** or tab bar **… → Mixed Office group (experimental)…**, choose a document in another app, then add the third. The center's **Overview** page has the same entry.
 
 The shorter **…** menu places display, appearance, language and close preferences under **Tab settings**. Minimize affects the whole mixed group; maximize, restore and move keep group placement aligned. **Recover tab bar and windows** exits mixed coordination. Regular/Strict PPTX rename keeps the presentation open; other supported formats may close/reopen and reset undo history. See the [mixed-group guide](mixed-office-groups.md) for steps and limits. Mixed groups remain experimental. Choosing Stable or Beta under **About & updates → Update channel** never downgrades the installed version.
 

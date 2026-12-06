@@ -1,6 +1,14 @@
 html,body{margin:0;min-width:320px;background:#f7f8fb;overflow-x:hidden}
 body{padding:14px 20px 20px}
 #oot-design{color-scheme:light}
+html[data-center-theme=dark],html[data-center-theme=dark] body{background:#171a20}
+#oot-design[data-center-theme=dark]{color-scheme:dark}
+#oot-design .o-sample[data-style=panel][data-theme=light]{--p-bg:#fff;--p-selected:#ededed}
+#oot-design .o-sample[data-style=panel][data-theme=dark]{--p-bg:#272727;--p-selected:#3a3a3a}
+#oot-design .o-sample[data-style=panel] .o-file-tab[aria-selected=true],
+#oot-design .o-sample[data-style=panel] [data-guide-tab][aria-pressed=true]{background:var(--p-selected,var(--p-page))}
+#oot-design .o-sample[data-bold=true] .o-file-tab[aria-selected=true]{font-weight:700}
+#oot-design #oot-page-appearance .o-segment button{white-space:normal;overflow-wrap:anywhere}
 #oot-design .o-toolbar{padding-right:0;-webkit-user-select:none;user-select:none}
 #oot-design .o-toolbar>span{font-size:11px}
 #oot-design .o-bar{-webkit-user-select:none;user-select:none;padding-right:0}

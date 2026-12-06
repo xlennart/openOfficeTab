@@ -1,4 +1,4 @@
-﻿param([string]$ExpectedVersion='0.3.0',[ValidateSet('auto','x86','x64')][string]$Architecture='auto')
+﻿param([string]$ExpectedVersion='0.3.1-beta.1',[ValidateSet('auto','x86','x64')][string]$Architecture='auto')
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path $PSScriptRoot -Parent
 . (Join-Path $taskRoot 'scripts/office-architecture.ps1')
@@ -38,20 +38,21 @@ function Assert-Language([string]$Expected,[int]$Mode){
         $s=$apis[$i].GetState()|ConvertFrom-Json
         if($s.diagnostics.language -ne $Expected -or $s.diagnostics.languageSetting -ne $Mode){throw "Language did not synchronize: $($s.host)"}
         if($s.paneMetrics[0].controlHwnd -ne $before[$i].paneMetrics[0].controlHwnd -or $s.views[0].hwnd -ne $before[$i].views[0].hwnd -or $s.views[0].title -ne $before[$i].views[0].title){throw 'Language switch changed a window or document title'}
-        foreach($pair in @(@('ootNew','New document','新建文档'),@('ootSave','Save all tabs in this group','保存本组全部标签'),@('ootSettings','Tab settings','标签设置'))){
+        foreach($pair in @(@('ootNew','New document','新建文档','Nouveau document'),@('ootSave','Save all tabs in this group','保存本组全部标签','Enregistrer tous les onglets de ce groupe'),@('ootSettings','Tab settings','标签设置','Paramètres des onglets'))){
             $probe=New-Object OotLanguageProbe;$probe.Id=$pair[0]
             $label=$apis[$i].GetLabel($probe)
-            if($label -ne $pair[$(if($Expected -eq 'en'){1}else{2})]){throw "Actual Ribbon callback returned wrong language: $($s.host)"}
+            if($label -ne $pair[$(switch($Expected){'en'{1} 'zh-CN'{2} 'fr-FR'{3}})]){throw "Actual Ribbon callback returned wrong language: $($s.host)"}
         }
     }
 }
 try {
     if(-not $apis[0].SetLanguage(2)){throw 'English selection failed'};Assert-Language 'en' 2
     if(-not $apis[1].SetLanguage(1)){throw 'Chinese selection failed'};Assert-Language 'zh-CN' 1
+    if(-not $apis[2].SetLanguage(3)){throw 'French selection failed'};Assert-Language 'fr-FR' 3
     if(-not $apis[2].SetLanguage(0)){throw 'Automatic selection failed'}
-    $auto=if(([OotLanguageNative]::GetUserDefaultUILanguage() -band 0x3ff) -eq 4){'zh-CN'}else{'en'}
+    $auto=switch([OotLanguageNative]::GetUserDefaultUILanguage() -band 0x3ff){4{'zh-CN'} 12{'fr-FR'} default{'en'}}
     Assert-Language $auto 0
-    for($i=0;$i -lt $apis.Count;$i++){$s=$apis[$i].GetState()|ConvertFrom-Json;$reports+=[pscustomobject]@{Host=$s.host;Version=$s.version;LoadedSHA256=$expectedHash;EnglishChineseAndAuto=$true;LiveSync=$true;RibbonCallback=$true;PaneAndDocumentStable=$true}}
+    for($i=0;$i -lt $apis.Count;$i++){$s=$apis[$i].GetState()|ConvertFrom-Json;$reports+=[pscustomobject]@{Host=$s.host;Version=$s.version;LoadedSHA256=$expectedHash;EnglishChineseFrenchAndAuto=$true;LiveSync=$true;RibbonCallback=$true;PaneAndDocumentStable=$true}}
     $reports|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $taskRoot 'artifacts\language-runtime.json') -Encoding UTF8
     $reports|ConvertTo-Json -Depth 4
 } finally {

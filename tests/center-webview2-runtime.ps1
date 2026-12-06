@@ -53,7 +53,7 @@ try{
  if(-not $ready){$record.webviewProcesses=@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -OperationTimeoutSec 5|Where-Object {$_.ParentProcessId -eq $app.Id -or ($_.CommandLine -and $_.CommandLine.Contains($jobRoot))}|ForEach-Object {@{pid=$_.ProcessId;parent=$_.ParentProcessId;testProfile=($_.CommandLine -and $_.CommandLine.Contains($jobRoot));debugArgument=($_.CommandLine -match '--remote-debugging-port=');version=[Diagnostics.FileVersionInfo]::GetVersionInfo($_.ExecutablePath).FileVersion}});throw 'Test-only CDP endpoint did not become ready.'}
  $record.cdpLoopbackOnly=$true;$app.Refresh();$record.dpi=[CenterRuntimeWindow]::GetDpiForWindow($app.MainWindowHandle)
  $node=[Diagnostics.ProcessStartInfo]::new($NodeExecutable);$node.UseShellExecute=$false;$node.CreateNoWindow=$true;$node.RedirectStandardOutput=$true;$node.RedirectStandardError=$true
- $node.Arguments=(@((Join-Path $PSScriptRoot 'center-webview2-runtime.cjs'),([IO.Path]::GetFullPath($PlaywrightModule)),[string]$port,$jobRoot,$JobId,'0.3.0')|ForEach-Object {'"'+$_+'"'}) -join ' '
+ $node.Arguments=(@((Join-Path $PSScriptRoot 'center-webview2-runtime.cjs'),([IO.Path]::GetFullPath($PlaywrightModule)),[string]$port,$jobRoot,$JobId,'0.3.1-beta.1')|ForEach-Object {'"'+$_+'"'}) -join ' '
  $driver=[Diagnostics.Process]::Start($node);$stdout=$driver.StandardOutput.ReadToEndAsync();$stderr=$driver.StandardError.ReadToEndAsync()
  $resized=$false;$deadline=[DateTime]::UtcNow.AddSeconds(240)
  while(-not $driver.HasExited -and [DateTime]::UtcNow -lt $deadline){
@@ -74,7 +74,7 @@ try{
 }catch{$record.status=if([string]$_ -like '*BLOCKED:*'){'blocked'}else{'failed'};$record.error=[string]$_;throw}
 finally{
  if($driver -and -not $driver.HasExited){$driver.Kill();$driver.WaitForExit()}
- if($originalAppearance){try{[void](Invoke-OotDesktopAction appearance ([pscustomobject]@{changes=[pscustomobject]@{wrapTabs=$originalAppearance.wrapTabs;maxTabRows=$originalAppearance.maxTabRows}}))}catch{$record.status='failed';$record.cleanupError=[string]$_}}
+ if($originalAppearance){try{[void](Invoke-OotDesktopAction appearance ([pscustomobject]@{changes=[pscustomobject]@{wrapTabs=$originalAppearance.wrapTabs;maxTabRows=$originalAppearance.maxTabRows;boldActiveTab=$originalAppearance.boldActiveTab;centerThemeMode=$originalAppearance.centerThemeMode;shortcutNext=$originalAppearance.shortcutNext;shortcutPrevious=$originalAppearance.shortcutPrevious;shortcutToggle=$originalAppearance.shortcutToggle}}))}catch{$record.status='failed';$record.cleanupError=[string]$_}}
  if($original){try{[void](Invoke-OotDesktopAction preferences $original);[void](Invoke-OotDesktopAction language @{mode=[int]$originalLanguage});$record.preferencesRestored=$true}catch{$record.status='failed';$record.cleanupError=[string]$_}}
  if($app -and -not $app.HasExited){if(-not $app.CloseMainWindow() -or -not $app.WaitForExit(30000)){$record.status='failed';$record.cleanupError='Owned center did not exit normally.'}}
  $profile=Join-Path $jobRoot 'webview-profile'

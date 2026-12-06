@@ -358,5 +358,12 @@
   "3 行": "3 lignes",
   "4 行（推荐）": "4 lignes (recommandé)",
   "5 行": "5 lignes",
-  "6 行": "6 lignes"
+  "6 行": "6 lignes",
+  "加粗当前标签标题": "Afficher le titre de l’onglet actif en gras",
+  "管理中心主题": "Thème du centre de gestion",
+  "切换到下一个标签": "Passer à l’onglet suivant",
+  "切换到上一个标签": "Passer à l’onglet précédent",
+  "显示或隐藏标签栏": "Afficher ou masquer la barre d’onglets",
+  "未设置": "Non attribué",
+  "快捷键不能重复。": "Attribuez un raccourci différent à chaque action."
 }

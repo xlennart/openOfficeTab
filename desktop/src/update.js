@@ -15,7 +15,7 @@ function render(){
  $('u-version').hidden=!release;$('u-new-version').textContent=release?.available?`openOfficeTab ${release.version}`:`openOfficeTab ${currentVersion}`;
  $('u-current-version').textContent=release?.available?t('当前版本 {version}',{version:currentVersion}):'';
  $('u-release').hidden=phase!=='available';$('u-notes-heading').textContent=t('本次更新');
- $('u-notes').textContent=release?.notes?.[currentLocale()]||t('此版本未提供更新说明。');
+ $('u-notes').textContent=release?.notes?.[currentLocale()]||(currentLocale()==='fr-FR'&&release?.notes?.en)||t('此版本未提供更新说明。');
  const status={downloading:'正在下载并校验更新…',waiting:'保存并退出 Office 后，保持此窗口打开将自动继续更新。',installed:'下次打开管理中心即可使用新版。'};
  $('u-status').textContent=status[phase]?t(status[phase]):'';
  $('u-progress').hidden=!['checking','downloading','installing'].includes(phase);$('u-progress').setAttribute('aria-label',t('更新进度'));

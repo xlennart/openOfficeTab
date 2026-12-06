@@ -1,15 +1,18 @@
 import messages from './messages.json' with {type:'json'};
+import french from './messages.fr.json' with {type:'json'};
 
 let locale='zh-CN';
 const reverse=new Map(Object.entries(messages).map(([zh,en])=>[en,zh]));
+for(const [zh,fr] of Object.entries(french)) if(!reverse.has(fr)) reverse.set(fr,zh);
+const locales=['zh-CN','en','fr-FR'];
 export function resolveLanguage(mode,systemLocale='en'){
- return mode===1?'zh-CN':mode===2?'en':/^zh(?:-|$)/i.test(systemLocale)?'zh-CN':'en';
+ return locales[mode-1]??(/^zh(?:-|$)/i.test(systemLocale)?'zh-CN':/^fr(?:-|$)/i.test(systemLocale)?'fr-FR':'en');
 }
-export function setLocale(value){locale=value==='zh-CN'?'zh-CN':'en';}
+export function setLocale(value){locale=locales.includes(value)?value:'en';}
 export function currentLocale(){return locale;}
 export function t(key,values={}){
- const source=reverse.get(key)||key;
- const value=locale==='en'?(messages[source]??source):source;
+ const source=Object.hasOwn(messages,key)?key:reverse.get(key)??key;
+ const value=locale==='fr-FR'?(french[source]??messages[source]??source):locale==='en'?(messages[source]??source):source;
  return value.replace(/\{([a-zA-Z]+)\}/g,(match,name)=>Object.hasOwn(values,name)?String(values[name]):match);
 }
 export function errorText(error){

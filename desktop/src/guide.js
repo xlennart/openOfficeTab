@@ -19,6 +19,7 @@ export function bindGuide(panel, applyAppearance, exit) {
   let grouping = 'application';
   let selected = 0;
   let saving = false;
+  let systemThemes = {};
 
   function renderPreview() {
     const preview = find('[data-guide-sample]');
@@ -27,7 +28,8 @@ export function bindGuide(panel, applyAppearance, exit) {
     const mixed = grouping === 'mixed' && !single;
     const docs = single ? [sample] : samples;
     const tabs = mixed ? docs : docs.filter(doc => doc.app === sample.app);
-    preview.dataset.theme = ['auto','light','dark','system'][draft.themeMode];
+    const dark=draft.themeMode===2||(draft.themeMode===3&&systemThemes.windowsDark)||(draft.themeMode===0&&systemThemes.officeDark);
+    preview.dataset.theme = dark?'dark':'light';
     preview.dataset.style = draft.barStyle === 1 ? 'open' : 'panel';
     preview.dataset.position = draft.position === 3 ? 'bottom' : 'top';
     preview.dataset.wrap = String(draft.wrapTabs);
@@ -109,8 +111,9 @@ export function bindGuide(panel, applyAppearance, exit) {
   });
 
   return {
-    open(appearance) {
+    open(appearance, themes) {
       step = 0;
+      systemThemes = themes??{};
       baseline = Object.fromEntries(Object.entries(defaults).map(([key,value]) => [key,appearance?.[key] ?? value]));
       draft = {...baseline};
       grouping = baseline.group ? 'application' : 'separate';

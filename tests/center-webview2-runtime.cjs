@@ -19,13 +19,18 @@ let page,browser;
    await until(()=>{const file=path.join(jobRoot,'resize-result.json');return fs.existsSync(file)&&JSON.parse(fs.readFileSync(file)).jobId===jobId;});
    await page.waitForFunction(()=>innerWidth>=416&&innerWidth<=422&&innerHeight>=476&&innerHeight<=482);
   }
-  for(const language of ['en','zh-CN']){
+  const labels={
+   en:{mode:'2',center:'Management center ',channel:['Stable','Beta'],sponsor:'Sponsor on Afdian',mixed:'Choose documents to group…',noOffice:/Open a document in the selected Office application/},
+   'zh-CN':{mode:'1',center:'管理中心 ',channel:['正式版','Beta 版'],sponsor:'爱发电赞助',mixed:'选择文档分组…',noOffice:/请先打开所选 Office 应用的文档/},
+   'fr-FR':{mode:'3',center:'Centre de gestion ',channel:['Stable','Bêta'],sponsor:'Soutenir sur Afdian',mixed:'Choisir les documents à regrouper …',noOffice:/document.*Office/i}
+  };
+  for(const [language,copy] of Object.entries(labels)){
    report.phase=size+'-'+language;save();
-   await idle();await page.locator('#oot-language').selectOption(language==='en'?'2':'1');
+   await idle();await page.locator('#oot-language').selectOption(copy.mode);
    await page.waitForFunction(expected=>document.documentElement.lang===expected,language);await idle();
-   assert.equal(await page.locator('#oot-update-description').textContent(),(language==='en'?'Management center ':'管理中心 ')+version);
+   assert.equal(await page.locator('#oot-update-description').textContent(),copy.center+version);
    const channel=page.locator('#oot-update-channel');
-   assert.deepEqual(await channel.locator('option').allTextContents(),language==='en'?['Stable','Beta']:['正式版','Beta 版']);
+   assert.deepEqual(await channel.locator('option').allTextContents(),copy.channel);
    const saved=[];
    for(const choice of ['beta','stable']){
     await channel.selectOption(choice);await idle();const snapshot=await state();
@@ -43,9 +48,9 @@ let page,browser;
    for(const control of [geometry.channel,geometry.label,geometry.close])assert(control.width>0&&control.height>0&&control.x>=-1&&control.y>=-1&&control.x+control.width<=geometry.width+1&&control.y+control.height<=geometry.height+1,'Required control must fit the actual native viewport');
    assert(geometry.channelReceivesPointer,'The fixed footer must not intercept channel input');
    const tip=await page.locator('#oot-update-channel').locator('..').locator('[title]').getAttribute('title');
-   assert(language==='en'?!/\p{Script=Han}/u.test(tip):/\p{Script=Han}/u.test(tip));
+   assert.equal(/\p{Script=Han}/u.test(tip),language==='zh-CN');
    const sponsor=page.locator('a[href="https://afdian.com/a/xlennart?utm_source=copylink&utm_medium=link"]');
-   assert.equal(await sponsor.count(),1);assert.equal((await sponsor.innerText()).trim(),language==='en'?'Sponsor on Afdian':'爱发电赞助');
+   assert.equal(await sponsor.count(),1);assert.equal((await sponsor.innerText()).trim(),copy.sponsor);
    await sponsor.scrollIntoViewIfNeeded();
    const sponsorGeometry=await sponsor.evaluate(element=>{const b=element.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height,viewportWidth:innerWidth,viewportHeight:innerHeight,hit:element.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};});
    assert(sponsorGeometry.hit&&sponsorGeometry.x>=0&&sponsorGeometry.x+sponsorGeometry.width<=sponsorGeometry.viewportWidth+1&&sponsorGeometry.y>=0&&sponsorGeometry.y+sponsorGeometry.height<=sponsorGeometry.viewportHeight+1,'Sponsor button must fit and receive pointer input');
@@ -60,9 +65,9 @@ let page,browser;
    report.checks.push({size,language,saved,geometry,passed:true});save();
    await page.locator('.o-nav [data-route="overview"]').click();await idle();
    await page.locator('#oot-mixed-host').selectOption('PowerPoint');
-   assert.equal(await page.locator('#oot-mixed-open').innerText(),language==='en'?'Choose documents to group…':'选择文档分组…');
+   assert.equal(await page.locator('#oot-mixed-open').innerText(),copy.mixed);
    await page.locator('#oot-mixed-open').click();await idle();
-   assert((await page.locator('[data-toast]').allTextContents()).some(text=>text.includes(language==='en'?'Open a document in the selected Office application':'请先打开所选 Office 应用的文档')));
+   assert((await page.locator('[data-toast]').allTextContents()).some(text=>copy.noOffice.test(text)));
    await page.locator('#oot-mixed-open').scrollIntoViewIfNeeded();
    const mixedGeometry=await page.locator('#oot-mixed-open').evaluate(element=>{const b=element.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:innerWidth,height:innerHeight,hit:element.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)),overflow:document.documentElement.scrollWidth>innerWidth+1};});
    assert(mixedGeometry.hit&&!mixedGeometry.overflow&&mixedGeometry.left>=0&&mixedGeometry.right<=mixedGeometry.width+1&&mixedGeometry.bottom<=mixedGeometry.height+1,'Mixed group entry must fit and receive input');
@@ -74,6 +79,11 @@ let page,browser;
    assert(!overflowGeometry.overflow&&overflowGeometry.left>=0&&overflowGeometry.right<=overflowGeometry.width+1&&overflowGeometry.top>=0&&overflowGeometry.bottom<=overflowGeometry.height+1);
    await page.screenshot({path:path.join(jobRoot,`overflow-${size}-${language}.png`)});
    report.overflowGeometry??=[];report.overflowGeometry.push({size,language,...overflowGeometry});save();
+   await page.locator('#oot-page-appearance button[data-theme="light"]').click();
+   await page.locator('#oot-page-appearance button[data-style="panel"]').click();
+   assert.equal(await page.locator('#oot-sample').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(255, 255, 255)');
+   assert.equal(await page.locator('#oot-file-tabs [aria-selected="true"]').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(237, 237, 237)');
+   await page.locator('#oot-cancel-appearance').click();
    await page.locator('.o-nav [data-route="updates"]').click();await idle();
   }
  }
@@ -107,6 +117,22 @@ let page,browser;
  assert(await page.locator('#oot-max-rows').isDisabled());
  await page.locator('#oot-apply-appearance').click();await idle();
  assert.equal((await state()).appearance.wrapTabs,false);
+ const appearance=(await state()).appearance;
+ await page.locator('#oot-bold-active').setChecked(!appearance.boldActiveTab);
+ await page.locator('#oot-center-theme').selectOption('2');
+ // Reset in the form before assigning distinct keys, even with pre-existing shortcut settings.
+ for(const selector of ['#oot-shortcut-next','#oot-shortcut-previous','#oot-shortcut-toggle'])await page.locator(selector).selectOption('0');
+ await page.locator('#oot-shortcut-next').selectOption('9');
+ assert(await page.locator('#oot-shortcut-previous option[value="9"]').isDisabled());
+ await page.locator('#oot-shortcut-previous').selectOption('8');
+ await page.locator('#oot-shortcut-toggle').selectOption('7');
+ await page.locator('#oot-apply-appearance').click();await idle();
+ const custom=await state();
+ assert.equal(custom.appearance.boldActiveTab,!appearance.boldActiveTab);
+ assert.deepEqual([custom.appearance.shortcutNext,custom.appearance.shortcutPrevious,custom.appearance.shortcutToggle],[9,8,7]);
+ assert.equal(custom.appearance.centerThemeMode,2);
+ assert.equal(await page.locator('#oot-design').getAttribute('data-center-theme'),custom.systemThemes.officeDark?'dark':'light');
+ report.newAppearanceSettingsPassed=true;
  report.overflowSettingsPassed=true;
  const feedback=page.locator('a[href="https://github.com/xlennart/openOfficeTab/issues/new/choose"]');
  assert.equal(await feedback.count(),3);

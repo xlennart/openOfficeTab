@@ -20,6 +20,17 @@ assert.equal(t('{hosts} 组件已安装',{hosts:'Word, Excel'}),'Word, Excel 组
 assert.equal(t('已确认 {bits} 位 Office，可安装所选组件。',{bits:32}),'已确认 32 位 Office，可安装所选组件。');
 
 const messages=JSON.parse(await readFile(new URL('../desktop/src/messages.json',import.meta.url),'utf8'));
+const french=JSON.parse(await readFile(new URL('../desktop/src/messages.fr.json',import.meta.url),'utf8'));
+assert.equal(resolveLanguage(0,'fr-CA'),'fr-FR');
+assert.equal(resolveLanguage(3,'zh-CN'),'fr-FR');
+setLocale('fr-FR');
+assert.equal(t('管理中心主题'),'Thème du centre de gestion');
+assert.match(errorText('Tab shortcuts must be distinct. (0x80004005)'),/^Attribuez un raccourci.*0x80004005/);
+assert.deepEqual(Object.keys(french).sort(),Object.keys(messages).sort());
+for(const [key,value] of Object.entries(french)){
+ assert(value.trim(),`Empty French translation: ${key}`);
+ assert.deepEqual([...key.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...value.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),`French translation placeholders differ: ${key}`);
+}
 for(const [key,value] of Object.entries(messages)){
  assert(!/\p{Script=Han}/u.test(value.replaceAll('简体中文','')),`Chinese text in English translation: ${key}`);
  assert.deepEqual([...key.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...value.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),`Translation placeholders differ: ${key}`);

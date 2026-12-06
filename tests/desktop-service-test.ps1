@@ -6,7 +6,7 @@ New-Item -ItemType Directory -Force $ootOutput | Out-Null
 $ootCompiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $ootSources=@(Get-ChildItem (Join-Path $ootRoot 'desktop\service') -Filter '*.cs'|ForEach-Object FullName)+@((Join-Path $PSScriptRoot 'desktop-service-test.cs'))
 $ootTest=Join-Path $ootOutput 'service-test.exe'
-& $ootCompiler /nologo /codepage:65001 /target:exe /optimize+ ("/out:$ootTest") ("/resource:"+(Join-Path $ootRoot 'desktop\service\update-public-key.xml')+',openOfficetab.UpdatePublicKey') ("/resource:"+(Join-Path $ootRoot 'desktop\service\update-sources.json')+',openOfficetab.UpdateSources') ("/resource:"+(Join-Path $ootRoot 'desktop/src/messages.json')+',openOfficetab.DesktopMessages') /reference:System.Web.Extensions.dll $ootSources
+& $ootCompiler /nologo /codepage:65001 /target:exe /optimize+ ("/out:$ootTest") ("/resource:"+(Join-Path $ootRoot 'desktop\service\update-public-key.xml')+',openOfficetab.UpdatePublicKey') ("/resource:"+(Join-Path $ootRoot 'desktop\service\update-sources.json')+',openOfficetab.UpdateSources') ("/resource:"+(Join-Path $ootRoot 'desktop/src/messages.json')+',openOfficetab.DesktopMessages') ("/resource:"+(Join-Path $ootRoot 'desktop/src/messages.fr.json')+',openOfficetab.DesktopMessagesFrench') /reference:System.Web.Extensions.dll $ootSources
 if($LASTEXITCODE -ne 0){throw 'Service test compilation failed.'}
 & $ootTest (Join-Path $ootOutput 'native-shared-state')
 if($LASTEXITCODE -ne 0){throw 'Service regression failed.'}
@@ -56,17 +56,29 @@ $languageState=Invoke-OotDesktopAction language ('{"mode":2}'|ConvertFrom-Json)
 Assert ($languageState.language.mode -eq 2 -and $languageState.language.locale -eq 'en') 'English persisted in shared native language preference'
 $languageState=Invoke-OotDesktopAction language ('{"mode":1}'|ConvertFrom-Json)
 Assert ($languageState.language.locale -eq 'zh-CN' -and $languageState.appearance.tabWidth -eq 184) 'Chinese switch preserves appearance'
+$languageState=Invoke-OotDesktopAction language ('{"mode":3}'|ConvertFrom-Json)
+Assert ($languageState.language.mode -eq 3 -and $languageState.language.locale -eq 'fr-FR') 'French persists in the shared native preference'
 $languageState=Invoke-OotDesktopAction language ('{"mode":0}'|ConvertFrom-Json)
 Assert ($languageState.language.mode -eq 0) 'Follow Windows persisted'
 Assert (-not $languageState.preferences.autoCheck) 'Language change preserves update preferences'
 $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
-foreach($json in @('{"mode":-1}','{"mode":3}','{"mode":"2"}','{"mode":true}','{"mode":1.5}')){
+foreach($json in @('{"mode":-1}','{"mode":4}','{"mode":"2"}','{"mode":true}','{"mode":1.5}')){
     $rejected=$false;try{[void](Invoke-OotDesktopAction language ($json|ConvertFrom-Json))}catch{$rejected=$true}
     Assert $rejected 'Invalid language mode rejected'
     Assert ([OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini')) -eq $before) 'Rejected language does not alter settings'
 }
 Assert ([OpenOfficeTab.Desktop.Api]::ResolveLanguage(0,'zh-TW') -eq 'zh-CN') 'Chinese Windows display language'
-Assert ([OpenOfficeTab.Desktop.Api]::ResolveLanguage(0,'fr-FR') -eq 'en') 'Other Windows display language'
+Assert ([OpenOfficeTab.Desktop.Api]::ResolveLanguage(0,'fr-CA') -eq 'fr-FR') 'French Windows display language'
+Assert ([OpenOfficeTab.Desktop.Api]::ResolveLanguage(0,'de-DE') -eq 'en') 'Other Windows display language'
+Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('Tab shortcuts must be distinct.','fr-FR',-1) -match '^Attribuez un raccourci') 'French localized shortcut error'
+$appearance=Invoke-OotDesktopAction appearance ('{"changes":{"centerThemeMode":2,"boldActiveTab":true,"shortcutNext":9,"shortcutPrevious":8,"shortcutToggle":0}}'|ConvertFrom-Json)
+Assert ($appearance.appearance.centerThemeMode -eq 2 -and $appearance.appearance.boldActiveTab -and $appearance.appearance.shortcutNext -eq 9 -and $appearance.appearance.shortcutPrevious -eq 8) 'Appearance and shortcut preferences persist together'
+foreach($json in @('{"changes":{"shortcutToggle":9}}','{"changes":{"shortcutNext":9,"shortcutPrevious":8,"shortcutToggle":9}}','{"changes":{"shortcutNext":1,"shortcutPrevious":8,"shortcutToggle":0}}')){
+    $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
+    $rejected=$false;try{[void](Invoke-OotDesktopAction appearance ($json|ConvertFrom-Json))}catch{$rejected=$true}
+    Assert $rejected 'Incomplete, duplicate and invalid shortcut assignments are rejected'
+    Assert ([OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini')) -eq $before) 'Rejected shortcuts do not alter settings'
+}
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('更新清单签名无效。','en',-1) -match '^The update manifest signature is invalid') 'Localized signed update failure'
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('private-file-path','en',-1) -eq 'The operation could not be completed. Retry or export diagnostics and logs. (0xFFFFFFFF)') 'Unknown backend error is localized without exposing private paths'
 [ordered]@{passed=$true;powerShellChecks=$count;registryModified=$false;officeStarted=$false;networkUsed=$false}|ConvertTo-Json|Set-Content (Join-Path $ootOutput 'result.json') -Encoding UTF8
