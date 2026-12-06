@@ -209,6 +209,7 @@ try{
  Run 'registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)
  Run 'automation-cleanup' (Join-Path $root 'tests/office-automation-cleanup-runtime.ps1') @('-Architecture','x86')
  if($request.suite -ne 'mixed-office'){
+ foreach($hostName in 'Word','Excel','PowerPoint'){Run ('tab-customization-'+$hostName) (Join-Path $root 'tests/tab-customization-runtime.ps1') @('-HostName',$hostName,'-Architecture','x86')}
  foreach($hostName in 'Word','Excel','PowerPoint'){Run ('lifecycle-'+$hostName) (Join-Path $root 'tests/lifecycle-process-runtime.ps1') @('-HostName',$hostName)}
  Run 'save' (Join-Path $root 'tests/save-suite-runtime.ps1') @('-Architecture','x86','-Root',$root)
  Run 'open-fixtures' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version,'-OpenFixtures')

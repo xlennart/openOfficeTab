@@ -10,6 +10,8 @@ VMware Tools、桌面桥接、可选 SSH 与各层界面驱动的职责和实测
 
 管理中心两端使用同一 x64 EXE，完整界面矩阵在宿主机执行；客机重点验证 x86 Office、载荷选择、维护及管理中心入口。仅出现客机特有问题时补做对应界面测试。
 
+两种独立标签栏配色及自定义快捷键由 `tests/tab-customization-runtime.ps1` 检查。固定 x86 执行器按 Word、Excel、PowerPoint 分别运行。宿主机配置好候选 DLL 后，先退出所有 Office 应用，再用 `-Architecture x64 -HostName Word` 等参数启动对应测试。脚本核对实际 DLL 哈希，屏幕取样只覆盖自有标签窗格，向已验证前台窗口发送键盘输入，并分别核对设置恢复和进程退出。
+
 管理中心提供独立的真实 WebView2 测试入口：
 
 ```powershell
@@ -30,6 +32,8 @@ CDP 是否可用取决于实际 WebView2 运行时；客机 156.0.4314.50 未暴
 Run the stages in order: offline checks → candidate installation and loaded identity → Word/Excel/PowerPoint lifecycle and actual saves → management-center channels, language and window sizes → repair, settings-preserving uninstall and reinstall → evidence and cleanup. Use real x64 Office on the host and real x86 Office on the VMware interactive desktop. File transfer or a session-0 process does not prove desktop acceptance.
 
 Both machines use the same x64 management-center EXE. Run the full UI matrix on the host; focus guest testing on x86 Office, payload selection, maintenance and the management-center entry point. Add targeted guest UI tests for guest-specific problems.
+
+Use `tests/tab-customization-runtime.ps1` for the two separate-panel palettes and configurable shortcuts. The fixed x86 runner tests Word, Excel, and PowerPoint separately. On the host, configure Office to load the candidate DLL, exit all Office apps, then run the test with arguments such as `-Architecture x64 -HostName Word`. The script checks the loaded module hash, samples pixels in the owned tab pane, sends keyboard input only to the verified foreground window, and checks preference restoration and process exit separately.
 
 Use the commands above for the installed management center. The test enables CDP on a temporary loopback port and isolates its WebView2 profile; shipping configuration keeps debugging off. It changes channels through actual controls, checks persisted preferences, tests English/Chinese and automatic language, resizes the native client area to 420×480, and checks boundaries, horizontal overflow and footer interception. Screenshots and failures are retained. Window closure and owned-process exit are separate checks. Playwright covers web content; Office COM, real dragging, native dialogs and process lifetime retain their own tests.
 
