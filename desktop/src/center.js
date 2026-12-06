@@ -1,12 +1,13 @@
 import {t,setLocale,currentLocale,resolveLanguage,errorText,bindStaticTranslations} from './localization.js';
 import {createIcons,ArrowUpRight,Check,CircleArrowUp,CircleCheck,CodeXml,House,Info,Minus,PackageCheck,SlidersHorizontal,Square,Star,Wrench,X} from 'lucide';
 import {bindGuide} from './guide.js';
+import {captureShortcut,shortcutLabel} from './tab-shortcut.js';
 
 const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,name==='service'?{...args,request:{...args.request,language:currentLocale()}}:name==='export_diagnostics'?{...args,language:currentLocale()}:args);
 const frame=window.__TAURI__.window.getCurrentWindow();
-const defaults={theme:'auto',style:'open',width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0};
+const defaults={theme:'auto',style:'open',grayPanel:false,width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0};
 const state={route:'installer',host:'Word',active:1,...defaults};
 const files={Word:['项目计划.docx','会议纪要.docx','调研笔记.docx'],Excel:['年度预算.xlsx','采购清单.xlsx','项目统计.xlsx'],PowerPoint:['项目汇报.pptx','研究展示.pptx','团队介绍.pptx']};
 const colors={Word:'#235bb4',Excel:'#107c41',PowerPoint:'#c43b1c'};
@@ -14,7 +15,7 @@ let snapshot=null,savedNative=null,savedAppearance={...defaults},busy=false,rele
 let languageOverride=null,toastState=null,updatePhase='checked',automaticCheckFailed=false,installedHosts=null;
 const translateStatic=bindStaticTranslations(root);
 const shortcuts=[...root.querySelectorAll('[data-shortcut]')];
-for(const select of shortcuts)for(let key=2;key<=12;key++)select.add(new Option('Ctrl+Alt+Shift+F'+key,String(key)));
+let recordingShortcut=null;
 let lastDiagnostics=null;
 let captionUpdate=Promise.resolve();
 function refreshCaption(){
@@ -50,7 +51,7 @@ root.querySelectorAll('[data-brand]').forEach(image=>image.src='./assets/brand.p
 root.querySelectorAll('button,a,input,select,label').forEach(control=>control.classList.add('cursor-interaction'));
 function toast(message,error=false){toastState={message,error};renderToast();}
 function renderToast(){if(!toastState)return;root.querySelectorAll('[data-toast]').forEach(item=>{item.textContent=toastState.error?errorText(toastState.message):t(toastState.message);item.classList.toggle('is-error',toastState.error);});}
-function setBusy(value){busy=value;root.setAttribute('aria-busy',String(value));root.querySelectorAll('button,input,select').forEach(control=>{if(!control.closest('.o-window-tools'))control.disabled=value;});if(!value)renderEnvironment();}
+function setBusy(value){busy=value;root.setAttribute('aria-busy',String(value));root.querySelectorAll('button,input,select').forEach(control=>{if(!control.closest('.o-window-tools'))control.disabled=value;});if(!value){$('oot-panel-color').disabled=state.style!=='panel';renderEnvironment();}}
 async function operation(action,request={},message=t('正在处理…')){
  if(busy)return null;setBusy(true);toast(message);
  try{return await invoke('service',{action,request});}catch(error){toast(String(error),true);return null;}finally{setBusy(false);}
@@ -76,7 +77,7 @@ function route(name){
 function renderPreview(){
  const system=snapshot?.systemThemes;
  const dark=state.theme==='dark'||(state.theme==='system'&&system?.windowsDark)||(state.theme==='auto'&&system?.officeDark);
- const sample=$('oot-sample');sample.dataset.theme=dark?'dark':'light';sample.dataset.style=state.style;sample.dataset.wrap=String(state.wrapTabs);sample.dataset.bold=String(state.boldActiveTab);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',colors[state.host]);sample.style.setProperty('--p-width',state.width+'px');
+ const sample=$('oot-sample');sample.dataset.theme=dark?'dark':'light';sample.dataset.style=state.style;sample.dataset.grayPanel=String(state.grayPanel);sample.dataset.officeGray=String(state.theme==='auto'&&Boolean(system?.officeDarkGray));sample.dataset.wrap=String(state.wrapTabs);sample.dataset.bold=String(state.boldActiveTab);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',colors[state.host]);sample.style.setProperty('--p-width',state.width+'px');
  const names=files[state.host].map(name=>t(name));if(state.active>=names.length)state.active=0;
  const list=$('oot-file-tabs');list.hidden=state.autoHide&&names.length===1;list.replaceChildren();
  names.forEach((name,index)=>{const button=document.createElement('button');button.type='button';button.id='oot-doc-'+index;button.className='o-file-tab cursor-interaction';button.setAttribute('role','tab');button.setAttribute('aria-controls','oot-preview-content');button.setAttribute('aria-selected',String(state.active===index));button.setAttribute('aria-label',name);button.style.flexBasis=(state.widthMode==='title'?Math.max(96,Math.min(220,name.length*8+30)):state.width)+'px';button.textContent=name;button.addEventListener('click',()=>{state.active=index;renderPreview();});list.append(button);});
@@ -84,13 +85,19 @@ function renderPreview(){
  for(const [attribute,key] of [['preview-host','host'],['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.setAttribute('aria-pressed',String(button.getAttribute('data-'+attribute)===state[key])));
  $('oot-tab-width').value=state.width;$('oot-width-mode').value=state.widthMode;$('oot-overflow-mode').value=state.wrapTabs?'wrap':'scroll';$('oot-max-rows').value=state.maxTabRows;$('oot-max-rows').disabled=!state.wrapTabs;$('oot-auto-hide').checked=state.autoHide;$('oot-double-close').checked=state.doubleClose;
  $('oot-bold-active').checked=state.boldActiveTab;$('oot-center-theme').value=String(state.centerThemeMode);
- for(const select of shortcuts){
-  select.value=String(state[select.dataset.shortcut]);
-  for(const option of select.options)option.disabled=option.value!=='0'&&shortcuts.some(other=>other!==select&&state[other.dataset.shortcut]===Number(option.value));
+ $('oot-panel-color').value=state.grayPanel?'gray':'white';
+ $('oot-panel-color').disabled=busy||state.style!=='panel';
+ renderShortcuts();
+}
+function renderShortcuts(){
+ for(const button of shortcuts){
+  const recording=recordingShortcut===button;
+  button.textContent=recording?t('按下组合键…'):shortcutLabel(state[button.dataset.shortcut],t);
+  button.setAttribute('aria-pressed',String(recording));
  }
 }
-function appearanceFromNative(value){return {...defaults,theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose,boldActiveTab:value.boldActiveTab??false,centerThemeMode:value.centerThemeMode??0,shortcutNext:value.shortcutNext??0,shortcutPrevious:value.shortcutPrevious??0,shortcutToggle:value.shortcutToggle??0};}
-function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose,boldActiveTab:state.boldActiveTab,centerThemeMode:state.centerThemeMode,shortcutNext:state.shortcutNext,shortcutPrevious:state.shortcutPrevious,shortcutToggle:state.shortcutToggle};}
+function appearanceFromNative(value){return {...defaults,theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',grayPanel:value.grayPanel===true,width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose,boldActiveTab:value.boldActiveTab??false,centerThemeMode:value.centerThemeMode??0,shortcutNext:value.shortcutNext??0,shortcutPrevious:value.shortcutPrevious??0,shortcutToggle:value.shortcutToggle??0};}
+function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,grayPanel:state.grayPanel,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose,boldActiveTab:state.boldActiveTab,centerThemeMode:state.centerThemeMode,shortcutNext:state.shortcutNext,shortcutPrevious:state.shortcutPrevious,shortcutToggle:state.shortcutToggle};}
 function applyCenterTheme(value){
  const themes=value.systemThemes;
  const mode=value.appearance?.centerThemeMode;
@@ -175,14 +182,42 @@ $('oot-auto-hide').addEventListener('change',event=>{state.autoHide=event.target
 $('oot-double-close').addEventListener('change',event=>state.doubleClose=event.target.checked);
 $('oot-bold-active').addEventListener('change',event=>{state.boldActiveTab=event.target.checked;renderPreview();});
 $('oot-center-theme').addEventListener('change',event=>state.centerThemeMode=Number(event.target.value));
-for(const select of shortcuts)select.addEventListener('change',()=>{state[select.dataset.shortcut]=Number(select.value);renderPreview();});
+$('oot-panel-color').addEventListener('change',event=>{state.grayPanel=event.target.value==='gray';renderPreview();});
+for(const button of shortcuts){
+ const setting=button.dataset.shortcut;
+ button.addEventListener('click',()=>{
+  recordingShortcut=recordingShortcut===button?null:button;
+  toast('');renderShortcuts();
+ });
+ button.addEventListener('blur',()=>{
+  if(recordingShortcut===button){recordingShortcut=null;renderShortcuts();}
+ });
+ button.addEventListener('keydown',event=>{
+  if(recordingShortcut!==button||event.repeat)return;
+  if(event.key==='Escape'){
+   event.preventDefault();recordingShortcut=null;toast('');renderShortcuts();return;
+  }
+  if(['Control','Alt','Shift','AltGraph','Meta'].includes(event.key))return;
+  if(!event.ctrlKey&&!event.altKey&&['Tab','Enter',' '].includes(event.key))return;
+  event.preventDefault();
+  const value=captureShortcut(event);
+  if(!value){toast('快捷键不受支持。',true);return;}
+  if(shortcuts.some(other=>other!==button&&state[other.dataset.shortcut]===value)){
+   toast('快捷键不能重复。',true);return;
+  }
+  state[setting]=value;recordingShortcut=null;toast('');renderShortcuts();
+ });
+ root.querySelector('[data-clear-shortcut="'+setting+'"]').addEventListener('click',()=>{
+  state[setting]=0;recordingShortcut=null;toast('');renderShortcuts();
+ });
+}
 $('oot-reset-appearance').addEventListener('click',()=>{Object.assign(state,defaults);renderPreview();toast(t('已恢复默认预览，点击“应用设置”后生效。'));});
 $('oot-cancel-appearance').addEventListener('click',()=>{Object.assign(state,savedAppearance);renderPreview();toast(t('已取消本次更改。'));});
 $('oot-apply-appearance').addEventListener('click',async()=>{
  if(!savedNative)return;
  const changes=Object.fromEntries(Object.entries(nativeAppearance()).filter(([key,value])=>value!==savedNative[key]));
- if(shortcuts.some(select=>Object.hasOwn(changes,select.dataset.shortcut)))
-  for(const select of shortcuts)changes[select.dataset.shortcut]=state[select.dataset.shortcut];
+ if(shortcuts.some(button=>Object.hasOwn(changes,button.dataset.shortcut)))
+  for(const button of shortcuts)changes[button.dataset.shortcut]=state[button.dataset.shortcut];
  const result=await operation('appearance',{changes},t('正在保存外观设置…'));if(result){setSnapshot(result,true);toast(t('设置已保存，正在运行的加载项会自动同步。'));}
 });
 $('oot-apply-hosts').addEventListener('click',async()=>{const hosts=[...root.querySelectorAll('[data-enabled-host]:checked')].map(input=>input.dataset.enabledHost);const result=await operation('hosts',{hosts},t('正在保存启用状态…'));if(result){setSnapshot(result);toast(t('已保存，下次启动对应 Office 应用时生效。'));}});
@@ -241,7 +276,7 @@ try{
 void initialize();
 window.addEventListener('focus',async()=>{if(!snapshot||busy)return;try{
  const value=await invoke('service',{action:'state',request:{}});
- const themeChanged=value.systemThemes?.officeDark!==snapshot.systemThemes?.officeDark||value.systemThemes?.windowsDark!==snapshot.systemThemes?.windowsDark;
+ const themeChanged=value.systemThemes?.officeDark!==snapshot.systemThemes?.officeDark||value.systemThemes?.windowsDark!==snapshot.systemThemes?.windowsDark||value.systemThemes?.officeDarkGray!==snapshot.systemThemes?.officeDarkGray;
  if(value.language.mode!==snapshot.language.mode||value.language.locale!==snapshot.language.locale||themeChanged||value.appearance?.centerThemeMode!==snapshot.appearance?.centerThemeMode){setSnapshot(value);if(themeChanged)renderPreview();}
 }catch{}});
 setInterval(async()=>{if(!waitingUpdate||busy)return;try{const current=await invoke('service',{action:'state',request:{}});snapshot=current;if(!current.officeRunning)await installUpdate();}catch(error){toast(String(error),true);}},15000);

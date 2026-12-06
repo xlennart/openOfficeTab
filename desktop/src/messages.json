@@ -365,5 +365,16 @@
   "切换到上一个标签": "Switch to previous tab",
   "显示或隐藏标签栏": "Show or hide tab bar",
   "未设置": "Unassigned",
-  "快捷键不能重复。": "Tab shortcuts must be distinct."
+  "快捷键不能重复。": "Tab shortcuts must be distinct.",
+  "独立标签栏配色": "Separate panel colors",
+  "白栏灰签": "White bar, gray active tab",
+  "灰栏白签": "Gray bar, white active tab",
+  "按下组合键…": "Press a key combination…",
+  "快捷键不受支持。": "Unsupported tab shortcut.",
+  "上一页键": "Page Up",
+  "下一页键": "Page Down",
+  "Home": "Home",
+  "End": "End",
+  "Shift": "Shift",
+  "清除": "Clear"
 }

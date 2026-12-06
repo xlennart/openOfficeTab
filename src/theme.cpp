@@ -6,6 +6,11 @@ COLORREF Session::surroundColor()const{
     if(darkMode()&&settings.themeMode==0&&officeTheme==3)return RGB(68,68,68);
     return tabcolor::surround(darkMode());
 }
+COLORREF Session::barBackground()const{
+    const bool dark=darkMode(),blended=settings.barStyle==1;
+    if((dark&&blended)||(!blended&&settings.grayPanel&&(dark||!settings.customBarColor)))return surroundColor();
+    return tabcolor::background(dark,blended,settings.barColor,settings.customBarColor);
+}
 bool Session::pollTheme(bool force){
     auto now=GetTickCount64();if(!force&&now-lastThemePoll<500)return false;lastThemePoll=now;
     auto previous=darkMode();auto surface=surroundColor();officeTheme=officetheme::office();systemDark=officetheme::windowsDark();

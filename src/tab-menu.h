@@ -343,7 +343,8 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
 
     HMENU appearance = menu.submenu(settingsMenu, 101, tr(L"标签外观"), Glyph::move);
     add(appearance, 23, L"融入应用背景（浅灰开口标签）", Glyph::none, settings.barStyle == 1);
-    add(appearance, 24, L"独立标签栏（白色圆角面板）", Glyph::none, settings.barStyle == 0);
+    add(appearance, 24, L"独立标签栏（白色圆角面板）", Glyph::none, settings.barStyle == 0 && !settings.grayPanel);
+    add(appearance, 27, L"独立标签栏（灰色背景）", Glyph::none, settings.barStyle == 0 && settings.grayPanel);
     menu.separator(appearance);
     add(appearance, 21, L"强调线：顶部", Glyph::none, settings.accentPosition == 1);
     add(appearance, 20, L"强调线：底部", Glyph::none, settings.accentPosition == 0);

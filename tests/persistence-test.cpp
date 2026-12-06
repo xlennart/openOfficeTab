@@ -1,6 +1,7 @@
 #include "../src/model.h"
 #include "../src/tab-color.h"
 #include "../src/theme.h"
+#include "../src/tab-shortcut.h"
 #include <cassert>
 #include <iostream>
 
@@ -41,6 +42,15 @@ int wmain(int argc,wchar_t** argv){
     a.barStyle=0;assert(saved(a));b.barColor=RGB(18,171,205);b.customBarColor=true;assert(saved(b));
     Settings merged;merged.root=root;assert(merged.load()&&merged.barStyle==0&&merged.barColor==RGB(18,171,205));
     assert(a.synchronize()&&a.barColor==RGB(18,171,205));assert(b.synchronize()&&b.barStyle==0);
+    assert(!a.grayPanel&&!b.grayPanel&&a.shortcutNext==0);
+    constexpr auto next=tabshortcut::encode(VK_TAB,tabshortcut::control);
+    static_assert(next==0x109&&tabshortcut::encode(VK_F4,7)==4);
+    static_assert(tabshortcut::encode(VK_F4,tabshortcut::alt)==0);
+    static_assert(tabshortcut::encode('A',tabshortcut::shift)==0);
+    a.grayPanel=true;a.shortcutNext=next;a.shortcutPrevious=9;assert(saved(a));
+    assert(b.synchronize()&&b.grayPanel&&b.shortcutNext==next&&b.shortcutPrevious==9);
+    assert(store.update(L"settings.ini",[](storage::Ini& ini){ini[L"openOfficetab"][L"shortcutToggle"]=L"1912";})); // Legacy 9, encoded as a chord.
+    assert(merged.load()&&merged.grayPanel&&merged.shortcutNext==next&&merged.shortcutPrevious==9&&merged.shortcutToggle==0);
     a.tabWidth=180;assert(saved(a));b.dark=true;assert(saved(b));assert(merged.synchronize()&&merged.tabWidth==180&&merged.dark);
     a.themeMode=3;a.frameCloseAction=2;assert(saved(a));assert(b.synchronize()&&b.themeMode==3&&b.frameCloseAction==2);
     assert(!officetheme::dark(0,0,true)&&!officetheme::dark(0,5,true));

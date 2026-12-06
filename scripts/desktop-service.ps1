@@ -22,6 +22,17 @@ function Read-OotThemeValue([string]$Path,[string]$Name) {
     try{return Get-ItemPropertyValue -LiteralPath $Path -Name $Name -ErrorAction Stop}
     catch{return $null}
 }
+function ConvertTo-OotShortcut([int]$Value) {
+    if($Value -ge 2 -and $Value -le 12){return $Value}
+    if($Value -lt 0x100 -or $Value -gt 0x7ff){return 0}
+    $key=$Value -band 0xff
+    $modifiers=$Value -shr 8
+    if(-not ($modifiers -band 3)){return 0}
+    if($modifiers -eq 7 -and $key -ge 0x71 -and $key -le 0x7b){return ($key - 0x6f)}
+    if(($modifiers -band 2) -and $key -in @(0x09,0x73)){return 0}
+    if($key -in (0x41..0x5a) -or $key -in (0x30..0x39) -or $key -in (0x70..0x7b) -or $key -in (0x21..0x28) -or $key -eq 0x09){return $Value}
+    return 0
+}
 function Get-OotState {
     $data=[OpenOfficeTab.Desktop.Api]::Read($script:DataRoot) | ConvertFrom-Json
     $native=$data.openOfficetab
@@ -33,12 +44,17 @@ function Get-OotState {
     $lightApps=Read-OotThemeValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme'
     $windowsDark=$lightApps -eq 0
     $officeDark=if($officeTheme -in @(3,4)){$true}elseif($officeTheme -in @(0,5)){$false}else{$windowsDark}
+    $next=ConvertTo-OotShortcut (Number 'shortcutNext' 0)
+    $previous=ConvertTo-OotShortcut (Number 'shortcutPrevious' 0)
+    $toggle=ConvertTo-OotShortcut (Number 'shortcutToggle' 0)
+    if($previous -eq $next){$previous=0}
+    if($toggle -eq $next -or $toggle -eq $previous){$toggle=0}
     return [ordered]@{
         version='0.3.1-beta.1';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
         centerInstalled=[bool]($center -and (Test-Path -LiteralPath $center -PathType Leaf))
         architecture=$architecture;compatible=[Environment]::Is64BitOperatingSystem -and $architecture -in @('x64','x86');officeRunning=if($TestRoot){$false}else{[OpenOfficeTab.Desktop.Api]::OfficeRunning()};hosts=$hosts
-        appearance=[ordered]@{themeMode=(Number 'themeMode' 0);barStyle=(Number 'barStyle' 1);tabWidth=(Number 'tabWidth' 120);widthMode=(Number 'widthMode' 2);wrapTabs=$native.wrapTabs -ne '0';maxTabRows=(Number 'maxTabRows' 4);autoHide=$native.autoHide -eq '1';doubleClose=$native.doubleClose -eq '1';group=$native.group -ne '0';position=(Number 'position' 1);frameCloseAction=(Number 'frameCloseAction' 0);boldActiveTab=$native.boldActiveTab -eq '1';centerThemeMode=(Number 'centerThemeMode' 0);shortcutNext=(Number 'shortcutNext' 0);shortcutPrevious=(Number 'shortcutPrevious' 0);shortcutToggle=(Number 'shortcutToggle' 0)}
-        systemThemes=[ordered]@{windowsDark=$windowsDark;officeDark=$officeDark}
+        appearance=[ordered]@{themeMode=(Number 'themeMode' 0);barStyle=(Number 'barStyle' 1);grayPanel=(Number 'grayPanel' 0) -eq 1;tabWidth=(Number 'tabWidth' 120);widthMode=(Number 'widthMode' 2);wrapTabs=$native.wrapTabs -ne '0';maxTabRows=(Number 'maxTabRows' 4);autoHide=$native.autoHide -eq '1';doubleClose=$native.doubleClose -eq '1';group=$native.group -ne '0';position=(Number 'position' 1);frameCloseAction=(Number 'frameCloseAction' 0);boldActiveTab=$native.boldActiveTab -eq '1';centerThemeMode=(Number 'centerThemeMode' 0);shortcutNext=$next;shortcutPrevious=$previous;shortcutToggle=$toggle}
+        systemThemes=[ordered]@{windowsDark=$windowsDark;officeDark=$officeDark;officeDarkGray=$officeTheme -eq 3}
         preferences=(Get-OotPreferences);language=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json)
     }
 }
@@ -96,19 +112,23 @@ public static class OotMixedForeground {
         'probe-routes' {if($TestRoot){throw 'Network probes are disabled with a test root.'};return ,@([OpenOfficeTab.Desktop.Api]::ProbeRoutes($script:DataRoot)|ConvertFrom-Json|ForEach-Object {foreach($route in $_){$route}})}
         'appearance' {
             $changes=@{}
+            $shortcutKeys=@('shortcutNext','shortcutPrevious','shortcutToggle')
             foreach($property in $Request.changes.PSObject.Properties){
                 $key=$property.Name;$value=$property.Value
-                if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
-                $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(1,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in @('shortcutNext','shortcutPrevious','shortcutToggle')}{@(0,12)} default{throw 'Unknown appearance preference.'}}
+                if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
+                $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(1,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in $shortcutKeys}{@(0,0x7ff)} default{throw 'Unknown appearance preference.'}}
                 if(($value -isnot [int] -and $value -isnot [long]) -or $value -lt $range[0] -or $value -gt $range[1]){throw 'Invalid appearance preference.'}
                 if($key -eq 'position' -and $value -notin @(1,3)){throw 'Invalid appearance preference.'}
+                if($key -in $shortcutKeys -and $value -ne 0){
+                    $value=ConvertTo-OotShortcut $value
+                    if(-not $value){throw 'Unsupported tab shortcut.'}
+                }
                 $changes[$key]=[string]$value
             }
-            $shortcutKeys=@('shortcutNext','shortcutPrevious','shortcutToggle')
             $submitted=@($shortcutKeys|Where-Object {$changes.ContainsKey($_)})
             if($submitted.Count){
                 $assigned=@($submitted|ForEach-Object {[int]$changes[$_]}|Where-Object {$_ -ne 0})
-                if($submitted.Count -ne 3 -or 1 -in $assigned -or @($assigned|Sort-Object -Unique).Count -ne $assigned.Count){
+                if($submitted.Count -ne 3 -or @($assigned|Sort-Object -Unique).Count -ne $assigned.Count){
                     throw 'Tab shortcuts must be distinct.'
                 }
             }

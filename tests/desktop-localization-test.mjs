@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {t,setLocale,resolveLanguage,errorText} from '../desktop/src/localization.js';
+import {captureShortcut,shortcutLabel} from '../desktop/src/tab-shortcut.js';
 
 for(const [mode,system,expected] of [[0,'zh-CN','zh-CN'],[0,'zh-TW','zh-CN'],[0,'en-GB','en'],[0,'de-DE','en'],[1,'en-US','zh-CN'],[2,'zh-CN','en']])assert.equal(resolveLanguage(mode,system),expected);
 setLocale('en');
@@ -25,6 +26,14 @@ assert.equal(resolveLanguage(0,'fr-CA'),'fr-FR');
 assert.equal(resolveLanguage(3,'zh-CN'),'fr-FR');
 setLocale('fr-FR');
 assert.equal(t('管理中心主题'),'Thème du centre de gestion');
+const chord=(keyCode,modifiers={})=>captureShortcut({keyCode,ctrlKey:true,getModifierState:()=>false,...modifiers});
+assert.equal(chord(0x09),0x109);
+assert.equal(chord(0x78,{altKey:true,shiftKey:true}),9);
+assert.equal(chord(0x73,{ctrlKey:false,altKey:true}),0);
+assert.equal(chord(0x41,{altKey:true,getModifierState:()=>true}),0);
+assert.equal(chord(0x41,{ctrlKey:false,shiftKey:true}),0);
+assert.equal(shortcutLabel(9,t),'Ctrl+Alt+Maj+F9');
+assert.equal(shortcutLabel(chord(0x21),t),'Ctrl+Page préc.');
 assert.match(errorText('Tab shortcuts must be distinct. (0x80004005)'),/^Attribuez un raccourci.*0x80004005/);
 assert.deepEqual(Object.keys(french).sort(),Object.keys(messages).sort());
 for(const [key,value] of Object.entries(french)){
@@ -39,7 +48,7 @@ for(const name of ['README.md','docs/installation.en.md']){
  const text=await readFile(new URL('../'+name,import.meta.url),'utf8');
  assert(!/\p{Script=Han}/u.test(text.replace(/\]\([^\n)]*\)/g,']').replaceAll('简体中文','')),`Chinese interface labels in English documentation: ${name}`);
 }
-for(const name of ['center.js','guide.js','index.html','update.js','update.html']){
+for(const name of ['center.js','guide.js','tab-shortcut.js','index.html','update.js','update.html']){
  const source=await readFile(new URL('../desktop/src/'+name,import.meta.url),'utf8');
  const strings=name.endsWith('.js')?[...source.matchAll(/'([^'\n]*[\p{Script=Han}][^'\n]*)'/gu)].map(m=>m[1]):[...source.matchAll(/>([^<>]*[\p{Script=Han}][^<>]*)</gu)].map(m=>m[1].trim()).concat([...source.matchAll(/(?:alt|title|aria-label)="([^"]*[\p{Script=Han}][^"]*)"/gu)].map(m=>m[1]));
  for(const text of strings)assert(Object.hasOwn(messages,text),`Missing desktop translation: ${text}`);

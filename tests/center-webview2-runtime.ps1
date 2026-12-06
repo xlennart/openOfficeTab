@@ -1,4 +1,4 @@
-﻿param([string]$PlaywrightModule,[string]$NodeExecutable='node',[string]$JobId=([guid]::NewGuid().ToString('N')))
+﻿param([string]$PlaywrightModule,[string]$NodeExecutable='node',[switch]$UseBuiltCandidate,[string]$JobId=([guid]::NewGuid().ToString('N')))
 $ErrorActionPreference='Stop'
 if($JobId -notmatch '^[a-f0-9]{32}$'){throw 'Invalid runtime job identity.'}
 $root=Split-Path $PSScriptRoot -Parent
@@ -28,8 +28,9 @@ $app=$null;$driver=$null;$awake=0;$original=$null
 try{
  if($record.sessionId -eq 0 -or $record.desktop -ne 'Default'){throw 'BLOCKED: unlock the interactive desktop first.'}
  if(Get-Process openOfficetab.Center -ErrorAction SilentlyContinue){throw 'BLOCKED: existing management center preserved.'}
- $center=(Get-ItemProperty HKCU:\Software\openOfficetab).CenterPath
  $expected=Join-Path $root 'app/openOfficetab.Center.exe';if(-not(Test-Path $expected)){$expected=Join-Path $root 'dist/desktop/openOfficetab.Center.exe'}
+ $center=if($UseBuiltCandidate){$expected}else{(Get-ItemProperty HKCU:\Software\openOfficetab).CenterPath}
+ $record.usedBuiltCandidate=[bool]$UseBuiltCandidate
  $record.exeSha256=(Get-FileHash $center).Hash;if($record.exeSha256 -ne (Get-FileHash $expected).Hash){throw 'Installed center does not match this candidate.'}
  $record.officeArchitecture=[OpenOfficeTab.Desktop.Api]::OfficeArchitecture()
  $record.dllHashes=@(foreach($architecture in 'x64','x86'){@{architecture=$architecture;sha256=(Get-FileHash (Join-Path $root "dist/$architecture/openOfficetab.dll")).Hash}})
@@ -74,7 +75,7 @@ try{
 }catch{$record.status=if([string]$_ -like '*BLOCKED:*'){'blocked'}else{'failed'};$record.error=[string]$_;throw}
 finally{
  if($driver -and -not $driver.HasExited){$driver.Kill();$driver.WaitForExit()}
- if($originalAppearance){try{[void](Invoke-OotDesktopAction appearance ([pscustomobject]@{changes=[pscustomobject]@{wrapTabs=$originalAppearance.wrapTabs;maxTabRows=$originalAppearance.maxTabRows;boldActiveTab=$originalAppearance.boldActiveTab;centerThemeMode=$originalAppearance.centerThemeMode;shortcutNext=$originalAppearance.shortcutNext;shortcutPrevious=$originalAppearance.shortcutPrevious;shortcutToggle=$originalAppearance.shortcutToggle}}))}catch{$record.status='failed';$record.cleanupError=[string]$_}}
+ if($originalAppearance){try{[void](Invoke-OotDesktopAction appearance ([pscustomobject]@{changes=[pscustomobject]@{themeMode=$originalAppearance.themeMode;barStyle=$originalAppearance.barStyle;grayPanel=$originalAppearance.grayPanel;wrapTabs=$originalAppearance.wrapTabs;maxTabRows=$originalAppearance.maxTabRows;boldActiveTab=$originalAppearance.boldActiveTab;centerThemeMode=$originalAppearance.centerThemeMode;shortcutNext=$originalAppearance.shortcutNext;shortcutPrevious=$originalAppearance.shortcutPrevious;shortcutToggle=$originalAppearance.shortcutToggle}}))}catch{$record.status='failed';$record.cleanupError=[string]$_}}
  if($original){try{[void](Invoke-OotDesktopAction preferences $original);[void](Invoke-OotDesktopAction language @{mode=[int]$originalLanguage});$record.preferencesRestored=$true}catch{$record.status='failed';$record.cleanupError=[string]$_}}
  if($app -and -not $app.HasExited){if(-not $app.CloseMainWindow() -or -not $app.WaitForExit(30000)){$record.status='failed';$record.cleanupError='Owned center did not exit normally.'}}
  $profile=Join-Path $jobRoot 'webview-profile'

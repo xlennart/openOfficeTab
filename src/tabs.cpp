@@ -201,10 +201,10 @@ void Tabs::paint(HDC target,RECT rc){
     HDC d=CreateCompatibleDC(target);HBITMAP bmp=CreateCompatibleBitmap(target,width,height);auto oldBmp=SelectObject(d,bmp);
     bool dark=session&&session->darkMode();bool contrast=false;HIGHCONTRASTW hc{sizeof(hc)};if(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0))contrast=(hc.dwFlags&HCF_HIGHCONTRASTON)!=0;
     bool blended=session&&session->settings.barStyle==1,towardTop=session&&session->settings.position==3;
-    COLORREF lightBackground=session?session->settings.barColor:tabcolor::defaultBackground();
-    COLORREF bg=tabcolor::background(dark,blended,lightBackground,session&&session->settings.customBarColor);
-    if(dark&&blended&&session)bg=session->surroundColor();
+    bool grayPanel=session&&!blended&&session->settings.grayPanel;
+    COLORREF bg=session?session->barBackground():RGB(255,255,255);
     COLORREF fg=dark?RGB(235,235,235):RGB(50,50,50),selected=blended?(dark?RGB(50,50,50):RGB(255,255,255)):(dark?RGB(58,58,58):RGB(237,237,237)),accent=dark?RGB(112,166,242):RGB(35,91,180);
+    if(grayPanel)selected=dark?RGB(82,82,82):RGB(255,255,255);
     COLORREF border=dark?RGB(80,80,80):RGB(213,213,213);
     if(session&&session->host==Host::Excel)accent=dark?RGB(91,190,137):RGB(16,124,65);
     if(session&&session->host==Host::PowerPoint)accent=dark?RGB(240,141,107):RGB(196,59,28);
@@ -214,7 +214,7 @@ void Tabs::paint(HDC target,RECT rc){
     RECT local{0,0,width,height};fill(d,local,contrast?bg:(session?session->surroundColor():tabcolor::surround(dark)));SetBkMode(d,TRANSPARENT);
     int panelInset=dark&&blended?0:MulDiv(8,scale,96),panelRadius=dark&&blended?0:MulDiv(16,scale,96);
     int outerY=dark&&blended?0:MulDiv(1,scale,96);RECT panel{panelInset,outerY,width-panelInset,height-outerY};
-    if(!blended){
+    if(!blended&&!grayPanel){
         RECT shadow=panel;shadow.top+=MulDiv(1,scale,96);shadow.bottom+=MulDiv(1,scale,96);
         rounded(d,shadow,panelRadius,dark?RGB(24,24,24):RGB(218,216,214),bg);
         rounded(d,panel,panelRadius,bg,bg);
@@ -255,7 +255,8 @@ void Tabs::paint(HDC target,RECT rc){
             bool active=v->id==selectedId;
             if(active)++paintedActive;else if(v->id==hover)++paintedHover;
             if(blended&&active){if(towardTop)r.top=std::max<int>(panel.top,rowTop);else r.bottom=rowBottom;}
-            COLORREF tabColor=active?selected:(v->id==hover?(dark?RGB(49,49,49):RGB(238,238,238)):bg);
+            COLORREF hoverColor=grayPanel?(dark?RGB(73,73,73):RGB(246,246,246)):(dark?RGB(49,49,49):RGB(238,238,238));
+            COLORREF tabColor=active?selected:(v->id==hover&&!contrast?hoverColor:bg);
             if(blended&&active)openTab(d,r,MulDiv(8,scale,96),tabColor,border,towardTop);
             else rounded(d,r,MulDiv(16,scale,96),tabColor,border,active);
             if(active&&session->settings.accentPosition!=2){int thick=std::max(2,MulDiv(2,scale,96));int y=session->settings.accentPosition==1?r.top+MulDiv(1,scale,96):r.bottom-thick-MulDiv(1,scale,96);RECT line{r.left+pad,y,r.right-pad,y+thick};HBRUSH b=CreateSolidBrush(accent);auto ob=SelectObject(d,b);auto op=SelectObject(d,GetStockObject(NULL_PEN));RoundRect(d,line.left,line.top,line.right,line.bottom,thick,thick);SelectObject(d,ob);SelectObject(d,op);DeleteObject(b);}

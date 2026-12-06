@@ -39,6 +39,15 @@ int main(){
         assert(GetPixel(dc,711,1)==RGB(237,235,233));
         assert(GetPixel(dc,500,3)==(style?RGB(240,240,240):RGB(255,255,255)));
     }
+    session->settings.barStyle=0;session->settings.grayPanel=true;session->settings.accentPosition=1;
+    session->settings.themeMode=1;paint();
+    assert(GetPixel(dc,500,20)==GetPixel(dc,0,20));
+    assert(GetPixel(dc,500,20)==RGB(237,235,233)&&GetPixel(dc,80,25)==RGB(255,255,255));
+    assert(countAccent(0,10)>50);
+    session->settings.themeMode=2;paint();
+    assert(GetPixel(dc,500,20)==GetPixel(dc,0,20));
+    assert(GetPixel(dc,500,20)==RGB(38,38,38)&&GetPixel(dc,80,25)==RGB(82,82,82));
+    session->settings.themeMode=1;session->settings.grayPanel=false;
     COLORREF custom=0;assert(tabcolor::parse(L"#F0F0F0",custom)&&custom==RGB(240,240,240));
     assert(tabcolor::parse(L"12aBcD",custom)&&custom==RGB(18,171,205)&&tabcolor::format(custom)==L"#12ABCD");
     for(auto invalid:{L"",L"#FFF",L"#0000000",L"FFGG00",L"#FFFFFF ",L"0x123456"})assert(!tabcolor::parse(invalid,custom));

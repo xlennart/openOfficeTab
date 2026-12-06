@@ -5,8 +5,14 @@ html[data-center-theme=dark],html[data-center-theme=dark] body{background:#171a2
 #oot-design[data-center-theme=dark]{color-scheme:dark}
 #oot-design .o-sample[data-style=panel][data-theme=light]{--p-bg:#fff;--p-selected:#ededed}
 #oot-design .o-sample[data-style=panel][data-theme=dark]{--p-bg:#272727;--p-selected:#3a3a3a}
+#oot-design .o-sample[data-style=panel][data-gray-panel=true][data-theme=light]{--p-bg:#edebe9;--p-selected:#fff}
+#oot-design .o-sample[data-style=panel][data-gray-panel=true][data-theme=dark]{--p-bg:#262626;--p-selected:#525252}
+#oot-design .o-sample[data-style=panel][data-gray-panel=true][data-theme=dark][data-office-gray=true]{--p-bg:#444}
 #oot-design .o-sample[data-style=panel] .o-file-tab[aria-selected=true],
 #oot-design .o-sample[data-style=panel] [data-guide-tab][aria-pressed=true]{background:var(--p-selected,var(--p-page))}
+#oot-design .o-shortcut-field{display:flex;flex-wrap:wrap;gap:6px}
+#oot-design .o-shortcut-field [data-shortcut]{flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}
+#oot-design .o-shortcut-field [aria-pressed=true]{outline:2px solid var(--o-blue);outline-offset:1px}
 #oot-design .o-sample[data-bold=true] .o-file-tab[aria-selected=true]{font-weight:700}
 #oot-design #oot-page-appearance .o-segment button{white-space:normal;overflow-wrap:anywhere}
 #oot-design .o-toolbar{padding-right:0;-webkit-user-select:none;user-select:none}

@@ -73,7 +73,9 @@ Assert ([OpenOfficeTab.Desktop.Api]::ResolveLanguage(0,'de-DE') -eq 'en') 'Other
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('Tab shortcuts must be distinct.','fr-FR',-1) -match '^Attribuez un raccourci') 'French localized shortcut error'
 $appearance=Invoke-OotDesktopAction appearance ('{"changes":{"centerThemeMode":2,"boldActiveTab":true,"shortcutNext":9,"shortcutPrevious":8,"shortcutToggle":0}}'|ConvertFrom-Json)
 Assert ($appearance.appearance.centerThemeMode -eq 2 -and $appearance.appearance.boldActiveTab -and $appearance.appearance.shortcutNext -eq 9 -and $appearance.appearance.shortcutPrevious -eq 8) 'Appearance and shortcut preferences persist together'
-foreach($json in @('{"changes":{"shortcutToggle":9}}','{"changes":{"shortcutNext":9,"shortcutPrevious":8,"shortcutToggle":9}}','{"changes":{"shortcutNext":1,"shortcutPrevious":8,"shortcutToggle":0}}')){
+$appearance=Invoke-OotDesktopAction appearance ('{"changes":{"barStyle":0,"grayPanel":true,"shortcutNext":265,"shortcutPrevious":1912,"shortcutToggle":1345}}'|ConvertFrom-Json)
+Assert ($appearance.appearance.barStyle -eq 0 -and $appearance.appearance.grayPanel -and $appearance.appearance.shortcutNext -eq 265 -and $appearance.appearance.shortcutPrevious -eq 9 -and $appearance.appearance.shortcutToggle -eq 1345) 'Panel selection, custom chords and canonical legacy shortcuts round trip'
+foreach($json in @('{"changes":{"shortcutToggle":9}}','{"changes":{"shortcutNext":9,"shortcutPrevious":8,"shortcutToggle":1912}}','{"changes":{"shortcutNext":1,"shortcutPrevious":8,"shortcutToggle":0}}','{"changes":{"grayPanel":false,"shortcutNext":627,"shortcutPrevious":8,"shortcutToggle":0}}','{"changes":{"shortcutNext":1089,"shortcutPrevious":8,"shortcutToggle":0}}')){
     $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
     $rejected=$false;try{[void](Invoke-OotDesktopAction appearance ($json|ConvertFrom-Json))}catch{$rejected=$true}
     Assert $rejected 'Incomplete, duplicate and invalid shortcut assignments are rejected'

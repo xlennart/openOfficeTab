@@ -22,7 +22,7 @@ let page,browser;
   const labels={
    en:{mode:'2',center:'Management center ',channel:['Stable','Beta'],sponsor:'Sponsor on Afdian',mixed:'Choose documents to group…',noOffice:/Open a document in the selected Office application/},
    'zh-CN':{mode:'1',center:'管理中心 ',channel:['正式版','Beta 版'],sponsor:'爱发电赞助',mixed:'选择文档分组…',noOffice:/请先打开所选 Office 应用的文档/},
-   'fr-FR':{mode:'3',center:'Centre de gestion ',channel:['Stable','Bêta'],sponsor:'Soutenir sur Afdian',mixed:'Choisir les documents à regrouper …',noOffice:/document.*Office/i}
+   'fr-FR':{mode:'3',center:'Centre de gestion ',channel:['Stable','Bêta'],sponsor:'Soutenir sur Afdian',mixed:'Choisir les documents à regrouper…',noOffice:/document.*Office/i}
   };
   for(const [language,copy] of Object.entries(labels)){
    report.phase=size+'-'+language;save();
@@ -81,8 +81,18 @@ let page,browser;
    report.overflowGeometry??=[];report.overflowGeometry.push({size,language,...overflowGeometry});save();
    await page.locator('#oot-page-appearance button[data-theme="light"]').click();
    await page.locator('#oot-page-appearance button[data-style="panel"]').click();
+   await page.locator('#oot-panel-color').selectOption('white');
    assert.equal(await page.locator('#oot-sample').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(255, 255, 255)');
    assert.equal(await page.locator('#oot-file-tabs [aria-selected="true"]').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(237, 237, 237)');
+   for(const selector of ['#oot-panel-color','#oot-shortcut-toggle','#oot-shortcut-toggle-clear']){
+    const control=page.locator(selector);
+    await control.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const fits=await control.evaluate(el=>{
+     const box=el.getBoundingClientRect();
+     return box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1&&el.contains(document.elementFromPoint((box.left+box.right)/2,(box.top+box.bottom)/2));
+    });
+    assert(fits,selector+' must fit and receive pointer input');
+   }
    await page.locator('#oot-cancel-appearance').click();
    await page.locator('.o-nav [data-route="updates"]').click();await idle();
   }
@@ -99,6 +109,10 @@ let page,browser;
  assert((await page.locator('[data-guide-name]').textContent()).startsWith('Excel'));
  await page.locator('[data-guide-next]').click();
  const originalAppearance=(await state()).appearance;
+ await page.locator('[data-guide-setting="barStyle"]').selectOption('0');
+ await page.locator('[data-guide-setting="grayPanel"]').selectOption('1');
+ await page.locator('[data-guide-setting="themeMode"]').selectOption('1');
+ assert.equal(await page.locator('[data-guide-sample]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 235, 233)');
  await page.locator('[data-guide-setting="wrapTabs"]').selectOption('0');
  assert(await page.locator('[data-guide-setting="maxTabRows"]').isDisabled());
  await page.locator('[data-guide-setting="wrapTabs"]').selectOption('1');
@@ -120,16 +134,30 @@ let page,browser;
  const appearance=(await state()).appearance;
  await page.locator('#oot-bold-active').setChecked(!appearance.boldActiveTab);
  await page.locator('#oot-center-theme').selectOption('2');
+ await page.locator('button[data-style="panel"]').click();
+ await page.locator('button[data-theme="light"]').click();
+ const sample=page.locator('#oot-sample');
+ const colors=()=>sample.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el.querySelector('[aria-selected=true]')).backgroundColor]);
+ await page.locator('#oot-panel-color').selectOption('white');
+ assert.deepEqual(await colors(),['rgb(255, 255, 255)','rgb(237, 237, 237)']);
+ await page.locator('#oot-panel-color').selectOption('gray');
+ assert.deepEqual(await colors(),['rgb(237, 235, 233)','rgb(255, 255, 255)']);
  // Reset in the form before assigning distinct keys, even with pre-existing shortcut settings.
- for(const selector of ['#oot-shortcut-next','#oot-shortcut-previous','#oot-shortcut-toggle'])await page.locator(selector).selectOption('0');
- await page.locator('#oot-shortcut-next').selectOption('9');
- assert(await page.locator('#oot-shortcut-previous option[value="9"]').isDisabled());
- await page.locator('#oot-shortcut-previous').selectOption('8');
- await page.locator('#oot-shortcut-toggle').selectOption('7');
+ for(const action of ['next','previous','toggle'])await page.locator('#oot-shortcut-'+action+'-clear').click();
+ const nextShortcut=page.locator('#oot-shortcut-next'),previousShortcut=page.locator('#oot-shortcut-previous');
+ await nextShortcut.click();await nextShortcut.press('Control+ArrowRight');
+ await previousShortcut.click();await previousShortcut.press('Control+ArrowRight');
+ assert.equal(await previousShortcut.getAttribute('aria-pressed'),'true','Duplicate shortcut must leave the recorder open');
+ assert(await page.locator('#oot-page-appearance .o-toast.is-error').isVisible());
+ await previousShortcut.press('Control+Shift+ArrowLeft');
+ const toggleShortcut=page.locator('#oot-shortcut-toggle');
+ await toggleShortcut.click();await toggleShortcut.press('Control+Alt+Shift+F7');
  await page.locator('#oot-apply-appearance').click();await idle();
  const custom=await state();
  assert.equal(custom.appearance.boldActiveTab,!appearance.boldActiveTab);
- assert.deepEqual([custom.appearance.shortcutNext,custom.appearance.shortcutPrevious,custom.appearance.shortcutToggle],[9,8,7]);
+ assert.deepEqual([custom.appearance.shortcutNext,custom.appearance.shortcutPrevious,custom.appearance.shortcutToggle],[0x127,0x525,7]);
+ assert.equal(custom.appearance.grayPanel,true);
+ assert.equal(custom.appearance.barStyle,0);
  assert.equal(custom.appearance.centerThemeMode,2);
  assert.equal(await page.locator('#oot-design').getAttribute('data-center-theme'),custom.systemThemes.officeDark?'dark':'light');
  report.newAppearanceSettingsPassed=true;

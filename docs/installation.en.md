@@ -6,6 +6,8 @@
 
 The 0.3.1 Beta adds **Français** to the shared language selector and recognizes French Windows display languages in **Follow Windows** mode. In **Appearance and interaction**, choose **Management center theme**, turn on **Bold the active tab title**, or assign commands for the previous tab, next tab, and tab bar visibility. To assign a shortcut, choose a different combination from Ctrl+Alt+Shift+F2 through F12 for each command and select **Apply settings**. See the [beta release notes](https://github.com/xlennart/openOfficeTab/blob/main/docs/release-notes-v0.3.1-beta.1.md).
 
+In builds with the shortcut recorder, select the current value for a command and press your combination. Use Ctrl or Alt, optionally with Shift, and a letter, digit, F1–F12, Tab, an arrow, Home, End, Page Up or Page Down. Select **Clear** to remove an assignment, then **Apply settings** to save. An assigned key can take precedence over an Office command, so choose a combination you do not already use. In **Tab style**, choose **Separate panel** to choose between **White bar, gray active tab** and **Gray bar, white active tab**.
+
 ## 0.3.0
 
 Version 0.3.0 is the stable release. Both update channels can offer this version to older clients. Save and exit all Office applications and the center before upgrading. The installer selects x86/x64 payloads by actual Office bitness. Try disposable document copies: **openOfficeTab Ribbon** or tab bar **… → Mixed Office group (experimental)…**, choose a document in another app, then add the third. The center's **Overview** page has the same entry.

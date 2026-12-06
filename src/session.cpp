@@ -61,7 +61,7 @@ LRESULT CALLBACK sessionProc(HWND w,UINT m,WPARAM a,LPARAM b){
     if(s&&m==FRAME_CLOSE){auto keep=s->shared_from_this();s->processFrameClose();return 0;}
     if(s&&m==NATIVE_CLOSE){auto keep=s->shared_from_this();s->nativeClose();return 0;}
     if(s&&m==TAB_SHORTCUT){
-        try{auto keep=s->shared_from_this();s->processTabShortcut(reinterpret_cast<HWND>(b),(UINT)a);}
+        try{auto keep=s->shared_from_this();s->processTabShortcut(reinterpret_cast<HWND>(b),(int)a);}
         catch(...){log(L"session.shortcut.exception",E_FAIL);}
         return 0;
     }
@@ -377,31 +377,28 @@ bool Session::excelEditing()const{
     for(auto& view:views)if(valid(view->hwnd))return excelinput::editing(view->hwnd);
     return false;
 }
-bool Session::queueTabShortcut(HWND root,UINT key,bool repeated){
+bool Session::queueTabShortcut(HWND root,int shortcut,bool repeated){
     if(stopped||executing||refreshing||frameDialogActive||windowFrameBusy()||!timer)return false;
-    int number=static_cast<int>(key)-VK_F1+1;
-    if(number<2||number>12)return false;
-    if(number!=settings.shortcutNext&&number!=settings.shortcutPrevious&&number!=settings.shortcutToggle)return false;
+    if(!shortcut||(shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious&&shortcut!=settings.shortcutToggle))return false;
     if(GetForegroundWindow()!=root||!IsWindowEnabled(root))return false;
     if(std::none_of(views.begin(),views.end(),[root](const auto& view){return !view->independent&&view->hwnd==root;}))return false;
     if(host==Host::Excel&&excelinput::mode(root)!=0)return false;
-    return repeated||PostMessageW(timer,TAB_SHORTCUT,key,reinterpret_cast<LPARAM>(root))!=FALSE;
+    return repeated||PostMessageW(timer,TAB_SHORTCUT,shortcut,reinterpret_cast<LPARAM>(root))!=FALSE;
 }
-void Session::processTabShortcut(HWND root,UINT key){
+void Session::processTabShortcut(HWND root,int shortcut){
     if(stopped||executing||refreshing||frameDialogActive||windowFrameBusy()||GetForegroundWindow()!=root||!valid(root)||!IsWindowEnabled(root))return;
     if(host==Host::Excel&&excelinput::mode(root)!=0)return;
-    int number=static_cast<int>(key)-VK_F1+1;
-    if(number<2||number>12)return;
+    if(!shortcut)return;
     auto selected=displayedTabId(root);
     if(!selected)return;
-    if(number==settings.shortcutToggle){toggleVisible();return;}
-    if(!showTabs(root)||(number!=settings.shortcutNext&&number!=settings.shortcutPrevious))return;
+    if(shortcut==settings.shortcutToggle){toggleVisible();return;}
+    if(!showTabs(root)||(shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious))return;
     auto tabs=tabViews(root);
     if(tabs.size()<2)return;
     auto current=std::find_if(tabs.begin(),tabs.end(),[selected](const auto& view){return view->id==selected;});
     if(current==tabs.end())return;
     size_t index=static_cast<size_t>(current-tabs.begin());
-    activate(tabs[(index+(number==settings.shortcutNext?1:tabs.size()-1))%tabs.size()]->id,root);
+    activate(tabs[(index+(shortcut==settings.shortcutNext?1:tabs.size()-1))%tabs.size()]->id,root);
 }
 void Session::activate(unsigned long long id,HWND owner){
     if(id&mixedoffice::remoteBit){if(mixed)mixed->request(*this,id,mixedoffice::Activate,owner);return;}
@@ -953,7 +950,8 @@ void Session::options(HWND owner,POINT pt){
     if(cmd==6||cmd==7){settings.position=cmd==6?1:3;changed();}if(cmd==8){restore();changed();}if(cmd==9)open();if(cmd==10)ShellExecuteW(owner,L"open",dataDir().c_str(),nullptr,nullptr,SW_SHOWNORMAL);
     if(cmd==12)widthDialog(GetAncestor(owner,GA_ROOT));if(cmd==13)showDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==14)exportDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==15)recover();if(cmd==16)create(true,owner);
     if(cmd>=20&&cmd<=22)setAppearance((int)cmd-20,settings.barStyle);
-    if(cmd==23||cmd==24)setAppearance(settings.accentPosition,cmd==23?1:0);
+    if(cmd==23)setAppearance(settings.accentPosition,1);
+    if(cmd==24||cmd==27){settings.grayPanel=cmd==27;setAppearance(settings.accentPosition,0);}
     if(cmd==25)colorDialog(GetAncestor(owner,GA_ROOT));if(cmd==26)setBarColor(L"");
     if(cmd>=30&&cmd<=33)setThemeMode((int)cmd-30);if(cmd>=40&&cmd<=42)setFrameCloseAction((int)cmd-40);
     if(cmd>=50&&cmd<=53)setLanguage((int)cmd-50);

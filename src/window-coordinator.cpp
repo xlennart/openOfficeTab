@@ -1,6 +1,7 @@
 #include "model.h"
 #include "window-layout.h"
 #include "frame-close-dialog.h"
+#include "tab-shortcut.h"
 #include <windowsx.h>
 
 namespace {
@@ -120,12 +121,21 @@ class WindowInputObserver {
         auto self=current;
         if(code==HC_ACTION&&remove==PM_REMOVE&&self){
             auto& message=*reinterpret_cast<MSG*>(data);
-            if((message.message==WM_KEYDOWN||message.message==WM_SYSKEYDOWN)&&message.wParam>=VK_F2&&message.wParam<=VK_F12
-                &&GetKeyState(VK_CONTROL)<0&&GetKeyState(VK_MENU)<0&&GetKeyState(VK_SHIFT)<0
+            if((message.message==WM_KEYDOWN||message.message==WM_SYSKEYDOWN)
                 &&GetKeyState(VK_LWIN)>=0&&GetKeyState(VK_RWIN)>=0){
-                auto root=self->root(message.hwnd);
-                if(root&&self->session->queueTabShortcut(root,(UINT)message.wParam,(message.lParam&(1L<<30))!=0))
-                    message.message=WM_NULL;
+                const bool control=GetKeyState(VK_CONTROL)<0;
+                const bool alt=GetKeyState(VK_MENU)<0;
+                const bool shift=GetKeyState(VK_SHIFT)<0;
+                // Windows synthesizes Ctrl with right Alt for AltGr text entry.
+                if(!(control&&alt&&GetKeyState(VK_RMENU)<0)){
+                    const int modifiers=(control?tabshortcut::control:0)|(alt?tabshortcut::alt:0)|(shift?tabshortcut::shift:0);
+                    const int shortcut=tabshortcut::encode(static_cast<UINT>(message.wParam),modifiers);
+                    if(shortcut){
+                        auto root=self->root(message.hwnd);
+                        if(root&&self->session->queueTabShortcut(root,shortcut,(message.lParam&(1L<<30))!=0))
+                            message.message=WM_NULL;
+                    }
+                }
             }
         }
         return CallNextHookEx(nullptr,code,remove,data);

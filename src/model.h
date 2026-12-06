@@ -36,12 +36,13 @@ struct Pane {unsigned long long viewId=0;Ptr<IDispatch> office;Ptr<ITabBinding> 
 struct Settings {
     bool visible=true,group=true,dark=false,autoHide=false,doubleClose=false,boldActiveTab=false;
     int themeMode=0,frameCloseAction=0,language=0; // Windows / Chinese / English / French
-    int shortcutNext=0,shortcutPrevious=0,shortcutToggle=0; // Ctrl+Alt+Shift+F2 to F12; 0 is disabled.
+    int shortcutNext=0,shortcutPrevious=0,shortcutToggle=0; // Encoded chords; 0 is disabled.
     int position=1; // msoCTPDockPositionTop
     int tabWidth=120,widthMode=2; // DIP; fixed, title, shrink
     bool wrapTabs=true;
     int maxTabRows=4; // Automatic wrapping is bounded to preserve the document area.
     int accentPosition=1,barStyle=1; // 0 bottom / 1 top / 2 none; 0 panel / 1 blended
+    bool grayPanel=false;
     COLORREF barColor=RGB(240,240,240);
     bool customBarColor=false;
     std::wstring root;
@@ -140,14 +141,14 @@ public:
     void align(const std::shared_ptr<View>& target,const std::shared_ptr<View>& source);
     void updateTaskbar();void restoreView(View&);
     void syncWindowObservers();void detachWindowObservers();void rootLayoutChanged(HWND root);
-    bool queueTabShortcut(HWND root,UINT key,bool repeated);
-    void processTabShortcut(HWND root,UINT key);
+    bool queueTabShortcut(HWND root,int shortcut,bool repeated);
+    void processTabShortcut(HWND root,int shortcut);
     void reconcileWindowSelection(const std::shared_ptr<View>& source,bool minimized);
     void requestWindowLayout(HWND root,bool commanded=false,bool minimize=false);void processWindowLayout();
     void beginWindowTransition(HWND root);void restoreWindowMasks();
     bool windowFrameBusy()const{return nativeFrameDepth!=0||sizingRoot!=nullptr;}
     bool queueFrameClose(HWND root);void processFrameClose();
-    bool darkMode()const;COLORREF surroundColor()const;bool pollTheme(bool force=false);bool setThemeMode(int mode);bool setFrameCloseAction(int action);
+    bool darkMode()const;COLORREF surroundColor()const;COLORREF barBackground()const;bool pollTheme(bool force=false);bool setThemeMode(int mode);bool setFrameCloseAction(int action);
     int language()const{return i18n::resolve(settings.language);}
     const wchar_t* tr(const wchar_t* key)const{return i18n::text(language(),key);}
     bool setLanguage(int mode);void refreshLanguage();
