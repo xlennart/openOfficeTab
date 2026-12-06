@@ -13,7 +13,7 @@ Free · Open source · Native C++ · Windows desktop Office
 [![Build](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml/badge.svg)](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/xlennart/openOfficetab)](https://github.com/xlennart/openOfficeTab/releases/latest)
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md) ⋅ [Français](README.fr.md)
 
 **Stable: [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0).** Automatic multirow tabs, a setup guide and in-window mixed Office groups (experimental). See the [release notes](docs/release-notes-v0.3.0.md), [mixed-group guide](docs/mixed-office-groups.md) and [validation record](docs/validation-v0.3.0.md).
 
