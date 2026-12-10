@@ -1,3 +1,4 @@
+#include <cmath>
 #include "tabs.h"
 #include "layout.h"
 #include "window-layout.h"
@@ -27,7 +28,7 @@ void Tabs::destroy(){
     Unmount();if(oleHwnd&&IsWindow(oleHwnd))DestroyWindow(oleHwnd);oleHwnd=nullptr;tooltip=nullptr;
 }
 bool Tabs::Mount(HWND frame){
-    if(!frame){compactFrame=nullptr;if(hwnd)ShowWindow(hwnd,SW_HIDE);if(seamWindow)ShowWindow(seamWindow,SW_HIDE);return true;}
+    if(!frame){restoreChrome();compactFrame=nullptr;if(hwnd)ShowWindow(hwnd,SW_HIDE);if(seamWindow)ShowWindow(seamWindow,SW_HIDE);return true;}
     if(!windowlayout::reserveFrame(frame,oleHwnd,hostWindow,frame==compactFrame))return false;
     RECT reserved{};if(!GetWindowRect(frame,&reserved)||reserved.right<=reserved.left||reserved.bottom<=reserved.top)return false;
     if(compactFrame==frame){layout();return true;}
@@ -46,20 +47,65 @@ bool Tabs::Mount(HWND frame){
     layout();ShowWindow(hwnd,session&&session->showTabs(hostWindow)?SW_SHOWNOACTIVATE:SW_HIDE);return true;
 }
 void Tabs::Unmount(){
+    restoreChrome();
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
     compactFrame=nullptr;
     if(seamWindow&&IsWindow(seamWindow)){SetWindowLongPtrW(seamWindow,GWLP_USERDATA,0);DestroyWindow(seamWindow);}seamWindow=nullptr;
     if(tooltip)DestroyWindow(tooltip);tooltip=nullptr;if(hwnd&&IsWindow(hwnd))DestroyWindow(hwnd);hwnd=nullptr;
 }
+// Office draws the ribbon's drop shadow (a "DropShadow" window) under the whole top dock, i.e. under our bar.
+// For a top bar we want it at the ribbon's bottom edge instead. No timer and no polling: we subclass that window and correct
+// the position it is being given (WM_WINDOWPOSCHANGING), so Office never has to be "fought" after the fact.
+bool Tabs::shadowTarget(int& top){
+    if(!hwnd||!IsWindow(hwnd)||!IsWindowVisible(hwnd)||!session||session->settings.position!=1||!hostWindow||!IsWindow(hostWindow))return false;
+    RECT bar{};if(!GetWindowRect(hwnd,&bar))return false;MapWindowPoints(nullptr,hostWindow,(POINT*)&bar,2);top=bar.top;return true;
+}
+LRESULT CALLBACK Tabs::shadowProc(HWND w,UINT m,WPARAM a,LPARAM b,UINT_PTR id,DWORD_PTR data){ // a is forwarded below
+    auto self=(Tabs*)data;
+    if(m==WM_NCDESTROY){RemoveWindowSubclass(w,shadowProc,id);if(self&&self->chromeShadow==w){self->chromeShadow=nullptr;self->chromeShadowHome=0;}}
+    else if(m==WM_WINDOWPOSCHANGING&&self&&b){
+        auto pos=(WINDOWPOS*)b;int top=0;
+        if(!(pos->flags&SWP_NOMOVE)&&self->shadowTarget(top))pos->y=top;
+    }
+    return DefSubclassProc(w,m,a,b);
+}
+void Tabs::arrangeChrome(){
+    int top=0;
+    if(!shadowTarget(top)){restoreChrome();return;}
+    if(!chromeShadow||!IsWindow(chromeShadow)){
+        chromeShadow=FindWindowExW(hostWindow,nullptr,L"DropShadow",nullptr);chromeShadowHome=0;
+        if(chromeShadow&&!SetWindowSubclass(chromeShadow,shadowProc,0x4F53,(DWORD_PTR)this))chromeShadow=nullptr;
+    }
+    if(!chromeShadow)return;
+    RECT shadow{};GetWindowRect(chromeShadow,&shadow);MapWindowPoints(nullptr,hostWindow,(POINT*)&shadow,2);
+    if(!chromeShadowHome)chromeShadowHome=shadow.top;
+    bool onTop=::GetWindow(hostWindow,GW_CHILD)==chromeShadow;
+    if(shadow.top!=top||!onTop)SetWindowPos(chromeShadow,onTop?nullptr:HWND_TOP,shadow.left,top,0,0,SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|(onTop?SWP_NOZORDER:0));
+}
+void Tabs::restoreChrome(){
+    HWND shadow=chromeShadow;chromeShadow=nullptr;
+    if(shadow&&IsWindow(shadow)){
+        RemoveWindowSubclass(shadow,shadowProc,0x4F53);
+        if(chromeShadowHome&&hostWindow&&IsWindow(hostWindow)){
+            RECT r{};GetWindowRect(shadow,&r);MapWindowPoints(nullptr,hostWindow,(POINT*)&r,2);
+            SetWindowPos(shadow,nullptr,r.left,chromeShadowHome,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
+        }
+    }
+    chromeShadowHome=0;
+}
 void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
-    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)){if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
+    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)){restoreChrome();if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
     layingOut=true;
     auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));RECT r{},current{};GetWindowRect(compactFrame,&r);MapWindowPoints(nullptr,hostWindow,(POINT*)&r,2);GetWindowRect(hwnd,&current);MapWindowPoints(nullptr,hostWindow,(POINT*)&current,2);
     if(!EqualRect(&r,&current))SetWindowPos(hwnd,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE);
-    else if(::GetWindow(hostWindow,GW_CHILD)!=hwnd&&::GetWindow(hostWindow,GW_CHILD)!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    else{ // the bar must stay above Office's dock; the ribbon shadow alone may sit above it (arrangeChrome puts it back there)
+        HWND first=::GetWindow(hostWindow,GW_CHILD),top=(chromeShadow&&first==chromeShadow)?::GetWindow(first,GW_HWNDNEXT):first;
+        if(top!=hwnd&&top!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    }
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
     layoutSeam();
     if(context)SetThreadDpiAwarenessContext(context);
+    arrangeChrome();
     layingOut=false;
 }}
 void Tabs::layoutSeam(){
@@ -203,11 +249,11 @@ void Tabs::paint(HDC target,RECT rc){
     bool blended=session&&session->settings.barStyle==1,towardTop=session&&session->settings.position==3;
     bool grayPanel=session&&!blended&&session->settings.grayPanel;
     COLORREF bg=session?session->barBackground():RGB(255,255,255);
-    COLORREF fg=dark?RGB(235,235,235):RGB(50,50,50),selected=blended?(dark?RGB(50,50,50):RGB(255,255,255)):(dark?RGB(58,58,58):RGB(237,237,237)),accent=dark?RGB(112,166,242):RGB(35,91,180);
+    COLORREF fg=dark?RGB(235,235,235):RGB(50,50,50),selected=blended?(dark?RGB(50,50,50):RGB(255,255,255)):(dark?RGB(58,58,58):RGB(237,237,237)),accent=dark?RGB(130,171,241):RGB(22,81,170);
     if(grayPanel)selected=dark?RGB(82,82,82):RGB(255,255,255);
     COLORREF border=dark?RGB(80,80,80):RGB(213,213,213);
-    if(session&&session->host==Host::Excel)accent=dark?RGB(91,190,137):RGB(16,124,65);
-    if(session&&session->host==Host::PowerPoint)accent=dark?RGB(240,141,107):RGB(196,59,28);
+    if(session&&session->host==Host::Excel)accent=dark?RGB(96,189,130):RGB(15,112,59);
+    if(session&&session->host==Host::PowerPoint)accent=dark?RGB(225,150,109):RGB(177,55,25);
     if(!dark)fg=tabcolor::foreground(bg);
     if(contrast){bg=GetSysColor(COLOR_WINDOW);fg=GetSysColor(COLOR_WINDOWTEXT);selected=GetSysColor(COLOR_HIGHLIGHT);accent=GetSysColor(COLOR_HIGHLIGHTTEXT);border=fg;}
     int scale=dpi(hwnd),pad=MulDiv(8,scale,96),button=MulDiv(30,scale,96),tabH=height;
@@ -259,7 +305,18 @@ void Tabs::paint(HDC target,RECT rc){
             COLORREF tabColor=active?selected:(v->id==hover&&!contrast?hoverColor:bg);
             if(blended&&active)openTab(d,r,MulDiv(8,scale,96),tabColor,border,towardTop);
             else rounded(d,r,MulDiv(16,scale,96),tabColor,border,active);
-            if(active&&session->settings.accentPosition!=2){int thick=std::max(2,MulDiv(2,scale,96));int y=session->settings.accentPosition==1?r.top+MulDiv(1,scale,96):r.bottom-thick-MulDiv(1,scale,96);RECT line{r.left+pad,y,r.right-pad,y+thick};HBRUSH b=CreateSolidBrush(accent);auto ob=SelectObject(d,b);auto op=SelectObject(d,GetStockObject(NULL_PEN));RoundRect(d,line.left,line.top,line.right,line.bottom,thick,thick);SelectObject(d,ob);SelectObject(d,op);DeleteObject(b);}
+            POINT accentCursor{};GetCursorPos(&accentCursor);ScreenToClient(NativeWindow(),&accentCursor);
+            bool accentOver=session->settings.accentHover&&!contrast&&v->id==hover&&PtInRect(&r,accentCursor)!=FALSE; // never trust a stale hover id
+            if(session->settings.accentPosition!=2&&(active||accentOver)){
+                // Office draws a 2 DIP underline (4 px at 200%, 3 px at 150%); GDI RoundRect with a NULL pen leaves out the last row/column, hence the +1 below; hovering stretches the blue one and shows a grey one under inactive tabs.
+                bool hovered=active&&accentOver; // only the blue bar stretches; the grey one keeps the default bar position and length
+                int thick=std::max(2,MulDiv(2,scale,96));int stretch=MulDiv(13,scale,192); // fixed extra length per side (6.5 DIP = 13 px at 200%), not proportional to the tab width
+                double corner=MulDiv(8,scale,96),gap=MulDiv(1,scale,96);int safeInset=(int)std::ceil(corner-std::sqrt(std::max(0.0,corner*corner-(corner-gap)*(corner-gap))))+std::max(1,scale/96); // where the rounded tab edge is at the bar height
+                int inset=hovered?std::max(safeInset,pad-stretch):pad; // measured on Office at 200%: +12/13 px per side whatever the title width, so the stretch is fixed
+                int y=session->settings.accentPosition==1?r.top+MulDiv(1,scale,96):r.bottom-thick-MulDiv(1,scale,96);
+                RECT line{r.left+inset,y,r.right-inset,y+thick};
+                COLORREF lineColor=active?accent:(dark?RGB(102,102,102):RGB(209,209,209));
+                HBRUSH b=CreateSolidBrush(lineColor);auto ob=SelectObject(d,b);auto op=SelectObject(d,GetStockObject(NULL_PEN));RoundRect(d,line.left,line.top,line.right+1,line.bottom+1,thick,thick);SelectObject(d,ob);SelectObject(d,op);DeleteObject(b);}
             bool showClose=showsClose(r,scale),iconOnly=v->mixedGroup&&r.right-r.left<MulDiv(56,scale,96);
             RECT label{r.left+pad,r.top,r.right-(showClose?button:pad),r.bottom-MulDiv(2,scale,96)};std::wstring title=std::wstring(v->locked?L"● ":L"")+(v->saved?L"":L"* ")+v->title;
             if(v->mixedGroup){int box=MulDiv(22,scale,96),edge=MulDiv(16,scale,96),cy=(label.top+label.bottom)/2,left=iconOnly?(r.left+r.right-box)/2:label.left;RECT app{left,cy-box/2,left+box,cy-box/2+box};
@@ -348,6 +405,8 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(m==WM_MOUSEACTIVATE&&self->session&&self->session->excelEditing())return MA_NOACTIVATE;
         if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){self->lastSelected=0;if(self->session)self->session->defer();InvalidateRect(w,nullptr,FALSE);return 0;}
         if(m==WM_MOUSEWHEEL){self->offset=std::max(0,self->offset+(GET_WHEEL_DELTA_WPARAM(a)>0?-1:1));InvalidateRect(w,nullptr,FALSE);return 0;}
+        if(m==WM_MOUSEMOVE){TRACKMOUSEEVENT track{sizeof(track),TME_LEAVE,w,0};TrackMouseEvent(&track);}
+        if(m==WM_MOUSELEAVE){if(self->hover||self->hoverButton){self->hover=0;self->hoverButton=0;InvalidateRect(w,nullptr,FALSE);}return 0;}
         if(m==WM_MOUSEMOVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_MBUTTONUP||m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){self->click(m,a,b);return 0;}
         if(m==WM_KEYDOWN){MSG msg{w,m,a,b};if(self->TranslateAccelerator(&msg)==S_OK)return 0;}
         if(m==WM_SETCURSOR&&LOWORD(b)==HTCLIENT){POINT p{};GetCursorPos(&p);ScreenToClient(w,&p);if(self->resizing||self->edgeAt(p)){SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));return TRUE;}}

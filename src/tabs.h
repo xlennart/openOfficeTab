@@ -34,6 +34,9 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     ULONG_PTR graphicsToken=0;
 public:
     Tabs(){objects++;Gdiplus::GdiplusStartupInput input;Gdiplus::GdiplusStartup(&graphicsToken,&input,nullptr);} ~Tabs(){destroy();if(graphicsToken)Gdiplus::GdiplusShutdown(graphicsToken);objects--;}
+    void arrangeChrome();void restoreChrome();bool shadowTarget(int& top);
+    static LRESULT CALLBACK shadowProc(HWND w,UINT m,WPARAM a,LPARAM b,UINT_PTR id,DWORD_PTR data);
+    HWND chromeShadow=nullptr;int chromeShadowHome=0;
     void destroy();void paint(HDC dc,RECT rc);void click(UINT msg,WPARAM wp,LPARAM lp);
     unsigned long long at(POINT p)const;
     unsigned long long edgeAt(POINT p)const;

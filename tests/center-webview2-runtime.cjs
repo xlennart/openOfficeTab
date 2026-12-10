@@ -22,7 +22,7 @@ let page,browser;
   const labels={
    en:{mode:'2',center:'Management center ',channel:['Stable','Beta'],sponsor:'Sponsor on Afdian',mixed:'Choose documents to group…',noOffice:/Open a document in the selected Office application/},
    'zh-CN':{mode:'1',center:'管理中心 ',channel:['正式版','Beta 版'],sponsor:'爱发电赞助',mixed:'选择文档分组…',noOffice:/请先打开所选 Office 应用的文档/},
-   'fr-FR':{mode:'3',center:'Centre de gestion ',channel:['Stable','Bêta'],sponsor:'Soutenir sur Afdian',mixed:'Choisir les documents à regrouper…',noOffice:/document.*Office/i}
+   'fr-FR':{mode:'3',center:'Centre de gestion ',channel:['Stable','Bêta'],sponsor:'Soutenir sur Afdian',mixed:'Choisir les documents à regrouper …',noOffice:/document.*Office/i}
   };
   for(const [language,copy] of Object.entries(labels)){
    report.phase=size+'-'+language;save();
