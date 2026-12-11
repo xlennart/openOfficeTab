@@ -4,10 +4,12 @@
 #include "tab-color.h"
 #include "excel-input.h"
 #include "tab-menu.h"
+#include "tab-order.h"
 #include "rename-transition.h"
 #include <msopc.h>
 #include <xmllite.h>
 #include <cstring>
+#include <iterator>
 
 #pragma comment(lib, "xmllite.lib")
 
@@ -852,6 +854,26 @@ void Session::batchClose(std::vector<unsigned long long> ids,bool fromFrame){
 }
 void Session::saveAll(HWND owner){auto keep=shared_from_this();auto active=find(activeId);if(!owner&&active)owner=active->hwnd;if(mixed&&mixed->contains(owner)){lastError=E_NOTIMPL;MessageBoxW(owner,tr(L"混合标签组暂不支持批量保存或关闭。请逐个处理文档。"),L"openOfficeTab",MB_OK|MB_ICONINFORMATION);return;}std::vector<unsigned long long> ids;std::vector<IUnknown*> docs;for(auto& v:tabViews(owner)){auto i=v->document.as<IUnknown>();if(std::find(docs.begin(),docs.end(),i.get())==docs.end()){docs.push_back(i.get());if(!v->saved)ids.push_back(v->id);}}for(auto id:ids)if(!save(id))break;}
 void Session::reorder(unsigned long long from,unsigned long long to){auto source=find(from);auto target=find(to);if((source&&source->mixedGroup)||(target&&target->mixedGroup)){if(mixed)mixed->reorder(*this,from,to);return;}logEvent(L"tab.reorder.request",{{"viewId",(long long)from},{"targetId",(long long)to}});auto a=std::find_if(views.begin(),views.end(),[&](auto& v){return v->id==from;});auto b=std::find_if(views.begin(),views.end(),[&](auto& v){return v->id==to;});if(a==views.end()||b==views.end())return;auto v=*a;size_t index=(size_t)(b-views.begin());views.erase(a);views.insert(views.begin()+index,v);redraw();}
+void Session::sortTabsByName(unsigned long long id,HWND owner){
+    auto clicked=find(id);
+    if(stopped||!clicked||clicked->independent)return;
+    if(clicked->mixedGroup){
+        if(mixed)mixed->sortByName(*this,GetAncestor(owner,GA_ROOT),clicked->mixedGroup);
+        return;
+    }
+    auto inGroup=[&](const auto& view){
+        return !view->independent&&!view->mixedGroup&&view->groupId==clicked->groupId;
+    };
+    std::vector<std::shared_ptr<View>> ordered;
+    std::copy_if(views.begin(),views.end(),std::back_inserter(ordered),inGroup);
+    if(ordered.size()<2)return;
+    std::stable_sort(ordered.begin(),ordered.end(),[](const auto& a,const auto& b){
+        return taborder::fileNameLess(a->title,b->title);
+    });
+    auto next=ordered.begin();
+    for(auto& view:views)if(inGroup(view))view=*next++;
+    redraw();
+}
 void Session::restoreView(View& v){
     if(valid(v.hwnd)){
         if(v.taskbarRemoved&&taskbar)taskbar->AddTab(v.hwnd);
@@ -911,14 +933,17 @@ void Session::menu(HWND owner,unsigned long long id,POINT pt){
         menu.add(menu.handle(),1,tr(L"切换到此文档"));menu.add(menu.handle(),5,tr(L"关闭当前标签"),tabmenu::Glyph::close,!v->locked);
         menu.add(menu.handle(),2,tr(L"保存"),tabmenu::Glyph::save,!(id&mixedoffice::remoteBit)&&!v->readOnly);
         menu.add(menu.handle(),20,tr(L"重命名文件…"),tabmenu::Glyph::rename,!(id&mixedoffice::remoteBit)&&!v->readOnly&&storage::localFile(v->path));
+        menu.add(menu.handle(),tabmenu::sortGroupByNameId,tr(L"本组按文件名排序"),tabmenu::Glyph::none,tabViews(GetAncestor(owner,GA_ROOT)).size()>1);
         menu.add(menu.handle(),61,tr(L"混合 Office 标签组（实验）…"),tabmenu::Glyph::stack);
         menu.separator();menu.add(menu.handle(),62,tr(L"退出混合标签组"),tabmenu::Glyph::external);
-        auto choice=menu.track(pt);if(choice==1)activate(id,owner);if(choice==5)close(id);if(choice==2)save(id);if(choice==20)renameDialog(GetAncestor(owner,GA_ROOT),id);if(choice==61&&mixed)mixed->choose(*this,owner,id,pt);if(choice==62&&mixed)mixed->leave(*this,id);return;
+        auto choice=menu.track(pt);if(choice==1)activate(id,owner);if(choice==5)close(id);if(choice==2)save(id);if(choice==20)renameDialog(GetAncestor(owner,GA_ROOT),id);if(choice==61&&mixed)mixed->choose(*this,owner,id,pt);if(choice==62&&mixed)mixed->leave(*this,id);
+        if(choice==tabmenu::sortGroupByNameId)sortTabsByName(id,owner);
+        return;
     }
     UINT command = 0;
     {
         tabmenu::Menu menu(owner, host, darkMode(), language());
-        tabmenu::populate(menu, *v, language());
+        tabmenu::populate(menu, *v, language(), !v->independent&&tabViews(v->hwnd).size()>1);
         menu.separator();menu.add(menu.handle(),61,tr(L"混合 Office 标签组（实验）…"),tabmenu::Glyph::stack);
         command = menu.track(pt);
     }
@@ -932,6 +957,7 @@ void Session::menu(HWND owner,unsigned long long id,POINT pt){
     if(command==11&&!v->path.empty()&&v->path.find(L"://")==std::wstring::npos){std::wstring parent=v->path.substr(0,v->path.find_last_of(L"\\/"));ShellExecuteW(owner,L"open",parent.c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
     if(command==13)newTabGroup(id);if(command==14)chooseGroup(owner,id);if(command==15)create(true,owner);
     if(command==20)renameDialog(GetAncestor(owner,GA_ROOT),id);
+    if(command==tabmenu::sortGroupByNameId)sortTabsByName(id,owner);
     if(command==17)recentMenu(owner,pt);if(command==18)resetFilePreferences(id);if(command==19)openManagement(owner);
 }
 void Session::options(HWND owner,POINT pt){

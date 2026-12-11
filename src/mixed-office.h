@@ -18,6 +18,7 @@ public:
     bool contains(HWND)const;
     bool request(Session&,uint64_t,Command,HWND);
     bool reorder(Session&,uint64_t,uint64_t);
+    void sortByName(Session&,HWND,uint64_t);
     bool drop(Session&,uint64_t,POINT);
     bool joinInto(Session&,uint64_t,HWND);
     bool setWidth(Session&,uint64_t,int);

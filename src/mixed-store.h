@@ -1,5 +1,6 @@
 #pragma once
 #include "com.h"
+#include "tab-order.h"
 #include <sddl.h>
 #include <cstdint>
 
@@ -35,6 +36,17 @@ inline uint64_t next(Ledger& state){return state.serial<0x3ffffffe?remoteBit|++s
 inline void normalize(Ledger& state){
     for(auto& m:state.members)if(m.key&&!live(m))m={};
     for(auto& m:state.members)if(m.group){unsigned count=0;bool selected=false;uint64_t first=0;for(auto& n:state.members)if(n.key&&n.group==m.group){++count;if(!first)first=n.key;if(n.key==m.selected)selected=true;}if(count<2){m.group=0;m.selected=0;}else if(!selected)m.selected=first;}
+}
+inline void sortGroupByName(Ledger& state, uint64_t group){
+    std::vector<Member*> ordered;
+    for(auto& m:state.members)if(m.group==group&&live(m))ordered.push_back(&m);
+    std::sort(ordered.begin(),ordered.end(),[](auto a,auto b){return a->order<b->order;});
+    std::stable_sort(ordered.begin(),ordered.end(),[](auto a,auto b){
+        return taborder::fileNameLess({a->title,wcsnlen_s(a->title,_countof(a->title))},
+            {b->title,wcsnlen_s(b->title,_countof(b->title))});
+    });
+    uint64_t order=1;
+    for(auto m:ordered)m->order=order++;
 }
 inline bool join(Ledger& state,uint64_t source,uint64_t target,uint64_t now){
     auto a=find(state,source),b=find(state,target);
