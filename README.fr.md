@@ -13,15 +13,15 @@ Gratuit · Open source · C++ natif · Office de bureau pour Windows
 [![Build](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml/badge.svg)](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/xlennart/openOfficetab)](https://github.com/xlennart/openOfficeTab/releases/latest)
 
-[English](README.md) · [简体中文](README.zh-CN.md) · **Français**
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **Français** · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**Version stable : [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0).** Onglets multilignes automatiques, assistant de configuration et groupes Office mixtes dans une même fenêtre (expérimental). Consultez les [notes de version](docs/release-notes-v0.3.0.md) (en chinois), le [guide des groupes mixtes](docs/mixed-office-groups.md) (en chinois) et le [rapport de validation](docs/validation-v0.3.0.md) (en chinois).
+**Version stable [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1).** Dix langues d’interface, raccourcis personnalisables et deux palettes pour la barre d’onglets séparée. [Notes de version](docs/release-notes-v0.3.1.md)
 
 [Télécharger](https://github.com/xlennart/openOfficeTab/releases/latest) · [Guide utilisateur](#guide-utilisateur) · [Historique des versions](#historique-des-versions) · [Signaler un problème](https://github.com/xlennart/openOfficeTab/issues) · [Développement](docs/development.md)
 
 </div>
 
-> **À propos de cette traduction.** Ce README est une traduction française du [README anglais](README.md). L’interface française est disponible depuis la version 0.3.1 bêta. La version stable 0.3.0 propose l’anglais et le chinois simplifié. Les captures d’écran restent en **anglais**, et la plupart des documents techniques sont en chinois ou en anglais.
+Les captures d’écran et la vidéo montrent l’interface anglaise. Les documents techniques sont principalement en chinois ou en anglais.
 
 https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
@@ -29,17 +29,13 @@ https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
 openOfficeTab ajoute une barre d’onglets de documents sous le ruban d’Office. Passez d’un document à l’autre d’un clic, faites glisser les onglets pour les réorganiser, gérez vos fichiers depuis le menu contextuel ou déplacez un document dans une fenêtre indépendante. Les documents et les invites d’enregistrement d’Office restent inchangés, sans aucune conversion de fichier.
 
-**Version actuelle : 0.3.0.** Ajoute les onglets multilignes automatiques, le redimensionnement onglet par onglet, un assistant de configuration et les groupes Office mixtes (expérimental), avec prise en charge unifiée d’Office x86/x64. Consultez les [notes de version](docs/release-notes-v0.3.0.md) et le [rapport de validation](docs/validation-v0.3.0.md).
+Le complément, le programme d’installation, le centre de gestion et la fenêtre de mise à jour partagent la langue choisie. Vous pouvez aussi suivre la langue d’affichage de Windows. [Instructions d’installation en anglais](docs/installation.en.md)
 
-Le complément prend actuellement en charge l’anglais et le chinois simplifié, via **… → Paramètres des onglets → Langue**. Le programme d’installation et le centre de gestion partagent le même paramètre de langue enregistré, avec un sélecteur de langue dans la barre latérale ou dans la zone de contenu de l’installation, et une détection de la langue d’affichage de Windows par défaut. Les captures d’écran ci-dessous montrent l’interface anglaise ; des [instructions d’installation en anglais](docs/installation.en.md) sont également disponibles. La plupart des documents techniques complémentaires sont en chinois.
-
-Téléchargements : [GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [miroir CNB](https://cnb.cool/xlennart/openofficetab/-/releases). Les deux fournissent les mêmes fichiers et les mêmes sommes de contrôle. [Sauvegarde OSS (dernier recours)](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.3.0/openOfficetab-0.3.0-setup-x64.exe).
+[GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [Miroir CNB](https://cnb.cool/xlennart/openofficetab/-/releases) · [Sauvegarde OSS](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.3.1/openOfficetab-0.3.1-setup-x64.exe)
 
 Le programme d’installation et le centre de gestion restent en x64 ; les DLL pour Office 32 bits et 64 bits sont toutes deux incluses. Consultez les [notes d’architecture et de test](docs/office-x86.en.md) (en anglais).
 
 Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation LTSC build 26100 (64 bits) et Microsoft 365 Apps 16.0.20625.20142 (32 bits). Ce test ne couvre pas toutes les versions d’Office. Merci d’utiliser le [modèle de rapport de bogue](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), en indiquant les étapes de reproduction, la version et l’architecture (32/64 bits) d’Office ainsi que les diagnostics nettoyés exportés ; ajoutez une vidéo si c’est utile.
-
-La version **0.3.1 bêta.2** ajoute les raccourcis personnalisables et deux palettes pour la barre d’onglets séparée. Elle améliore aussi les libellés français. [Notes de version](docs/release-notes-v0.3.1-beta.2.md)
 
 ## Captures d’écran
 
@@ -101,7 +97,7 @@ La version 0.2.3 intègre les modifications de la bêta de diagnostic. Le probl�
 | Onglets redimensionnables | Faites glisser le bord droit d’un onglet pour le redimensionner entre 80 et 360 DIP. Choisissez une largeur par défaut fixe, adaptée au titre ou compressée. |
 | Fermés récemment | Réouvrez jusqu’à 20 fichiers enregistrés par application ; un fichier déjà ouvert est activé au lieu d’être dupliqué. La liste peut être effacée à tout moment. |
 | Préférences par fichier | Mémorise, d’un redémarrage à l’autre, la largeur d’onglet manuelle et la préférence de fenêtre indépendante de chaque fichier enregistré, avec des options de réinitialisation. |
-| Langue de l’interface | Anglais, chinois simplifié, ou sélection automatique d’après la langue d’affichage de Windows ; conservée d’un redémarrage à l’autre. |
+| Langue de l’interface | Dix langues disponibles, avec un choix automatique selon la langue d’affichage de Windows. |
 | Synchronisation des paramètres | Synchronise la langue, le mode barre des tâches unique, le thème, la préférence de fermeture de fenêtre, l’apparence, la couleur et la largeur par défaut entre les instances d’Office en cours d’exécution. |
 | Diagnostics et récupération | Inspectez le chargement, exportez des diagnostics nettoyés et récupérez onglets et fenêtres. Le programme d’installation peut inspecter et réparer l’enregistrement. |
 | Verrouillage d’onglet | Empêche la fermeture accidentelle depuis la barre d’onglets. |
@@ -112,19 +108,19 @@ La commande Tout enregistrer et les fermetures en lot ne concernent que le group
 
 ## Installation
 
-1. Téléchargez `openOfficetab-0.3.0-setup-x64.exe` depuis les [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
+1. Téléchargez `openOfficetab-0.3.1-setup-x64.exe` depuis les [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Enregistrez votre travail et quittez complètement Word, Excel et PowerPoint, y compris d’éventuelles anciennes instances en arrière-plan.
 3. Lancez le programme d’installation, sélectionnez les composants, puis cliquez sur **Installer**.
 4. Réouvrez un document Office. La barre d’onglets apparaît sous le ruban.
 
 L’installation s’effectue par utilisateur Windows et ne nécessite pas de droits d’administrateur. Le programme d’installation ne ferme pas les fenêtres Office à votre place.
 
-Vous pouvez aussi télécharger `openOfficetab-0.3.0-win-x64.zip`, extraire l’intégralité du package et exécuter `Install.cmd`. Le ZIP et l’EXE installent le même complément.
+Vous pouvez aussi télécharger `openOfficetab-0.3.1-win-x64.zip`, extraire l’intégralité du package et exécuter `Install.cmd`. Le ZIP et l’EXE installent le même complément.
 
 Les versions publiées incluent `SHA256SUMS.txt`. Le programme d’installation n’est pas signé numériquement ; vous pouvez vérifier sa somme de contrôle ou compiler depuis les sources.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.0-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.1-setup-x64.exe -Algorithm SHA256
 ```
 
 ### Désinstallation
@@ -153,7 +149,9 @@ Les instructions ci-dessous utilisent les libellés français de la version bêt
 
 ### Choisir la langue de l’interface
 
-Ouvrez **… → Paramètres des onglets → Langue**. Dans la version bêta, sélectionnez **Français** dans ce menu. Le mode **Suivre Windows (par défaut)** utilise le français ou le chinois simplifié si l’une de ces langues est la langue d’affichage de Windows, et l’anglais dans les autres cas. Votre choix est conservé d’un redémarrage à l’autre et synchronisé entre les instances d’Office en cours d’exécution. Les libellés du ruban, les menus et les boîtes de dialogue ultérieures du complément se mettent à jour sans recréer les volets de documents. Les noms et le contenu des fichiers restent inchangés ; les invites d’enregistrement d’Office et les boîtes de dialogue natives de Windows conservent leur propre langue. Dans le programme d’installation et le centre de gestion, le sélecteur de langue de la barre latérale ou de la zone de contenu de l’installation utilise ce même paramètre enregistré. Les fenêtres du centre se rafraîchissent au moment de reprendre le focus après un changement de langue natif. Les libellés statiques, les messages d’exécution et les exemples de contenu sont traduits ; les noms de fichiers, les chemins et le contenu de l’utilisateur conservent leur texte d’origine.
+Ouvrez **… → Paramètres des onglets → Langue** et choisissez **Français** ou **Suivre Windows (par défaut)**. Le mode automatique sélectionne la langue d’affichage de Windows parmi les dix langues disponibles. Les autres langues de Windows utilisent l’anglais. Le choix est enregistré et se synchronise entre les applications Office ouvertes. Les noms de fichiers, les chemins, le contenu des documents et les dialogues natifs d’Office et de Windows restent dans leur langue d’origine.
+
+Dans les interfaces autres que le chinois simplifié, l’anglais et le français, certains textes peuvent être tronqués, mal coupés ou mal traduits. Indiquez la langue et la page ou le menu concernés. Une capture d’écran est bienvenue. [Signaler un problème](https://github.com/xlennart/openOfficeTab/issues/new/choose)
 
 ### Renommer un fichier
 
@@ -277,6 +275,7 @@ La langue, l’apparence, la couleur, la largeur par défaut, le mode barre des 
 
 | Version | Date | Points marquants |
 | :--- | :--- | :--- |
+| [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | Dix langues, tri par nom de fichier, raccourcis et palettes de la barre d’onglets. |
 | [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0) | 2026-12-03 | Onglets denses multilignes, assistant de configuration, groupes mixtes dans une même fenêtre (expérimental), menus simplifiés et mises à jour de compatibilité du ruban. |
 | [0.2.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.3) | 2026-11-12 | Menus et boîtes de dialogue natifs thématisés, renommage sûr des fichiers locaux, diagnostics bêta intégrés, soutien via Afdian et solution de secours OSS finale. |
 | [0.2.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.2) | 2026-10-30 | Programme d’installation unifié pour Office x86/x64, fenêtre de mise à jour distincte, diagnostics de chargement et correctifs de sélection d’onglets. |

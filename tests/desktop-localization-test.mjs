@@ -63,7 +63,8 @@ for(const [key,value] of Object.entries(messages)){
  assert.deepEqual([...key.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...value.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),`Translation placeholders differ: ${key}`);
 }
 for(const name of ['README.md','docs/installation.en.md']){
- const text=await readFile(new URL('../'+name,import.meta.url),'utf8');
+ let text=await readFile(new URL('../'+name,import.meta.url),'utf8');
+ for(const {name:autonym} of languages)text=text.replaceAll('['+autonym+']','[]');
  assert(!/\p{Script=Han}/u.test(text.replace(/\]\([^\n)]*\)/g,']').replaceAll('简体中文','')),`Chinese interface labels in English documentation: ${name}`);
 }
 for(const name of ['center.js','guide.js','tab-shortcut.js','index.html','update.js','update.html']){

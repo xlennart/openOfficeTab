@@ -13,7 +13,7 @@ Free · Open source · Native C++ · Windows desktop Office
 [![Build](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml/badge.svg)](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/xlennart/openOfficetab)](https://github.com/xlennart/openOfficeTab/releases/latest)
 
-**English** · [简体中文](README.zh-CN.md) ⋅ [Français](README.fr.md)
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
 **Stable: [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1).** Ten interface languages, custom tab shortcuts and two separate-panel palettes. [Release notes](docs/release-notes-v0.3.1.md)
 
@@ -147,7 +147,7 @@ The instructions below use the English interface labels.
 
 ### Choose the interface language
 
-Open **… → Tab settings → Language** and choose **Follow Windows (default)** or select one of ten interface languages. Automatic mode matches the Windows display language and falls back to English. Your choice is saved and syncs across running Office instances. Ribbon labels, menus and subsequent add-in dialogs refresh. File names, paths, document content, Office prompts and native Windows dialogs retain their own language.
+Open **… → Tab settings → Language** and choose **Follow Windows (default)** or select Simplified Chinese, Traditional Chinese, English, French, Russian, German, Japanese, Korean, Spanish or Brazilian Portuguese. Automatic mode matches the Windows display language and falls back to English. Your choice is saved and syncs across running Office instances. Ribbon labels, menus and subsequent add-in dialogs refresh. File names, paths, document content, Office prompts and native Windows dialogs retain their own language.
 
 **Language feedback**　Pages in languages other than Simplified Chinese, English and French may have clipped text, awkward wrapping or translation errors. Please include the language, page or menu, and a screenshot if possible. [Report an issue](https://github.com/xlennart/openOfficeTab/issues/new/choose)
 

@@ -13,7 +13,7 @@
 [![Build](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml/badge.svg)](https://github.com/xlennart/openOfficeTab/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/xlennart/openOfficetab)](https://github.com/xlennart/openOfficeTab/releases/latest)
 
-[English](README.md) · **简体中文** ⋅ [Français](README.fr.md)
+[English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
 **正式版：[0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1)。** 十种界面语言、自定义标签组合键与独立标签栏配色。[发布说明](docs/release-notes-v0.3.1.md)
 
@@ -148,7 +148,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 
 ### 界面语言
 
-在 **… → 标签设置 → 语言 / Language** 中，可选择 **跟随系统（默认）**，也可从十种界面语言中手动选择。自动模式匹配 Windows 显示语言，未支持的语言使用英文。选择会跨重启保存，并同步到已打开的 Office 实例。插件功能区、菜单及后续打开的插件对话框随之刷新。真实文件名、路径、正文、Office 保存提示及 Windows 原生对话框沿用各自语言。
+在 **… → 标签设置 → 语言 / Language** 中选择 **跟随系统（默认）**，或手动选择简体中文、繁體中文、英语、法语、俄语、德语、日语、韩语、西班牙语和巴西葡萄牙语。自动模式匹配 Windows 显示语言，未支持的语言使用英文。选择会跨重启保存，并同步到已打开的 Office 实例。插件功能区、菜单及后续打开的插件对话框随之刷新。真实文件名、路径、正文、Office 保存提示及 Windows 原生对话框沿用各自语言。
 
 **语言反馈**　中、英、法以外的语言在部分页面可能出现文字截断、换行或翻译问题。欢迎附上语言、页面或菜单名称及截图。[提交反馈](https://github.com/xlennart/openOfficeTab/issues/new/choose)
 
