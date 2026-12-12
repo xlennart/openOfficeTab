@@ -15,9 +15,7 @@ Free · Open source · Native C++ · Windows desktop Office
 
 **English** · [简体中文](README.zh-CN.md) ⋅ [Français](README.fr.md)
 
-**Stable: [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0).** Automatic multirow tabs, a setup guide and in-window mixed Office groups (experimental). See the [release notes](docs/release-notes-v0.3.0.md), [mixed-group guide](docs/mixed-office-groups.md) and [validation record](docs/validation-v0.3.0.md).
-
-**0.3.1 Beta.2** adds custom tab shortcuts and two separate-panel palettes, and refines the French translation. [Beta release notes](docs/release-notes-v0.3.1-beta.2.md)
+**Stable: [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1).** Ten interface languages, custom tab shortcuts and two separate-panel palettes. [Release notes](docs/release-notes-v0.3.1.md)
 
 [Download](https://github.com/xlennart/openOfficeTab/releases/latest) · [User guide](#user-guide) · [Release history](#release-history) · [Report an issue](https://github.com/xlennart/openOfficeTab/issues) · [Development](docs/development.md)
 
@@ -29,11 +27,9 @@ https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
 openOfficeTab adds a document tab bar below the Office ribbon. Switch documents with a click, drag tabs to reorder them, manage files from the context menu, or move a document into an independent window. It keeps Office's existing documents and save prompts, with no file conversion required.
 
-**Current release: 0.3.0.** Adds automatic multirow tabs, per-tab resizing, a setup guide and mixed Office groups (experimental), with unified x86/x64 Office support. See the [release notes](docs/release-notes-v0.3.0.md) and [validation record](docs/validation-v0.3.0.md).
+The Office add-in, management center and update window share the same saved language setting. The screenshots below show the English interface. See the [installation guide](docs/installation.en.md).
 
-The add-in supports English and Simplified Chinese through **… → Tab settings → Language**. The installer and management center share the same saved language setting, with a language selector in the sidebar or setup content area and Windows display-language detection by default. The screenshots below show the English interface; [English installation instructions](docs/installation.en.md) are also available. Most supporting technical documents are in Chinese.
-
-Downloads: [GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB mirror](https://cnb.cool/xlennart/openofficetab/-/releases). Both provide the same release assets and checksums. [OSS backup (last fallback)](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.3.0/openOfficetab-0.3.0-setup-x64.exe).
+Downloads: [GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [CNB mirror](https://cnb.cool/xlennart/openofficetab/-/releases). Both provide the same release assets and checksums.
 
 The installer and management center remain x64; both Office DLLs are included. See the [architecture and test notes](docs/office-x86.en.md).
 
@@ -99,7 +95,7 @@ Version 0.2.3 incorporates the diagnostic Beta changes. Intermittent issue #5 st
 | Resizable tabs | Drag an individual tab's right edge to resize it from 80–360 DIP. Choose fixed, title-based, or compressed default widths. |
 | Recently closed | Reopen up to 20 saved files per application; an already-open file is activated instead of duplicated. Clear the list at any time. |
 | File preferences | Remember each saved file's manual tab width and independent-window preference across restarts, with reset options. |
-| Interface language | English, Simplified Chinese, or automatic selection from the Windows display language; saved across restarts. |
+| Interface language | Ten interface languages or automatic selection from the Windows display language. |
 | Settings sync | Sync language, single-taskbar mode, theme, window-close preference, appearance, color, and default width across running Office instances. |
 | Diagnostics and recovery | Inspect loading, export sanitized diagnostics, and recover tabs and windows. The installer can inspect and repair registration. |
 | Tab locking | Prevent accidental closing from the tab bar. |
@@ -110,19 +106,19 @@ Save All and bulk closing apply only to the current tab group. They exclude inde
 
 ## Installation
 
-1. Download `openOfficetab-0.3.0-setup-x64.exe` from [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
+1. Download `openOfficetab-0.3.1-setup-x64.exe` from [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Save your work and fully exit Word, Excel, and PowerPoint, including any old background instances.
 3. Run the installer and select the components and click **Install**.
 4. Open an Office document again. The tab bar appears below the ribbon.
 
 Installation is per Windows user and does not require administrator privileges. The installer does not close Office windows for you.
 
-Alternatively, download `openOfficetab-0.3.0-win-x64.zip`, extract the entire package, and run `Install.cmd`. The ZIP and EXE install the same add-in.
+Alternatively, download `openOfficetab-0.3.1-win-x64.zip`, extract the entire package, and run `Install.cmd`. The ZIP and EXE install the same add-in.
 
 Releases include `SHA256SUMS.txt`. The installer is not code-signed; you can verify its checksum or build from source.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.0-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.1-setup-x64.exe -Algorithm SHA256
 ```
 
 ### Uninstall
@@ -151,7 +147,9 @@ The instructions below use the English interface labels.
 
 ### Choose the interface language
 
-Open **… → Tab settings → Language**. Select **Follow Windows (default)**, **Simplified Chinese**, or **English**. Automatic mode uses Chinese for Chinese Windows display languages and English for other languages. Your choice survives restarts and syncs across running Office instances. Ribbon labels, menus, and subsequent add-in dialogs update without recreating document panes. File names and contents stay unchanged; Office save prompts and native Windows dialogs retain their own language. In the installer and center, the language selector in the sidebar or setup content area uses this same saved setting. Center windows refresh on focus after a native-language change. Static labels, runtime messages and sample content are translated; user file names, paths and content retain their original text.
+Open **… → Tab settings → Language** and choose **Follow Windows (default)** or select one of ten interface languages. Automatic mode matches the Windows display language and falls back to English. Your choice is saved and syncs across running Office instances. Ribbon labels, menus and subsequent add-in dialogs refresh. File names, paths, document content, Office prompts and native Windows dialogs retain their own language.
+
+**Language feedback**　Pages in languages other than Simplified Chinese, English and French may have clipped text, awkward wrapping or translation errors. Please include the language, page or menu, and a screenshot if possible. [Report an issue](https://github.com/xlennart/openOfficeTab/issues/new/choose)
 
 ### Rename a file
 
@@ -248,7 +246,7 @@ These versions describe the development environment, rather than minimum require
 | :--- | :--- |
 | Earlier runtime-tested environment | Windows 11; Office Home 2024 x64; Word / Excel / PowerPoint 16.0.20430.20146. |
 | Tested display scale | 200%. This Office installation imposes a minimum horizontal pane height of 80 physical pixels, approximately 40 DIP. |
-| Release architecture | 0.3.0: automatic x86/x64 Office selection on 64-bit Windows, with both native payloads in the same installer. |
+| Release architecture | Automatic x86/x64 Office selection on 64-bit Windows, with both native payloads in the same installer. |
 | x86 / other Office versions | 0.3.0: host Office 16.0.20625.20142 x64; VMware Office 16.0.20625.20142 x86. Other builds are not all covered; see [validation](docs/validation-v0.3.0.md). |
 | Office for the web / macOS | Unsupported. This is a native Windows COM add-in. |
 
@@ -274,6 +272,7 @@ Language, appearance, color, default width, single-taskbar mode, theme, and titl
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | Ten interface languages, configurable tab shortcuts, separate-panel palettes, management center theme and bold active tabs. |
 | [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0) | 2026-12-03 | Multirow dense tabs, setup guide, in-window mixed groups (experimental), streamlined menus and Ribbon compatibility updates. |
 | [0.2.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.3) | 2026-11-12 | Themed native menus/dialogs, safe local-file renaming, integrated Beta diagnostics, Afdian support and final OSS fallback. |
 | [0.2.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.2) | 2026-10-30 | Unified x86/x64 Office installer, separate update window, loading diagnostics and tab-selection fixes. |

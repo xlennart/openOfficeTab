@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.3.1
+
+- 界面支持十种语言，插件、安装器、管理中心和更新窗口共享语言设置。 / Ten interface languages share one preference across the add-in, installer, management center and updater.
+- 自定义标签组合键、两套独立标签栏配色、管理中心主题和加粗活动标签进入正式版。 / Custom tab shortcuts, two separate-panel palettes, management center theme and bold active tabs are now stable.
+
 ## 0.3.1-beta.2
 
 - 独立标签栏新增灰栏白签配色，并同步两处预览。 / Added a gray bar with a white active tab in separate-panel mode and updated both previews. [#13](https://github.com/xlennart/openOfficeTab/issues/13)

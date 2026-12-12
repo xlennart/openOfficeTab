@@ -1,4 +1,4 @@
-﻿param([string]$Version='0.3.1-beta.2',[string]$DeliveryDirectory)
+﻿param([string]$Version='0.3.1',[string]$DeliveryDirectory)
 $ErrorActionPreference='Stop'
 $ootRoot=Split-Path $PSScriptRoot -Parent
 $ootDelivery=if($DeliveryDirectory){[IO.Path]::GetFullPath($DeliveryDirectory)}else{Join-Path $ootRoot 'delivery'}
@@ -21,7 +21,7 @@ if([OpenOfficeTab.Desktop.Api]::ExecutableArchitecture($ootSetup) -ne 'x64'){thr
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $ootArchive=[IO.Compression.ZipFile]::OpenRead($ootZip)
 try {
-    foreach($name in 'app/openOfficetab.Center.exe','service/openOfficetab.Service.dll','scripts/install.ps1','scripts/uninstall.ps1','scripts/desktop-service.ps1','scripts/desktop-install.ps1','dist/x64/openOfficetab.dll','dist/x86/openOfficetab.dll','scripts/office-architecture.ps1','LICENSE','THIRD-PARTY-NOTICES.txt','README.md','README.zh-CN.md'){
+    foreach($name in 'app/openOfficetab.Center.exe','service/openOfficetab.Service.dll','scripts/install.ps1','scripts/uninstall.ps1','scripts/desktop-service.ps1','scripts/desktop-install.ps1','dist/x64/openOfficetab.dll','dist/x86/openOfficetab.dll','scripts/office-architecture.ps1','scripts/localization.ps1','scripts/messages.console.json','LICENSE','THIRD-PARTY-NOTICES.txt','README.md','README.zh-CN.md'){
         if(-not $ootArchive.GetEntry($name)){throw "Missing package entry: $name"}
     }
     foreach($entry in $ootArchive.Entries){

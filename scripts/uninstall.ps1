@@ -1,4 +1,4 @@
-﻿param([switch]$RemoveSettings,[ValidateSet('auto','zh-CN','en','fr-FR')][string]$Language='auto')
+﻿param([switch]$RemoveSettings,[ValidateSet('auto','zh-CN','en','fr-FR','ru-RU','de-DE','ja-JP','ko-KR','es-ES','zh-TW','pt-BR')][string]$Language='auto')
 $ErrorActionPreference='Stop'
 if($env:OPENOFFICETAB_SETUP_UTF8){[Console]::OutputEncoding=New-Object Text.UTF8Encoding($false);$OutputEncoding=[Console]::OutputEncoding}
 . (Join-Path $PSScriptRoot 'localization.ps1')
@@ -30,7 +30,7 @@ foreach($architecture in 'x64','x86'){
         if([OpenOfficeTab.Desktop.Api]::ExecutableArchitecture($dll) -ne $architecture){throw (Get-OotText '插件文件位数异常，卸载已停止。' 'The add-in file architecture is invalid. Uninstallation stopped.' 'L''architecture du fichier du complément est incorrecte. La désinstallation a été arrêtée.')}
         $regsvr=Join-Path $env:WINDIR ($(if($architecture -eq 'x64'){'System32'}else{'SysWOW64'})+'\regsvr32.exe')
         $process=Start-Process -FilePath $regsvr -ArgumentList @('/s','/u',('"'+$dll+'"')) -WindowStyle Hidden -Wait -PassThru
-        if($process.ExitCode -ne 0){throw (Get-OotText "卸载注册失败：$($process.ExitCode)。" "Unregistration failed with exit code $($process.ExitCode)." "Échec de la désinscription (code $($process.ExitCode)).")}
+        if($process.ExitCode -ne 0){throw (Get-OotText "卸载注册失败：{code}。" "Unregistration failed with exit code {code}." "Échec de la désinscription (code {code})." -Values @{code=$process.ExitCode})}
     }
 }
 # Delete only our explicitly resolved bin directory, after validating its identity.

@@ -1,7 +1,7 @@
 ﻿param(
     [ValidateSet('state','mixed-group','language','appearance','hosts','install','repair','diagnostics','preferences','check-update','probe-routes','download-update','apply-update','background-update','uninstall','finish-uninstall')][string]$Action='state',
     [switch]$Library,[string]$TestRoot,[int]$WaitForProcess,[string]$ParentStartTicks,[switch]$RemoveSettings,[string]$ResultFile,
-    [ValidateSet('auto','zh-CN','en','fr-FR')][string]$Language='auto'
+    [ValidateSet('auto','zh-CN','en','fr-FR','ru-RU','de-DE','ja-JP','ko-KR','es-ES','zh-TW','pt-BR')][string]$Language='auto'
 )
 $ErrorActionPreference='Stop'
 [Console]::InputEncoding=[Text.UTF8Encoding]::new($false)
@@ -50,7 +50,7 @@ function Get-OotState {
     if($previous -eq $next){$previous=0}
     if($toggle -eq $next -or $toggle -eq $previous){$toggle=0}
     return [ordered]@{
-        version='0.3.1-beta.2';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
+        version='0.3.1';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
         centerInstalled=[bool]($center -and (Test-Path -LiteralPath $center -PathType Leaf))
         architecture=$architecture;compatible=[Environment]::Is64BitOperatingSystem -and $architecture -in @('x64','x86');officeRunning=if($TestRoot){$false}else{[OpenOfficeTab.Desktop.Api]::OfficeRunning()};hosts=$hosts
         appearance=[ordered]@{themeMode=(Number 'themeMode' 0);barStyle=(Number 'barStyle' 1);grayPanel=(Number 'grayPanel' 0) -eq 1;tabWidth=(Number 'tabWidth' 120);widthMode=(Number 'widthMode' 2);wrapTabs=$native.wrapTabs -ne '0';maxTabRows=(Number 'maxTabRows' 4);autoHide=$native.autoHide -eq '1';doubleClose=$native.doubleClose -eq '1';group=$native.group -ne '0';position=(Number 'position' 1);frameCloseAction=(Number 'frameCloseAction' 0);boldActiveTab=$native.boldActiveTab -eq '1';centerThemeMode=(Number 'centerThemeMode' 0);shortcutNext=$next;shortcutPrevious=$previous;shortcutToggle=$toggle}
@@ -72,7 +72,7 @@ function Get-OotSelectedHosts($Request,[bool]$AllowEmpty=$true){
 function Invoke-OotDesktopAction([string]$Name,$Request){
     $script:OotLocale=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json).locale
     if($Language -ne 'auto'){$script:OotLocale=$Language}
-    if($Request.language -in @('zh-CN','en','fr-FR')){$script:OotLocale=$Request.language}
+    if($Request.language -is [string] -and [OpenOfficeTab.Desktop.Api]::SupportsLocale($Request.language)){$script:OotLocale=$Request.language}
     switch($Name){
         'state' {return Get-OotState}
         'mixed-group' {
@@ -105,7 +105,7 @@ public static class OotMixedForeground {
             }finally{$officeApi=$null;$officeApp=$null;[GC]::Collect();[GC]::WaitForPendingFinalizers()}
         }
         'language' {
-            if(($Request.mode -isnot [int] -and $Request.mode -isnot [long]) -or $Request.mode -lt 0 -or $Request.mode -gt 3){throw 'Invalid interface language.'}
+            if(($Request.mode -isnot [int] -and $Request.mode -isnot [long]) -or -not [OpenOfficeTab.Desktop.Api]::IsLanguageMode($Request.mode)){throw 'Invalid interface language.'}
             [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab',(@{language=[string]$Request.mode}|ConvertTo-Json -Compress))
             return Get-OotState
         }
@@ -200,7 +200,7 @@ public static class OotMixedForeground {
             $parent=[Diagnostics.Process]::GetProcessById([int]$Request.callerPid)
             $temp=Join-Path ([IO.Path]::GetTempPath()) ('openOfficetab-remove-'+[guid]::NewGuid().ToString('N'))
             New-Item -ItemType Directory -Force (Join-Path $temp 'scripts'),(Join-Path $temp 'service') | Out-Null
-            foreach($file in 'desktop-service.ps1','desktop-install.ps1','uninstall.ps1','desktop-context.ps1','localization.ps1','office-architecture.ps1'){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $temp 'scripts')}
+            foreach($file in 'desktop-service.ps1','desktop-install.ps1','uninstall.ps1','desktop-context.ps1','localization.ps1','messages.console.json','office-architecture.ps1'){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $temp 'scripts')}
             Copy-Item -LiteralPath $serviceAssembly -Destination (Join-Path $temp 'service\openOfficetab.Service.dll')
             $arguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+(Join-Path $temp 'scripts\desktop-service.ps1')+'"'),'-Action','finish-uninstall','-WaitForProcess',[string]$parent.Id,'-ParentStartTicks',[string]$parent.StartTime.ToUniversalTime().Ticks,'-Language',$script:OotLocale,'-ResultFile',('"'+(Join-Path ([IO.Path]::GetTempPath()) 'openOfficetab-uninstall-result.json')+'"'))
             if($Request.removeSettings -eq $true){$arguments+='-RemoveSettings'}

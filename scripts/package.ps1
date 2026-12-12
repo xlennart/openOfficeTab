@@ -1,9 +1,9 @@
-﻿param([string]$Version='0.3.1-beta.2',[switch]$SkipBuild,[string]$OutputDirectory)
+﻿param([string]$Version='0.3.1',[switch]$SkipBuild,[string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 $ootRoot=Split-Path $PSScriptRoot -Parent
 $ootBeta=$Version -match '-beta\.[1-9][0-9]*$'
 $ootManifestName=if($ootBeta){'openofficetab-update-beta.json'}else{'openofficetab-update.json'}
-if($Version -ne '0.3.1-beta.2'){throw 'Update the native, service and Tauri versions together before packaging a different version.'}
+if($Version -ne '0.3.1'){throw 'Update the native, service and Tauri versions together before packaging a different version.'}
 if(-not $SkipBuild){& (Join-Path $PSScriptRoot 'build-desktop.ps1')}
 $ootCenter=Join-Path $ootRoot 'dist\desktop\openOfficetab.Center.exe'
 $ootDll=Join-Path $ootRoot 'dist\x64\openOfficetab.dll'
@@ -13,7 +13,7 @@ $ootStage=Join-Path $ootRoot ('build\package-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $ootDelivery,$ootStage,(Join-Path $ootStage 'scripts'),(Join-Path $ootStage 'app'),(Join-Path $ootStage 'service'),(Join-Path $ootStage 'dist\x64'),(Join-Path $ootStage 'dist\x86') | Out-Null
 foreach($file in 'Install.cmd','Uninstall.cmd','LICENSE'){Copy-Item -LiteralPath (Join-Path $ootRoot $file) -Destination $ootStage}
 foreach($file in 'office-x86.md','office-x86.en.md'){Copy-Item -LiteralPath (Join-Path $ootRoot ('docs/'+$file)) -Destination $ootStage}
-foreach($file in 'install.ps1','uninstall.ps1','diagnose.ps1','desktop-context.ps1','desktop-install.ps1','desktop-service.ps1','localization.ps1','office-architecture.ps1'){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $ootStage 'scripts')}
+foreach($file in 'install.ps1','uninstall.ps1','diagnose.ps1','desktop-context.ps1','desktop-install.ps1','desktop-service.ps1','localization.ps1','messages.console.json','office-architecture.ps1'){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $ootStage 'scripts')}
 Copy-Item -LiteralPath $ootCenter -Destination (Join-Path $ootStage 'app\openOfficetab.Center.exe')
 foreach($architecture in 'x64','x86'){Copy-Item -LiteralPath (Join-Path $ootRoot "dist/$architecture/openOfficetab.dll") -Destination (Join-Path $ootStage "dist/$architecture/openOfficetab.dll")}
 Copy-Item -LiteralPath (Join-Path $ootRoot 'build\desktop-service\openOfficetab.Service.dll') -Destination (Join-Path $ootStage 'service')

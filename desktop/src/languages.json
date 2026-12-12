@@ -1,0 +1,12 @@
+[
+  {"tag":"zh-CN","name":"简体中文"},
+  {"tag":"en","name":"English","catalog":"messages.json"},
+  {"tag":"fr-FR","name":"Français","catalog":"messages.fr.json"},
+  {"tag":"ru-RU","name":"Русский","catalog":"messages.ru.json"},
+  {"tag":"de-DE","name":"Deutsch","catalog":"messages.de.json"},
+  {"tag":"ja-JP","name":"日本語","catalog":"messages.ja.json"},
+  {"tag":"ko-KR","name":"한국어","catalog":"messages.ko.json"},
+  {"tag":"es-ES","name":"Español","catalog":"messages.es.json"},
+  {"tag":"zh-TW","name":"繁體中文","catalog":"messages.zh-TW.json"},
+  {"tag":"pt-BR","name":"Português (Brasil)","catalog":"messages.pt-BR.json"}
+]

@@ -2,23 +2,21 @@
 
 [简体中文](installation.md)
 
-## 0.3.1 Beta
+## 0.3.1
 
-The 0.3.1 Beta adds **Français** to the shared language selector and recognizes French Windows display languages in **Follow Windows** mode. In **Appearance and interaction**, you can choose **Management center theme** and turn on **Bold the active tab title**. In **Tab style**, select **Separate panel** to choose between **White bar, gray active tab** and **Gray bar, white active tab**.
+In **Appearance and interaction**, choose **Management center theme** or turn on **Bold the active tab title**. Under **Tab style**, select **Separate panel** to choose between **White bar, gray active tab** and **Gray bar, white active tab**.
 
-In Beta.2, click the current shortcut value for an action and press your combination. Use Ctrl or Alt, optionally with Shift, and a letter, digit, F1–F12, Tab, an arrow, Home, End, Page Up or Page Down. Select **Clear** to remove an assignment and **Apply settings** to save. An assigned key can take precedence over an Office command, so choose a combination you do not already use. [Beta.2 release notes](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1-beta.2)
+Click the current shortcut value for an action and press your combination. Use Ctrl or Alt, optionally with Shift, and a letter, digit, F1–F12, Tab, an arrow, Home, End, Page Up or Page Down. Select **Clear** to remove an assignment and **Apply settings** to save. An assigned key can take precedence over an Office command, so choose a combination you do not already use. [0.3.1 release notes](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1)
 
 ## 0.3.0
 
-Version 0.3.0 is the stable release. Both update channels can offer this version to older clients. Save and exit all Office applications and the center before upgrading. The installer selects x86/x64 payloads by actual Office bitness. Try disposable document copies: **openOfficeTab Ribbon** or tab bar **… → Mixed Office group (experimental)…**, choose a document in another app, then add the third. The center's **Overview** page has the same entry.
+Both update channels can offer 0.3.1 to older clients. Save and exit all Office applications and the center before upgrading. The installer selects x86/x64 payloads by actual Office bitness. Try disposable document copies: **openOfficeTab Ribbon** or tab bar **… → Mixed Office group (experimental)…**, choose a document in another app, then add the third. The center's **Overview** page has the same entry.
 
 The shorter **…** menu places display, appearance, language and close preferences under **Tab settings**. Minimize affects the whole mixed group; maximize, restore and move keep group placement aligned. **Recover tab bar and windows** exits mixed coordination. Regular/Strict PPTX rename keeps the presentation open; other supported formats may close/reopen and reset undo history. See the [mixed-group guide](mixed-office-groups.md) for steps and limits. Mixed groups remain experimental. Choosing Stable or Beta under **About & updates → Update channel** never downgrades the installed version.
 
 Crowded tabs wrap automatically, up to four rows by default. Choose **Tab overflow** and **Maximum rows** in **Appearance and interaction** or the setup guide; two to six rows, single-row scrolling and individual right-edge resizing are available.
 
-Native document tabs for Word, Excel, and PowerPoint. The native add-in supports English and Simplified Chinese. The installer and center share this language setting.
-
-Version 0.3.0 selects native 32-bit or 64-bit Office support automatically on **64-bit Windows**. Both payloads are in the same EXE and ZIP; the center remains x64. See the [architecture and test notes](office-x86.en.md).
+Version 0.3.1 selects native 32-bit or 64-bit Office support automatically on **64-bit Windows**. Both payloads are in the same EXE and ZIP; the center remains x64. See the [architecture and test notes](office-x86.en.md).
 
 ## Install
 
@@ -31,9 +29,11 @@ Installation is per user and needs no administrator rights. The installer does n
 
 ## Interface language
 
-Open **… → Language**. Choose **Follow Windows (default)**, **Simplified Chinese**, or **English**. Automatic mode uses Chinese for Chinese Windows display languages and English for other languages. The choice persists across restarts and syncs across running Office instances. Menus and ribbon labels refresh without rebuilding document panes. Native Office save prompts and Windows file/color dialogs keep their own application's or system language. File names, paths, and document content are never translated.
+Open **… → Tab settings → Language** and choose **Follow Windows (default)** or select one of ten interface languages. Automatic mode matches the Windows display language and falls back to English. Your choice is saved and syncs across running Office instances. Ribbon labels, menus and subsequent add-in dialogs refresh. File names, paths, document content, Office prompts and native Windows dialogs retain their own language.
 
-In the installer and center, use the language selector in the sidebar or setup content area. It saves the same preference as the native add-in; center windows refresh on focus after a native-language change. Updates preserve existing settings. The Chinese option retains its native name in the picker so users can identify it.
+In the installer and center, use the language selector in the sidebar or setup content area. It saves the same preference as the native add-in. Center windows refresh on focus after a native-language change. Updates preserve existing settings.
+
+**Language feedback**　Pages in languages other than Simplified Chinese, English and French may have clipped text, awkward wrapping or translation errors. Please include the language, page or menu, and a screenshot if possible. [Report an issue](https://github.com/xlennart/openOfficeTab/issues/new/choose)
 
 ## Use
 

@@ -14,6 +14,7 @@ const FILES: &[(&str, &[u8])] = &[
     ("scripts/diagnose.ps1", asset!("scripts/diagnose.ps1")),
     ("scripts/desktop-context.ps1", asset!("scripts/desktop-context.ps1")),
     ("scripts/localization.ps1", asset!("scripts/localization.ps1")),
+    ("scripts/messages.console.json", asset!("scripts/messages.console.json")),
     ("scripts/office-architecture.ps1", asset!("scripts/office-architecture.ps1")),
 ];
 fn hex(bytes: &[u8]) -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() }

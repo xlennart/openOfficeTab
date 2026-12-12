@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {t,setLocale,resolveLanguage,errorText} from '../desktop/src/localization.js';
+import {t,setLocale,resolveLanguage,languageMode,errorText} from '../desktop/src/localization.js';
+import languages from '../desktop/src/languages.json' with {type:'json'};
 import {captureShortcut,shortcutLabel} from '../desktop/src/tab-shortcut.js';
 
-for(const [mode,system,expected] of [[0,'zh-CN','zh-CN'],[0,'zh-TW','zh-CN'],[0,'en-GB','en'],[0,'de-DE','en'],[1,'en-US','zh-CN'],[2,'zh-CN','en']])assert.equal(resolveLanguage(mode,system),expected);
+const systemLocales=['zh-Hans-SG','en-GB','fr-CA','ru-RU','de-AT','ja-JP','ko-KR','es-MX','zh-Hant-HK','pt-PT'];
+assert.equal(languages.length,systemLocales.length);
+assert.equal(languageMode('auto'),0);
+assert.equal(languageMode('it-IT'),undefined);
+for(const [{tag},index] of languages.map((language,index)=>[language,index])){
+ assert.equal(languageMode(tag),index+1);
+ assert.equal(resolveLanguage(index+1,'it-IT'),tag);
+ assert.equal(resolveLanguage(0,systemLocales[index]),tag);
+}
+for(const [system,expected] of [['zh-CN','zh-CN'],['zh-TW','zh-TW'],['zh-HK','zh-TW'],['zh-MO','zh-TW'],['zh-Hans-HK','zh-CN'],['it-IT','en']])assert.equal(resolveLanguage(0,system),expected);
 setLocale('en');
 assert.equal(t('诊断与修复'),'Diagnostics & repair');
 assert.equal(t('发现新版本 {version}',{version:'0.2.1'}),'New version 0.2.1 available');
@@ -35,10 +45,18 @@ assert.equal(chord(0x41,{ctrlKey:false,shiftKey:true}),0);
 assert.equal(shortcutLabel(9,t),'Ctrl+Alt+Maj+F9');
 assert.equal(shortcutLabel(chord(0x21),t),'Ctrl+Page préc.');
 assert.match(errorText('Tab shortcuts must be distinct. (0x80004005)'),/^Attribuez un raccourci.*0x80004005/);
-assert.deepEqual(Object.keys(french).sort(),Object.keys(messages).sort());
-for(const [key,value] of Object.entries(french)){
- assert(value.trim(),`Empty French translation: ${key}`);
- assert.deepEqual([...key.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...value.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),`French translation placeholders differ: ${key}`);
+for(const {tag,catalog} of languages){
+ if(!catalog)continue;
+ const translated=JSON.parse(await readFile(new URL('../desktop/src/'+catalog,import.meta.url),'utf8'));
+ assert.deepEqual(Object.keys(translated).sort(),Object.keys(messages).sort());
+ for(const [key,value] of Object.entries(translated)){
+  assert(value.trim(),`Empty ${tag} translation: ${key}`);
+  assert.deepEqual([...key.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...value.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),`${tag} translation placeholders differ: ${key}`);
+ }
+ setLocale(tag);
+ assert.equal(t('管理中心'),translated['管理中心']);
+ assert.equal(t('发现新版本 {version}',{version:'1.2.3'}),translated['发现新版本 {version}'].replace('{version}','1.2.3'));
+ assert.equal(errorText('Invalid settings value. (0x80004005)'),translated['无效的设置值。']+' (0x80004005)');
 }
 for(const [key,value] of Object.entries(messages)){
  assert(!/\p{Script=Han}/u.test(value.replaceAll('简体中文','')),`Chinese text in English translation: ${key}`);

@@ -12,6 +12,7 @@ $start.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$script+'" -HostNa
 if($UseExistingFixture){$start.Arguments+=' -UseExistingFixture'}
 $start.UseShellExecute=$false;$start.CreateNoWindow=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
 $child=New-Object Diagnostics.Process;$child.StartInfo=$start;[void]$child.Start()
+$null=$child.Handle
 $output=$child.StandardOutput.ReadToEndAsync();$errorOutput=$child.StandardError.ReadToEndAsync()
 if(-not $child.WaitForExit(180000)){
     [IO.File]::WriteAllText($errors,'Lifecycle automation timed out after 180 seconds. This run did not pass. Office documents are retained.')
@@ -19,7 +20,8 @@ if(-not $child.WaitForExit(180000)){
     throw "Lifecycle automation timed out: $HostName; Office documents retained."
 }
 [IO.File]::WriteAllText($log,$output.GetAwaiter().GetResult());[IO.File]::WriteAllText($errors,$errorOutput.GetAwaiter().GetResult())
-if($child.ExitCode -ne 0){throw "Lifecycle child failed: $HostName; inspect $errors"}
+$exitCode=$child.ExitCode
+if($exitCode -ne 0){throw "Lifecycle child failed: $HostName (exit code: $exitCode); inspect $errors"}
 $resultFile=Join-Path $root "artifacts/lifecycle-$HostName.json"
 $result=Get-Content -LiteralPath $resultFile -Raw|ConvertFrom-Json
 $deadline=[DateTime]::UtcNow.AddSeconds(8)

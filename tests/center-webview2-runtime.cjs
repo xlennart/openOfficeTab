@@ -12,6 +12,20 @@ let page,browser;
  await page.locator('#oot-design[data-language-ready="true"]').waitFor();
  const idle=()=>page.waitForFunction(()=>document.querySelector('#oot-design').getAttribute('aria-busy')==='false');
  const state=()=>page.evaluate(()=>window.__TAURI__.core.invoke('service',{action:'state',request:{}}));
+ const catalogDir=path.join(__dirname,'../desktop/src');
+ const languages=JSON.parse(fs.readFileSync(path.join(catalogDir,'languages.json'),'utf8'));
+ const picker=page.locator('#oot-language');
+ assert.deepEqual((await picker.locator('option').allTextContents()).slice(1),languages.map(({name})=>name));
+ report.additionalLanguages=[];
+ for(const [index,{tag,catalog}] of languages.entries()){
+  if(index<3)continue;
+  await idle();await picker.selectOption(String(index+1));
+  await page.waitForFunction(locale=>document.documentElement.lang===locale,tag);await idle();
+  assert.equal((await state()).language.mode,index+1);
+  const messages=JSON.parse(fs.readFileSync(path.join(catalogDir,catalog),'utf8'));
+  assert.equal(await page.locator('#oot-caption').textContent(),messages['管理中心']);
+  report.additionalLanguages.push(tag);
+ }
  for(const size of ['default','minimum']){
   if(size==='minimum'){
    report.phase='native-minimum-resize';save();

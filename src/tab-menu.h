@@ -324,6 +324,7 @@ inline void populate(Menu& menu, const View& view, int language, bool canSortGro
 }
 
 constexpr int optionsRowHeight = 29;
+constexpr UINT languageCommand = 200;
 
 inline void populateOptions(Menu& menu, const Settings& settings, int language) {
     auto tr = [=](const wchar_t* key) { return i18n::text(language, key); };
@@ -361,10 +362,9 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
     for (int i = 0; i < 4; ++i) add(theme, 30 + i, themes[i], Glyph::none, settings.themeMode == i);
 
     HMENU languages = menu.submenu(settingsMenu, 102, tr(L"语言 / Language"), Glyph::none);
-    add(languages, 50, L"跟随系统（默认）", Glyph::none, settings.language == 0);
-    menu.add(languages, 51, L"简体中文", Glyph::none, true, settings.language == 1);
-    menu.add(languages, 52, L"English", Glyph::none, true, settings.language == 2);
-    menu.add(languages, 53, L"Français", Glyph::none, true, settings.language == 3);
+    add(languages, languageCommand, L"跟随系统（默认）", Glyph::none, settings.language == 0);
+    for (int mode = 1; mode <= i18n::languageCount; ++mode)
+        menu.add(languages, languageCommand + mode, i18n::languages[mode - 1].name, Glyph::none, true, settings.language == mode);
     add(settingsMenu, 5, L"双击标签关闭", Glyph::none, settings.doubleClose);
     menu.separator();
 

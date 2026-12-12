@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::os::windows::process::CommandExt;
-use std::{fs, sync::{Arc, atomic::Ordering}};
+use std::{fs, sync::{Arc, OnceLock, atomic::Ordering}};
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -47,7 +47,12 @@ fn page(args: &[String]) -> String {
     if args.first().and_then(|name| std::path::Path::new(name).file_name()).is_some_and(|name| name.to_string_lossy().to_lowercase().contains("setup")) { "installer".into() } else { "overview".into() }
 }
 fn language(args: &[String]) -> Option<String> {
-    args.iter().position(|arg| arg=="--language").and_then(|index|args.get(index+1)).filter(|value|["auto","zh-CN","en","fr-FR"].contains(&value.as_str())).cloned()
+    args.iter().position(|arg| arg=="--language").and_then(|index|args.get(index+1)).filter(|value|value.as_str()=="auto"||supports_locale(value)).cloned()
+}
+fn supports_locale(tag: &str) -> bool {
+    static LANGUAGES: OnceLock<Vec<Value>> = OnceLock::new();
+    let languages = LANGUAGES.get_or_init(|| serde_json::from_str(include_str!("../../src/languages.json")).expect("valid language list"));
+    languages.iter().any(|language| language["tag"].as_str() == Some(tag))
 }
 #[tauri::command]
 fn boot() -> Value {
@@ -57,21 +62,20 @@ fn boot() -> Value {
 }
 #[tauri::command]
 fn set_update_language(app: tauri::AppHandle, language: String) -> Result<(), String> {
-    if !["zh-CN", "en", "fr-FR"].contains(&language.as_str()) { return Err("Invalid interface language.".into()); }
+    if !supports_locale(&language) { return Err("Invalid interface language.".into()); }
     if let Some(window) = app.get_webview_window("update") { window.emit("update-language", &language).map_err(|e| e.to_string())?; }
     Ok(())
 }
 #[tauri::command]
 async fn open_update_window(app: tauri::AppHandle, language: String) -> Result<(), String> {
-    if !["zh-CN", "en", "fr-FR"].contains(&language.as_str()) { return Err("Invalid interface language.".into()); }
+    if !supports_locale(&language) { return Err("Invalid interface language.".into()); }
     if let Some(window) = app.get_webview_window("update") {
         window.emit("check-update", &language).map_err(|e| e.to_string())?;
         window.unminimize().map_err(|e| e.to_string())?;
         return window.set_focus().map_err(|e| e.to_string());
     }
-    let title = if language == "en" {"openOfficeTab Software update"} else {"openOfficeTab 软件更新"};
     let mut builder = tauri::WebviewWindowBuilder::new(&app, "update", tauri::WebviewUrl::App(format!("update.html?language={language}").into()))
-        .title(title).inner_size(560.0, 530.0).min_inner_size(360.0, 400.0)
+        .title("openOfficeTab").inner_size(560.0, 530.0).min_inner_size(360.0, 400.0)
         .decorations(false).resizable(true).center();
     if let Some(owner) = app.get_webview_window("main") { builder = builder.owner(&owner).map_err(|e| e.to_string())?; }
     builder.build().map(|_| ()).map_err(|e| e.to_string())

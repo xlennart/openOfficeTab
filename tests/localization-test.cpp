@@ -34,14 +34,29 @@ int wmain(){
     // Match the host's bounded retries for nonblocking persistence writes.
     auto persisted=[](const std::function<bool()>& write){for(int i=0;i<100;i++){if(write())return true;Sleep(10);}return false;};
     assert(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)));
-    assert(i18n::resolve(0,0x0804)==1&&i18n::resolve(0,0x0404)==1&&i18n::resolve(0,0x0c04)==1);
-    assert(i18n::resolve(0,0x0409)==2&&i18n::resolve(0,0x0809)==2&&i18n::resolve(0,0x0407)==2);
-    assert(i18n::resolve(1,0x0409)==1&&i18n::resolve(2,0x0804)==2&&!i18n::valid(4)&&!i18n::valid(-1));
-    assert(i18n::resolve(0,0x040c)==3&&i18n::resolve(0,0x0c0c)==3&&i18n::resolve(3,0x0409)==3);
+    constexpr LANGID displayLanguages[]={0x0804,0x0409,0x040c,0x0419,0x0407,0x0411,0x0412,0x0c0a,0x0404,0x0416};
+    static_assert(sizeof(displayLanguages)/sizeof(displayLanguages[0])==i18n::languageCount);
+    for(int mode=1;mode<=i18n::languageCount;++mode){
+        assert(i18n::valid(mode)&&i18n::resolve(mode,0x0409)==mode);
+        assert(i18n::resolve(0,displayLanguages[mode-1])==mode);
+    }
+    assert(i18n::resolve(0,0x1004)==1&&i18n::resolve(0,0x0809)==2&&i18n::resolve(0,0x0c0c)==3);
+    assert(i18n::resolve(0,0x0c04)==9&&i18n::resolve(0,0x1404)==9&&i18n::resolve(0,0x7c04)==9);
+    assert(i18n::resolve(0,0x080a)==8&&i18n::resolve(0,0x0816)==10);
+    assert(i18n::resolve(0,0x0410)==2&&!i18n::valid(11)&&!i18n::valid(-1));
     std::set<std::wstring> keys;
-    for(const auto& entry:i18n::entries){assert(keys.insert(entry.zh).second);assert(*entry.zh&&*entry.en&&*entry.fr);assert(!wcscmp(i18n::text(1,entry.zh),entry.zh));assert(!wcscmp(i18n::text(2,entry.zh),entry.en));assert(!wcscmp(i18n::text(3,entry.zh),entry.fr));}
-    const wchar_t* filter=i18n::text(3,L"JSON 诊断文件");
-    assert(!wcscmp(filter+wcslen(filter)+1,L"*.json"));
+    for(const auto& entry:i18n::entries){
+        assert(keys.insert(entry.words[0]).second);
+        for(int mode=1;mode<=i18n::languageCount;++mode){
+            assert(entry.words[mode-1]&&*entry.words[mode-1]);
+            assert(!wcscmp(i18n::text(mode,entry.words[0]),entry.words[mode-1]));
+        }
+    }
+    for(int mode=1;mode<=i18n::languageCount;++mode){
+        const wchar_t* filter=i18n::text(mode,L"JSON 诊断文件\0*.json\0\0");
+        const wchar_t* pattern=filter+wcslen(filter)+1;
+        assert(!wcscmp(pattern,L"*.json")&&!pattern[7]);
+    }
     assert(!wcscmp(i18n::text(2,L"Unknown product name"),L"Unknown product name"));
     assert(i18n::groupLabel(2,3,12)==L"Group 3 (12 windows)");
     assert(i18n::closeSummary(2,2)==L"This tab group contains 2 documents.");
@@ -92,10 +107,14 @@ int wmain(){
     assert(persisted([&]{return session->setLanguage(2);})&&session->language()==2&&ui->invalidations==1);
     assert(!wcscmp(session->tr(L"保存"),L"Save")&&session->views[0]==view&&view->title==L"授课计划.xlsx"&&view->manualTabWidth==211);
     assert(persisted([&]{return session->setLanguage(1);})&&session->language()==1&&ui->invalidations==2);
-    assert(!session->setLanguage(4)&&session->settings.language==1&&ui->invalidations==2);
+    assert(!session->setLanguage(11)&&session->settings.language==1&&ui->invalidations==2);
     assert(persisted([&]{return session->setLanguage(3);})&&session->language()==3&&ui->invalidations==3);
     assert(!wcscmp(session->tr(L"保存"),L"Enregistrer")&&session->views[0]==view&&view->title==L"授课计划.xlsx");
     Settings remote;remote.root=root;assert(remote.load());remote.language=2;assert(persisted([&]{return remote.save();}));session->lastSettingsPoll=0;session->pollPersistence();assert(session->language()==2&&ui->invalidations==4);
+    for(int mode=4;mode<=i18n::languageCount;++mode){
+        assert(persisted([&]{return session->setLanguage(mode);})&&session->language()==mode);
+        assert(reopened.load()&&reopened.language==mode&&session->views[0]==view&&view->title==L"授课计划.xlsx");
+    }
     assert(persisted([&]{return session->setLanguage(0);})&&session->settings.language==0);
     session.reset();assert(reopened.load()&&reopened.language==0);DeleteFileW(store.path(L"settings.ini").c_str());assert(RemoveDirectoryW(root.c_str()));
     ribbon.reset();api.reset();factory.reset();app.reset();ui.reset();CoUninitialize();

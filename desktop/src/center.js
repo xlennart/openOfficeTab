@@ -1,4 +1,4 @@
-import {t,setLocale,currentLocale,resolveLanguage,errorText,bindStaticTranslations} from './localization.js';
+import {t,setLocale,currentLocale,resolveLanguage,languageMode,addLanguageOptions,errorText,bindStaticTranslations} from './localization.js';
 import {createIcons,ArrowUpRight,Check,CircleArrowUp,CircleCheck,CodeXml,House,Info,Minus,PackageCheck,SlidersHorizontal,Square,Star,Wrench,X} from 'lucide';
 import {bindGuide} from './guide.js';
 import {captureShortcut,shortcutLabel} from './tab-shortcut.js';
@@ -14,6 +14,7 @@ const colors={Word:'#235bb4',Excel:'#107c41',PowerPoint:'#c43b1c'};
 let snapshot=null,savedNative=null,savedAppearance={...defaults},busy=false,release=null,waitingUpdate=false,updateGeneration=0;
 let languageOverride=null,toastState=null,updatePhase='checked',automaticCheckFailed=false,installedHosts=null;
 const translateStatic=bindStaticTranslations(root);
+addLanguageOptions($('oot-language'));
 const shortcuts=[...root.querySelectorAll('[data-shortcut]')];
 let recordingShortcut=null;
 let lastDiagnostics=null;
@@ -30,7 +31,7 @@ function placeLanguage(){
 }
 function applySnapshotLanguage(value){
  const saved=value.language||{mode:0,locale:resolveLanguage(0,navigator.language),systemLocale:navigator.language};
- const mode=languageOverride==null?saved.mode:({'auto':0,'zh-CN':1,en:2,'fr-FR':3}[languageOverride]??saved.mode);
+ const mode=languageMode(languageOverride)??saved.mode;
  const locale=languageOverride==null?saved.locale:resolveLanguage(mode,saved.systemLocale);
  const changed=currentLocale()!==locale||!root.dataset.languageReady;
  if(changed){setLocale(locale);translateStatic();refreshCaption();root.dataset.languageReady='true';invoke('set_update_language',{language:locale}).catch(()=>{});}
@@ -271,7 +272,7 @@ try{
  await window.__TAURI__.event.listen('open-page',event=>{if(busy)return;const context=typeof event.payload==='string'?{page:event.payload}:event.payload;if(context.language!=null){languageOverride=context.language;setSnapshot(snapshot);}route(context.page);});
  if(boot.uninstall)$('oot-uninstall').click();
  if(snapshot.preferences.autoCheck&&boot.page!=='installer'&&!busy)void checkUpdate(true);
-}catch(error){setLocale(resolveLanguage(({auto:0,'zh-CN':1,en:2,'fr-FR':3}[languageOverride]??0),navigator.language));translateStatic();refreshCaption();renderPreview();setBusy(false);root.dataset.languageReady='true';toast(error,true);}
+}catch(error){setLocale(resolveLanguage(languageMode(languageOverride)??0,navigator.language));translateStatic();refreshCaption();renderPreview();setBusy(false);root.dataset.languageReady='true';toast(error,true);}
 }
 void initialize();
 window.addEventListener('focus',async()=>{if(!snapshot||busy)return;try{
