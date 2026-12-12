@@ -54,6 +54,15 @@ bool Client::reorder(Session& s,uint64_t from,uint64_t to){
         uint64_t order=1;for(auto m:ordered)m->order=order++;done=true;
     });if(done)tick(s);return done;
 }
+void Client::sortByName(Session& s,HWND root,uint64_t group){
+    bool sorted=false;
+    store.access([&](Ledger& state){
+        for(auto& m:state.members)if(m.group==group&&m.owner==owner&&window(m)==root&&live(m)){
+            sortGroupByName(state,group);sorted=true;break;
+        }
+    });
+    if(sorted)tick(s);
+}
 void Client::tick(Session& s){
     if(ticking||!owner||!start||s.stopped||s.refreshing||s.executing||s.coordinatingWindows)return;
     struct Busy{bool& v;Busy(bool& value):v(value){v=true;}~Busy(){v=false;}} busy(ticking);

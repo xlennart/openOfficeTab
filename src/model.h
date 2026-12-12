@@ -137,6 +137,7 @@ public:
     void create(bool independent=false,HWND owner=nullptr);void open();void quitIfEmpty();void finishClose();void nativeClose();
     void batchClose(std::vector<unsigned long long> ids,bool fromFrame=false);
     void saveAll(HWND owner=nullptr);void reorder(unsigned long long from,unsigned long long to);
+    void sortTabsByName(unsigned long long id,HWND owner=nullptr);
     void toggleGroup();void restore();void toggleVisible();void changed();
     void align(const std::shared_ptr<View>& target,const std::shared_ptr<View>& source);
     void updateTaskbar();void restoreView(View&);

@@ -30,6 +30,12 @@ int wmain(int argc,wchar_t** argv){
         // it must not strand the other member in the original group.
         assert(join(state,left.key,third.key,GetTickCount64()));assert(left.group==right.group&&right.group==third.group);
         assert(left.selected==third.key&&right.selected==third.key);
+        wcscpy_s(left.title,L"Series 10.docx");
+        wcscpy_s(right.title,L"Series 2.xlsx");
+        wcscpy_s(third.title,L"Series 1.pptx");
+        sortGroupByName(state,left.group);
+        assert(third.order==1&&right.order==2&&left.order==3);
+        assert(left.selected==third.key&&right.selected==third.key&&third.selected==third.key);
         RemovePropW(c,windowProperty);normalize(state);
         right.ready=0;assert(!enqueue(state,left.key,right.key,Activate,GetTickCount64()));right.ready=1;
         right.locked=1;assert(!enqueue(state,left.key,right.key,Close,GetTickCount64()));right.locked=0;

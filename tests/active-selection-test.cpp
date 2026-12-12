@@ -136,4 +136,28 @@ void test(Host host){
     assert(s->refresh()&&s->views.empty()&&s->activeId==0&&s->failures==0);
     s->stop();s.reset();DestroyWindow(a);DestroyWindow(b);
 }
-int main(){CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);module=GetModuleHandleW(nullptr);test(Host::Word);test(Host::PowerPoint);CoUninitialize();std::cout<<"Word/PPT native content, COM selection, rendered highlight, unchanged-slot reconciliation, reentrant handover, modal guards and unknown-state snapshots passed.\n";}
+void testFileNameSort(){
+    auto app=dispatch();app->properties[L"Name"]=Var(std::wstring(L"Word"));
+    auto session=std::make_shared<Session>(app.get(),L"tab-sort-test");
+    auto add=[&](unsigned long long id,unsigned group,const wchar_t* title,bool independent=false){
+        auto v=std::make_shared<View>();v->id=id;v->groupId=group;v->title=title;v->independent=independent;
+        session->views.push_back(v);
+    };
+    add(1,2,L"Series 10 part 1.docx");
+    add(2,1,L"Series 10.docx");
+    add(3,2,L"Series 2 part 10.docx");
+    add(4,2,L"Series 1 part 1.docx",true);
+    add(5,2,L"Series 2 part 2.docx:2");
+    add(6,2,L"series 2 part 2.docx:1");
+    add(7,1,L"Series 2.docx");
+    session->setActiveView(3);
+    auto ids=[&]{std::vector<unsigned long long> result;for(auto& v:session->views)result.push_back(v->id);return result;};
+    session->sortTabsByName(4);
+    assert((ids()==std::vector<unsigned long long>{1,2,3,4,5,6,7}));
+    session->sortTabsByName(1);
+    assert((ids()==std::vector<unsigned long long>{5,2,6,4,3,1,7}));
+    assert(session->activeId==3&&session->activeTabId()==3);
+    session->reorder(6,5);
+    assert((ids()==std::vector<unsigned long long>{6,5,2,4,3,1,7}));
+}
+int main(){CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);module=GetModuleHandleW(nullptr);test(Host::Word);test(Host::PowerPoint);testFileNameSort();CoUninitialize();std::cout<<"Word/PPT native content, COM selection, rendered highlight, unchanged-slot reconciliation, reentrant handover, modal guards, unknown-state snapshots and group file-name sorting passed.\n";}

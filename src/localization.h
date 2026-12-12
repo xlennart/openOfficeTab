@@ -27,6 +27,7 @@ inline constexpr Entry entries[]={
     {L"锁定标签",L"Lock tab",L"Verrouiller l’onglet"},
     {L"移动标签",L"Move tab",L"Déplacer l’onglet"},
     {L"重命名文件…",L"Rename file…",L"Renommer le fichier…"},
+    {L"本组按文件名排序",L"Sort group by file name",L"Trier le groupe par nom de fichier"},
     {L"重命名文件",L"Rename file",L"Renommer le fichier"},
     {L"新文件名",L"New file name",L"Nouveau nom de fichier"},
     {L"重命名",L"Rename",L"Renommer"},

@@ -290,7 +290,9 @@ public:
     }
 };
 
-inline void populate(Menu& menu, const View& view, int language) {
+constexpr UINT sortGroupByNameId = 21;
+
+inline void populate(Menu& menu, const View& view, int language, bool canSortGroup = true) {
     auto tr = [=](const wchar_t* key) { return i18n::text(language, key); };
     HMENU root = menu.handle();
     menu.add(root, 2, tr(L"保存"), Glyph::save, !view.readOnly);
@@ -304,6 +306,7 @@ inline void populate(Menu& menu, const View& view, int language) {
     menu.add(move, 14, tr(L"移动到标签组…"));
     menu.add(move, 15, tr(L"新建为独立窗口"));
     menu.add(root, 10, tr(L"锁定标签"), Glyph::lock, true, view.locked);
+    menu.add(root, sortGroupByNameId, tr(L"本组按文件名排序"), Glyph::none, canSortGroup);
     menu.separator();
     menu.add(root, 5, tr(L"关闭当前标签"), Glyph::close, !view.locked, false, true);
     HMENU close = menu.submenu(root, 101, tr(L"批量关闭"), Glyph::stack, true);
