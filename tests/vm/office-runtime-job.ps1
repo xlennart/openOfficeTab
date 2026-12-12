@@ -6,7 +6,7 @@ if([IO.Path]::GetDirectoryName($jobDirectory) -ne 'C:\OOT-QA\runs' -or [IO.Path]
 $request=Get-Content (Join-Path $jobDirectory 'request.json') -Raw|ConvertFrom-Json
 $jobId=[IO.Path]::GetFileName($jobDirectory);$root=Join-Path $jobDirectory 'package'
 if($request.schema -ne 1 -or $request.jobId -ne $jobId){throw 'Request identity mismatch.'}
-if($request.suite -and $request.suite -notin @('full','mixed-office')){throw 'Unknown validation suite.'}
+if($request.suite -and $request.suite -notin @('full','mixed-office','group-sort')){throw 'Unknown validation suite.'}
 Add-Type @'
 using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;
 public static class OfficeVmDesktop {
@@ -89,6 +89,33 @@ function Run([string]$label,[string]$file,[string[]]$extra){
 }
 function Close-Fixtures([switch]$RecoverLifecycle) {
  . (Join-Path $root 'tests/common.ps1')
+ if($RecoverLifecycle -and $request.suite -eq 'group-sort'){
+  $hostNames=@{WINWORD='Word';EXCEL='Excel';POWERPNT='PowerPoint'}
+  $fixtureNames=@{Word='word-demo.docx';Excel='excel-demo.xlsx';PowerPoint='powerpoint-demo.pptx'}
+  foreach($process in @(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue)){
+   $hostName=$hostNames[$process.ProcessName]
+   $record=Get-Content (Join-Path $root "artifacts/sort-x86-$hostName.json") -Raw|ConvertFrom-Json
+   if($record.pid -ne $process.Id -or ([datetimeoffset]::Parse($record.startUtc)).UtcDateTime.Ticks -ne $process.StartTime.ToUniversalTime().Ticks -or @(Get-Process $process.ProcessName).Count -ne 1){throw 'Sort fixture process identity changed; preserved.'}
+   $expectedHash=(Get-FileHash (Join-Path $root ('tests/fixtures/'+$fixtureNames[$hostName]))).Hash
+   $app=$null;$docs=$null;$windows=$null;$protected=$null;$owned=@()
+   try{
+    $app=[OfficeRot]::Attach($hostName)
+    if($hostName -eq 'Word'){$docs=$app.Documents}elseif($hostName -eq 'Excel'){$docs=$app.Workbooks}else{$docs=$app.Presentations}
+    $windows=$app.Windows;$protected=$app.ProtectedViewWindows
+    if($docs.Count -gt 5 -or $windows.Count -ne $docs.Count -or $protected.Count){throw 'Unexpected sort fixture windows; preserved.'}
+    foreach($document in $docs){
+     $owned+=,$document
+     $file=[IO.Path]::GetFullPath($document.FullName);$folder=[IO.Path]::GetDirectoryName($file)
+     if([IO.Path]::GetDirectoryName($folder) -ine (Join-Path $root 'artifacts') -or [IO.Path]::GetFileName($folder) -notmatch '^sort-fixtures-[a-f0-9]{32}$' -or [IO.Path]::GetFileNameWithoutExtension($file) -notmatch '^(?:(1|2|10|80|90)-sort|Report-(1|2|10|80|90))$' -or !$document.Saved -or (Get-FileHash -LiteralPath $file).Hash -ne $expectedHash){throw 'Unexpected or edited sort fixture; preserved.'}
+    }
+    foreach($document in $owned){$document.Close()}
+    if(!$process.HasExited -and $docs.Count -eq 0){Invoke-OotOfficeQuit -Application $app -HostName $hostName}
+   }finally{Release-OotOfficeReferences (@($protected,$windows)+$owned+@($docs,$app)) -Borrowed}
+   if(!(Wait-OotOfficeProcessExit -ProcessId $process.Id -ProcessStartUtc ([datetimeoffset]::Parse($record.startUtc)).UtcDateTime)){throw 'Owned sort fixture process remains; preserved.'}
+   $report.stages+=@{name=('sort-fixtures-normal-exit-'+$hostName);pid=$process.Id;status='passed'};Report
+  }
+  return
+ }
  foreach($hostName in 'Word','Excel','PowerPoint'){
   $report.recoveryStep='attach-'+$hostName;Report
   if($RecoverLifecycle -and -not @(Get-Process @{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$hostName] -ErrorAction SilentlyContinue).Count){
@@ -207,6 +234,17 @@ try{
  if(-not $installed.ok){throw 'Unified installer reported failure.'}
  $report.stages+=@{name='unified-install';pid=$setup.Id;exitCode=$setup.ExitCode;status='passed'};Report
  Run 'registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)
+ if($request.suite -eq 'group-sort'){
+  $report.suite='group-sort'
+  $requestedHosts=if($request.sortHosts){@($request.sortHosts)}else{@('Word','Excel','PowerPoint')}
+  if(@($requestedHosts|Where-Object {$_ -notin @('Word','Excel','PowerPoint')}).Count){throw 'Invalid sort host list.'}
+  foreach($hostName in $requestedHosts){
+   $stageArgs=@('-HostName',$hostName,'-Architecture','x86')
+   if($hostName -eq 'Word' -and $request.probeWordWorkspace -eq $true){$stageArgs+='-ProbeWordWorkspace'}
+   Run ('group-sort-'+$hostName) (Join-Path $root 'tests/group-sort-runtime.ps1') $stageArgs
+  }
+  $report.status='passed';return
+ }
  Run 'automation-cleanup' (Join-Path $root 'tests/office-automation-cleanup-runtime.ps1') @('-Architecture','x86')
  if($request.suite -ne 'mixed-office'){
  foreach($hostName in 'Word','Excel','PowerPoint'){Run ('tab-customization-'+$hostName) (Join-Path $root 'tests/tab-customization-runtime.ps1') @('-HostName',$hostName,'-Architecture','x86')}

@@ -4,7 +4,8 @@
  [string]$VMX='D:\VMs\Win11-LTSC-OfficeX86\Win11-LTSC-OfficeX86.vmx',
  [string]$Vmrun='C:\Program Files\VMware\VMware Workstation\vmrun.exe',
  [string]$CredentialPath=(Join-Path $env:USERPROFILE 'AppData\Local\openOfficetab.Development\office-x86.credential.xml'),
- [string]$DeliveryDirectory,[switch]$KeepVMRunning,[int]$TimeoutMinutes=20,[ValidateSet('full','mixed-office')][string]$Suite='full'
+ [string]$DeliveryDirectory,[switch]$KeepVMRunning,[int]$TimeoutMinutes=20,[ValidateSet('full','mixed-office','group-sort')][string]$Suite='full',
+ [ValidateSet('Word','Excel','PowerPoint')][string[]]$SortHosts=@('Word','Excel','PowerPoint'),[switch]$ProbeWordWorkspace
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -140,6 +141,7 @@ try{
  if($Action -eq 'Inspect'){Start-Worker 'Inspect';$inspection=Wait-Report 'inspection.json' 30;$inspection|ConvertTo-Json -Depth 8;return}
  if($Action -eq 'RecoverFixtures'){Start-Worker 'RecoverFixtures';$recovery=Wait-Report 'recovery.json' 120;if($recovery.status -ne 'passed'){throw 'Owned fixture recovery failed; documents preserved.'};$recovery|ConvertTo-Json -Depth 8;return}
  $request=@{schema=1;jobId=$JobId;version=$version;suite=$Suite;createdUtc=[DateTime]::UtcNow.ToString('o')}
+ if($Suite -eq 'group-sort'){$request.sortHosts=@($SortHosts | Select-Object -Unique);$request.probeWordWorkspace=[bool]$ProbeWordWorkspace}
  if($Action -eq 'Run'){
   if(Test-Path (Join-Path $directory 'result.json')){throw 'This jobId already has runtime evidence. Use Collect or a fresh jobId.'}
   if((Vm 'fileExistsInGuest' @($guestDirectory+'\result.json')) -eq 'The file exists.'){throw 'Guest runtime evidence already exists; use Collect or a fresh jobId.'}
@@ -151,6 +153,7 @@ try{
   $request.x64Sha256=(Get-FileHash (Join-Path $root 'dist/x64/openOfficetab.dll')).Hash
   $qa=Join-Path $directory 'qa';New-Item -ItemType Directory -Force "$qa/tests/fixtures","$qa/build"|Out-Null
   foreach($name in 'common.ps1','lifecycle-runtime.ps1','lifecycle-process-runtime.ps1','office-automation-cleanup-runtime.ps1','save-runtime.ps1','save-suite-runtime.ps1','language-runtime.ps1','desktop-install-runtime.ps1','mixed-office-runtime.ps1','powerpoint-live-rename-runtime.ps1','ribbon-icons-runtime.ps1','dense-tabs-runtime.ps1','dense-tabs-process-runtime.ps1','tab-customization-runtime.ps1') {Copy-Item (Join-Path $root "tests/$name") "$qa/tests"}
+  if($Suite -eq 'group-sort'){Copy-Item (Join-Path $root 'tests/group-sort-runtime.ps1') "$qa/tests"}
   foreach($name in 'word-demo.docx','excel-demo.xlsx','powerpoint-demo.pptx'){Copy-Item (Join-Path $root "tests/fixtures/$name") "$qa/tests/fixtures"}
   Compress-Archive -Path "$qa/*" -DestinationPath (Join-Path $directory 'qa.zip') -Force
   $request.qaSha256=(Get-FileHash (Join-Path $directory 'qa.zip')).Hash
