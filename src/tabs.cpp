@@ -152,6 +152,28 @@ void Tabs::finishResize(bool cancel){
     if(id)resizePreviousFocus=nullptr;
 }
 static void fill(HDC d,RECT r,COLORREF c){HBRUSH b=CreateSolidBrush(c);FillRect(d,&r,b);DeleteObject(b);}
+static COLORREF underlineColor(Host host,bool dark){
+    switch(host){
+        case Host::Excel:return dark?RGB(96,189,130):RGB(15,112,59);
+        case Host::PowerPoint:return dark?RGB(225,150,109):RGB(177,55,25);
+        default:return dark?RGB(130,171,241):RGB(22,81,170);
+    }
+}
+static void drawUnderline(HDC dc,RECT tab,int inset,int scale,bool top,COLORREF color){
+    int left=tab.left+inset,right=tab.right-inset;
+    if(right<=left)return;
+    int thickness=MulDiv(2,scale,96),edge=MulDiv(1,scale,96);
+    int y=top?tab.top+edge:tab.bottom-edge-thickness;
+    HBRUSH brush=CreateSolidBrush(color);
+    if(!brush)return;
+    auto previousBrush=SelectObject(dc,brush);
+    auto previousPen=SelectObject(dc,GetStockObject(NULL_PEN));
+    // GDI's penless RoundRect omits the final row and column.
+    RoundRect(dc,left,y,right+1,y+thickness+1,thickness,thickness);
+    SelectObject(dc,previousPen);
+    SelectObject(dc,previousBrush);
+    DeleteObject(brush);
+}
 static void text(HDC d,std::wstring s,RECT r,COLORREF c,UINT flags=DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX){SetTextColor(d,c);DrawTextW(d,s.c_str(),(int)s.size(),&r,flags);}
 static Gdiplus::Color color(COLORREF c){return Gdiplus::Color(255,GetRValue(c),GetGValue(c),GetBValue(c));}
 static void rounded(HDC d,RECT r,int diameter,COLORREF bg,COLORREF border,bool outline=false){
@@ -209,7 +231,8 @@ void Tabs::paint(HDC target,RECT rc){
     if(session&&session->host==Host::Excel)accent=dark?RGB(91,190,137):RGB(16,124,65);
     if(session&&session->host==Host::PowerPoint)accent=dark?RGB(240,141,107):RGB(196,59,28);
     if(!dark)fg=tabcolor::foreground(bg);
-    if(contrast){bg=GetSysColor(COLOR_WINDOW);fg=GetSysColor(COLOR_WINDOWTEXT);selected=GetSysColor(COLOR_HIGHLIGHT);accent=GetSysColor(COLOR_HIGHLIGHTTEXT);border=fg;}
+    COLORREF underline=underlineColor(session?session->host:Host::Word,dark);
+    if(contrast){bg=GetSysColor(COLOR_WINDOW);fg=GetSysColor(COLOR_WINDOWTEXT);selected=GetSysColor(COLOR_HIGHLIGHT);underline=accent=GetSysColor(COLOR_HIGHLIGHTTEXT);border=fg;}
     int scale=dpi(hwnd),pad=MulDiv(8,scale,96),button=MulDiv(30,scale,96),tabH=height;
     RECT local{0,0,width,height};fill(d,local,contrast?bg:(session?session->surroundColor():tabcolor::surround(dark)));SetBkMode(d,TRANSPARENT);
     int panelInset=dark&&blended?0:MulDiv(8,scale,96),panelRadius=dark&&blended?0:MulDiv(16,scale,96);
@@ -259,7 +282,8 @@ void Tabs::paint(HDC target,RECT rc){
             COLORREF tabColor=active?selected:(v->id==hover&&!contrast?hoverColor:bg);
             if(blended&&active)openTab(d,r,MulDiv(8,scale,96),tabColor,border,towardTop);
             else rounded(d,r,MulDiv(16,scale,96),tabColor,border,active);
-            if(active&&session->settings.accentPosition!=2){int thick=std::max(2,MulDiv(2,scale,96));int y=session->settings.accentPosition==1?r.top+MulDiv(1,scale,96):r.bottom-thick-MulDiv(1,scale,96);RECT line{r.left+pad,y,r.right-pad,y+thick};HBRUSH b=CreateSolidBrush(accent);auto ob=SelectObject(d,b);auto op=SelectObject(d,GetStockObject(NULL_PEN));RoundRect(d,line.left,line.top,line.right,line.bottom,thick,thick);SelectObject(d,ob);SelectObject(d,op);DeleteObject(b);}
+            if(active&&session->settings.accentPosition!=2)
+                drawUnderline(d,r,pad,scale,session->settings.accentPosition==1,underline);
             bool showClose=showsClose(r,scale),iconOnly=v->mixedGroup&&r.right-r.left<MulDiv(56,scale,96);
             RECT label{r.left+pad,r.top,r.right-(showClose?button:pad),r.bottom-MulDiv(2,scale,96)};std::wstring title=std::wstring(v->locked?L"● ":L"")+(v->saved?L"":L"* ")+v->title;
             if(v->mixedGroup){int box=MulDiv(22,scale,96),edge=MulDiv(16,scale,96),cy=(label.top+label.bottom)/2,left=iconOnly?(r.left+r.right-box)/2:label.left;RECT app{left,cy-box/2,left+box,cy-box/2+box};

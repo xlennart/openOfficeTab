@@ -79,7 +79,7 @@ void test(Host host){
     s->setActiveView(2);assert(s->activeTabId(a)==2&&s->displayedTabId(a)==1&&s->displayedTabId(b)==2);
     Ptr<Tabs> tabs(new Tabs(),false);HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=720;info.bmiHeader.biHeight=-40;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
     void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);auto old=SelectObject(dc,image);
-    COLORREF accent=host==Host::Word?RGB(35,91,180):RGB(196,59,28);
+    COLORREF accent=host==Host::Word?RGB(22,81,170):RGB(177,55,25);
     auto accents=[&](int left){int n=0;for(int y=0;y<10;y++)for(int x=left;x<left+50;x++)if(GetPixel(dc,x,y)==accent)n++;return n;};
     tabs->Bind(s.get(),a);tabs->paint(dc,RECT{0,0,720,40});GdiFlush();assert(accents(40)>30&&accents(160)==0);
     tabs->Bind(s.get(),b);tabs->paint(dc,RECT{0,0,720,40});GdiFlush();assert(accents(40)==0&&accents(160)>30);

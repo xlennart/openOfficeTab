@@ -28,12 +28,17 @@ int main(){
     HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-192;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
     void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);auto old=SelectObject(dc,image);
     RECT bounds{0,0,720,40};auto paint=[&]{tabs->paint(dc,bounds);GdiFlush();};
-    auto countAccent=[&](int top,int bottom,COLORREF expected=RGB(16,124,65)){int count=0;for(int y=top;y<bottom;y++)for(int x=24;x<100;x++)if(GetPixel(dc,x,y)==expected)count++;return count;};
+    auto countAccent=[&](int top,int bottom,COLORREF expected=RGB(15,112,59)){int count=0;for(int y=top;y<bottom;y++)for(int x=24;x<100;x++)if(GetPixel(dc,x,y)==expected)count++;return count;};
     for(int style=0;style<=1;style++)for(int accent=0;accent<=2;accent++){
         session->settings.barStyle=style;session->settings.accentPosition=accent;paint();
         assert(GetPixel(dc,500,20)==(style?RGB(240,240,240):RGB(255,255,255)));
         assert(accent==2 ? countAccent(0,40)==0 : countAccent(accent==1?0:30,accent==1?10:40)>50);
-        if(style){assert(GetPixel(dc,60,37)==RGB(255,255,255));assert(GetPixel(dc,500,38)==RGB(213,213,213));}
+        if(accent!=2){
+            int rows=0;
+            for(int y=0;y<40;y++)if(GetPixel(dc,80,y)==RGB(15,112,59))rows++;
+            assert(rows==2);
+        }
+        if(style){assert(GetPixel(dc,60,35)==RGB(255,255,255));assert(GetPixel(dc,500,38)==RGB(213,213,213));}
         assert(GetPixel(dc,0,20)==RGB(237,235,233));
         assert(GetPixel(dc,8,1)==RGB(237,235,233));
         assert(GetPixel(dc,711,1)==RGB(237,235,233));
@@ -57,12 +62,14 @@ int main(){
     session->settings.barColor=tabcolor::defaultBackground();session->settings.customBarColor=false;session->settings.barStyle=1;
     for(auto host:{Host::Word,Host::Excel,Host::PowerPoint}){
         session->host=host;session->settings.accentPosition=1;paint();
-        COLORREF expected=host==Host::Word?RGB(35,91,180):host==Host::Excel?RGB(16,124,65):RGB(196,59,28);
+        COLORREF expected=host==Host::Word?RGB(22,81,170):host==Host::Excel?RGB(15,112,59):RGB(177,55,25);
         assert(countAccent(0,10,expected)>50);
     }
     session->host=Host::Excel;session->settings.dark=true;session->settings.themeMode=2;
     for(auto host:{Host::Word,Host::Excel,Host::PowerPoint})for(int position:{1,3}){
         session->host=host;session->settings.position=position;paint();
+        COLORREF expected=host==Host::Word?RGB(130,171,241):host==Host::Excel?RGB(96,189,130):RGB(225,150,109);
+        assert(countAccent(0,10,expected)>50);
         assert(GetPixel(dc,500,20)==RGB(38,38,38));
         assert(GetPixel(dc,0,20)==GetPixel(dc,500,20)); // rounded gutters share the surface
         assert(GetPixel(dc,500,position==3?2:0)==GetPixel(dc,500,20)); // no contrasting top strip
