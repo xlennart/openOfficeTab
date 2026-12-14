@@ -55,6 +55,7 @@ void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
     if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)){if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
     layingOut=true;
     auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));RECT r{},current{};GetWindowRect(compactFrame,&r);MapWindowPoints(nullptr,hostWindow,(POINT*)&r,2);GetWindowRect(hwnd,&current);MapWindowPoints(nullptr,hostWindow,(POINT*)&current,2);
+    if(session&&session->host==Host::Word&&session->settings.alignWordWorkspace)windowlayout::constrainWordTabBounds(hostWindow,r);
     if(!EqualRect(&r,&current))SetWindowPos(hwnd,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE);
     else if(::GetWindow(hostWindow,GW_CHILD)!=hwnd&&::GetWindow(hostWindow,GW_CHILD)!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);

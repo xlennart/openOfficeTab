@@ -97,6 +97,38 @@ inline bool reserveFrame(HWND frame,HWND ole,HWND host,bool previouslyOwned=fals
     PhysicalCoordinates context;RECT bounds{},client{};
     return GetWindowRect(frame,&bounds)&&GetClientRect(host,&client)&&bounds.right-bounds.left>=(client.right-client.left)*3/4&&bounds.bottom>bounds.top&&bounds.bottom-bounds.top<=MulDiv(tablayout::rowHeight*(tablayout::maxRowsLimit+1),dpi(frame),96);
 }
+// Work in the caller's host-client coordinates. A horizontal split may have
+// two Word views with the same span. Different spans leave the full strip.
+inline void constrainWordTabBounds(HWND host,RECT& bounds){
+    if(!host||IsIconic(host))return;
+    struct Search {
+        HWND host;
+        DWORD thread;
+        RECT client{};
+        RECT viewport{};
+        bool found=false,ambiguous=false;
+    } search{host,GetWindowThreadProcessId(host,nullptr)};
+    if(!search.thread||!GetClientRect(host,&search.client))return;
+    EnumChildWindows(host,[](HWND child,LPARAM data)->BOOL{
+        auto& search=*reinterpret_cast<Search*>(data);
+        if(!IsWindowVisible(child)||GetWindowThreadProcessId(child,nullptr)!=search.thread)return TRUE;
+        wchar_t className[16]{};
+        if(!GetClassNameW(child,className,_countof(className))||wcscmp(className,L"_WwG"))return TRUE;
+        RECT window{},clipped{};
+        if(!GetWindowRect(child,&window))return TRUE;
+        MapWindowPoints(nullptr,search.host,(POINT*)&window,2);
+        if(!IntersectRect(&clipped,&window,&search.client))return TRUE;
+        if(search.found&&(clipped.left!=search.viewport.left||clipped.right!=search.viewport.right)){
+            search.ambiguous=true;return FALSE;
+        }
+        search.viewport=clipped;search.found=true;return TRUE;
+    },reinterpret_cast<LPARAM>(&search));
+    if(!search.found||search.ambiguous)return;
+    LONG left=std::max(bounds.left,search.viewport.left),right=std::min(bounds.right,search.viewport.right);
+    // Leave room for the three trailing controls and at least one compact tab.
+    if(right-left<MulDiv(160,dpi(host),96))return;
+    bounds.left=left;bounds.right=right;
+}
 inline bool seamBounds(const RECT& reserved,const RECT& ribbon,int scale,RECT& result){
     int edge=std::max(1,MulDiv(3,scale,96));
     if(reserved.right<=reserved.left||ribbon.bottom-ribbon.top<MulDiv(96,scale,96)||abs(ribbon.bottom-reserved.top)>edge)return false;

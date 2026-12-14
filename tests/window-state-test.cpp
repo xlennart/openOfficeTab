@@ -91,6 +91,27 @@ int main(){
     SetParent(content,parking);assert(windowlayout::ribbonInitializing(chromeRoot));
     SetParent(content,chromeBar);assert(!windowlayout::ribbonInitializing(chromeRoot));
     ShowWindow(chromeBar,SW_HIDE);assert(!windowlayout::ribbonInitializing(chromeRoot)); // intentionally hidden
+
+    WNDCLASSW wordViewClass=cls;wordViewClass.lpszClassName=L"_WwG";RegisterClassW(&wordViewClass);
+    HWND wordView=window(wordViewClass.lpszClassName,chromeRoot,210,220,560,160);
+    HWND splitView=window(wordViewClass.lpszClassName,chromeRoot,210,380,560,150);
+    assert(wordView&&splitView);
+    RECT fullStrip{0,180,800,220},aligned=fullStrip;
+    windowlayout::constrainWordTabBounds(chromeRoot,aligned);
+    assert(EqualRect(&aligned,&fullStrip)); // Hidden views cannot claim the strip.
+    ShowWindow(wordView,SW_SHOWNOACTIVATE);ShowWindow(splitView,SW_SHOWNOACTIVATE);
+    windowlayout::constrainWordTabBounds(chromeRoot,aligned);
+    assert(aligned.left==210&&aligned.right==770&&aligned.top==180&&aligned.bottom==220);
+    SetWindowPos(splitView,nullptr,230,380,540,150,SWP_NOZORDER|SWP_NOACTIVATE);
+    aligned=fullStrip;windowlayout::constrainWordTabBounds(chromeRoot,aligned);
+    assert(EqualRect(&aligned,&fullStrip)); // Different visible spans are ambiguous.
+    ShowWindow(splitView,SW_HIDE);
+    SetWindowPos(wordView,nullptr,300,220,470,160,SWP_NOZORDER|SWP_NOACTIVATE);
+    windowlayout::constrainWordTabBounds(chromeRoot,aligned);
+    assert(aligned.left==300&&aligned.right==770);
+    SetWindowPos(wordView,nullptr,700,220,95,160,SWP_NOZORDER|SWP_NOACTIVATE);
+    aligned=fullStrip;windowlayout::constrainWordTabBounds(chromeRoot,aligned);
+    assert(EqualRect(&aligned,&fullStrip)); // Leave room for OfficeTab's controls.
     DestroyWindow(chromeRoot);
     WNDCLASSW workClass=cls;workClass.lpszClassName=L"MsoWorkPane";RegisterClassW(&workClass);
     HWND work=window(L"MsoWorkPane",strip,0,0,800,40);

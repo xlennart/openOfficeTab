@@ -354,7 +354,10 @@ void Session::syncPanes(){
                 // OLE may be parked in a 50x50 host during Office activation.
                 // Its transient width must not shrink the requested tab height.
                 RECT bounds{};
-                {windowlayout::PhysicalCoordinates physical;GetClientRect(v->hwnd,&bounds);}
+                {windowlayout::PhysicalCoordinates physical;
+                    GetClientRect(v->hwnd,&bounds);
+                    if(host==Host::Word&&settings.alignWordWorkspace)windowlayout::constrainWordTabBounds(v->hwnd,bounds);
+                }
                 long desired=MulDiv(tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
                 // Respect an Office minimum instead of repeatedly fighting it.
                 if(it->requestedHeight!=desired){put(it->office.get(),L"Height",Var(desired));it->requestedHeight=desired;}
