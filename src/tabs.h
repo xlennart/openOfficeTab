@@ -19,6 +19,7 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     RECT addRect{},listRect{},settingsRect{};
     unsigned long long pressed=0,hover=0;
     int hoverButton=0;
+    bool trackingMouse=false;
     bool hasOverflow=false;
     POINT down{};
     bool dragging=false,pressedClose=false;

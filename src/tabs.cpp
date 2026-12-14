@@ -282,8 +282,12 @@ void Tabs::paint(HDC target,RECT rc){
             COLORREF tabColor=active?selected:(v->id==hover&&!contrast?hoverColor:bg);
             if(blended&&active)openTab(d,r,MulDiv(8,scale,96),tabColor,border,towardTop);
             else rounded(d,r,MulDiv(16,scale,96),tabColor,border,active);
-            if(active&&session->settings.accentPosition!=2)
-                drawUnderline(d,r,pad,scale,session->settings.accentPosition==1,underline);
+            bool emphasizeHover=session->settings.accentHover&&!contrast&&!dragging&&!resizing&&v->id==hover;
+            if((active||emphasizeHover)&&session->settings.accentPosition!=2){
+                int inset=active&&emphasizeHover?MulDiv(5,scale,96):pad;
+                COLORREF line=active?underline:(dark?RGB(102,102,102):RGB(209,209,209));
+                drawUnderline(d,r,inset,scale,session->settings.accentPosition==1,line);
+            }
             bool showClose=showsClose(r,scale),iconOnly=v->mixedGroup&&r.right-r.left<MulDiv(56,scale,96);
             RECT label{r.left+pad,r.top,r.right-(showClose?button:pad),r.bottom-MulDiv(2,scale,96)};std::wstring title=std::wstring(v->locked?L"● ":L"")+(v->saved?L"":L"* ")+v->title;
             if(v->mixedGroup){int box=MulDiv(22,scale,96),edge=MulDiv(16,scale,96),cy=(label.top+label.bottom)/2,left=iconOnly?(r.left+r.right-box)/2:label.left;RECT app{left,cy-box/2,left+box,cy-box/2+box};
@@ -332,6 +336,11 @@ void Tabs::paint(HDC target,RECT rc){
     SelectObject(d,oldFont);if(boldFont)DeleteObject(boldFont);DeleteObject(font);RestoreDC(d,savedClip);BitBlt(target,rc.left,rc.top,width,height,d,0,0,SRCCOPY);SelectObject(d,oldBmp);DeleteObject(bmp);DeleteDC(d);
 }
 void Tabs::click(UINT msg,WPARAM,LPARAM lp){
+    if(msg==WM_MOUSELEAVE){
+        trackingMouse=false;
+        if(hover||hoverButton){hover=0;hoverButton=0;if(hwnd)InvalidateRect(hwnd,nullptr,FALSE);}
+        return;
+    }
     if(!session)return;
     auto s=session->shared_from_this();HWND display=hwnd;
     POINT p{GET_X_LPARAM(lp),GET_Y_LPARAM(lp)};auto id=at(p);
@@ -348,7 +357,9 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
     }
     if(msg==WM_LBUTTONDOWN){auto edge=edgeAt(p);if(edge){auto v=s->find(edge);if(v){resizing=edge;resizeOriginalWidth=v->manualTabWidth;for(auto& x:hit)if(x.first==edge)resizeStartWidth=std::max(1,MulDiv(x.second.right-x.second.left+MulDiv(3,dpi(hwnd),96),96,dpi(hwnd)));down=p;pressed=0;dragging=false;resizePreviousFocus=GetFocus();if(hwnd)SetFocus(hwnd);SetCapture(hwnd);SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));}return;}}
     if(msg==WM_LBUTTONUP&&resizing){finishResize(false);if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);return;}
-    if(msg==WM_MOUSEMOVE){int button=PtInRect(&listRect,p)?2:PtInRect(&addRect,p)?1:PtInRect(&settingsRect,p)?3:0;if(hover!=id||hoverButton!=button){hover=id;hoverButton=button;if(tooltip)SendMessageW(tooltip,TTM_UPDATE,0,0);InvalidateRect(hwnd,nullptr,FALSE);}
+    if(msg==WM_MOUSEMOVE){
+        if(hwnd&&!trackingMouse){TRACKMOUSEEVENT event{sizeof(event),TME_LEAVE,hwnd,0};trackingMouse=TrackMouseEvent(&event)!=FALSE;}
+        int button=PtInRect(&listRect,p)?2:PtInRect(&addRect,p)?1:PtInRect(&settingsRect,p)?3:0;if(hover!=id||hoverButton!=button){hover=id;hoverButton=button;if(tooltip)SendMessageW(tooltip,TTM_UPDATE,0,0);if(hwnd)InvalidateRect(hwnd,nullptr,FALSE);}
         if(pressed&&GetCapture()==hwnd&&(abs(p.x-down.x)>GetSystemMetrics(SM_CXDRAG)||abs(p.y-down.y)>GetSystemMetrics(SM_CYDRAG))&&!pressedClose){dragging=true;down=p;InvalidateRect(hwnd,nullptr,FALSE);}return;}
     if(msg==WM_LBUTTONDOWN){pressed=id;down=p;pressedClose=closeAt(p);if(id)SetCapture(hwnd);return;}
     if(msg==WM_LBUTTONUP){auto was=pressed;bool moved=dragging,closeHit=pressedClose;pressed=0;dragging=false;if(GetCapture()==hwnd)ReleaseCapture();
@@ -372,13 +383,14 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(m==WM_MOUSEACTIVATE&&self->session&&self->session->excelEditing())return MA_NOACTIVATE;
         if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){self->lastSelected=0;if(self->session)self->session->defer();InvalidateRect(w,nullptr,FALSE);return 0;}
         if(m==WM_MOUSEWHEEL){self->offset=std::max(0,self->offset+(GET_WHEEL_DELTA_WPARAM(a)>0?-1:1));InvalidateRect(w,nullptr,FALSE);return 0;}
-        if(m==WM_MOUSEMOVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_MBUTTONUP||m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){self->click(m,a,b);return 0;}
+        if(m==WM_MOUSEMOVE||m==WM_MOUSELEAVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_MBUTTONUP||m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){self->click(m,a,b);return 0;}
+        if(m==WM_SHOWWINDOW&&!a&&w==self->hwnd)self->click(WM_MOUSELEAVE,0,0);
         if(m==WM_KEYDOWN){MSG msg{w,m,a,b};if(self->TranslateAccelerator(&msg)==S_OK)return 0;}
         if(m==WM_SETCURSOR&&LOWORD(b)==HTCLIENT){POINT p{};GetCursorPos(&p);ScreenToClient(w,&p);if(self->resizing||self->edgeAt(p)){SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));return TRUE;}}
         if(m==WM_CAPTURECHANGED){self->finishResize(true);self->pressed=0;self->dragging=false;}
         if(m==WM_CANCELMODE){self->finishResize(true);self->pressed=0;self->dragging=false;if(GetCapture()==w)ReleaseCapture();return 0;}
         if(m==WM_NOTIFY&&((NMHDR*)b)->code==TTN_GETDISPINFOW){auto info=(NMTTDISPINFOW*)b;POINT p;GetCursorPos(&p);ScreenToClient(w,&p);self->hint=self->hintAt(p);info->lpszText=self->hint.data();return 0;}
-        if(m==WM_NCDESTROY){if(self->hwnd==w)self->hwnd=nullptr;if(self->oleHwnd==w)self->oleHwnd=nullptr;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
+        if(m==WM_NCDESTROY){if(self->hwnd==w){self->hwnd=nullptr;self->click(WM_MOUSELEAVE,0,0);}if(self->oleHwnd==w)self->oleHwnd=nullptr;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     }catch(const ComError& e){if(self->session)self->session->report(e);}catch(...){log(L"control.exception",E_FAIL);}
     return DefWindowProcW(w,m,a,b);
 }

@@ -14,6 +14,11 @@ html[data-center-theme=dark],html[data-center-theme=dark] body{background:#171a2
 #oot-design .o-shortcut-field [data-shortcut]{flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}
 #oot-design .o-shortcut-field [aria-pressed=true]{outline:2px solid var(--o-blue);outline-offset:1px}
 #oot-design .o-sample[data-bold=true] .o-file-tab[aria-selected=true]{font-weight:700}
+@media (hover:hover) and (forced-colors:none){
+ #oot-design .o-sample[data-accent-hover=true] .o-file-tab[aria-selected=true]:hover::before{left:6px;right:6px}
+ #oot-design .o-sample[data-accent-hover=true] .o-file-tab[aria-selected=false]:hover::before{content:'';position:absolute;left:9px;right:9px;top:2px;height:2px;border-radius:2px;background:#d1d1d1}
+ #oot-design .o-sample[data-theme=dark][data-accent-hover=true] .o-file-tab[aria-selected=false]:hover::before{background:#666}
+}
 #oot-design #oot-page-appearance .o-segment button{white-space:normal;overflow-wrap:anywhere}
 #oot-design .o-toolbar{padding-right:0;-webkit-user-select:none;user-select:none}
 #oot-design .o-toolbar>span{font-size:11px}

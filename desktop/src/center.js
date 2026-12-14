@@ -7,7 +7,7 @@ const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,name==='service'?{...args,request:{...args.request,language:currentLocale()}}:name==='export_diagnostics'?{...args,language:currentLocale()}:args);
 const frame=window.__TAURI__.window.getCurrentWindow();
-const defaults={theme:'auto',style:'open',grayPanel:false,width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0};
+const defaults={theme:'auto',style:'open',grayPanel:false,accentHover:false,width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0};
 const state={route:'installer',host:'Word',active:1,...defaults};
 const files={Word:['项目计划.docx','会议纪要.docx','调研笔记.docx'],Excel:['年度预算.xlsx','采购清单.xlsx','项目统计.xlsx'],PowerPoint:['项目汇报.pptx','研究展示.pptx','团队介绍.pptx']};
 const underlineColors={
@@ -83,6 +83,7 @@ function renderPreview(){
  const system=snapshot?.systemThemes;
  const dark=state.theme==='dark'||(state.theme==='system'&&system?.windowsDark)||(state.theme==='auto'&&system?.officeDark);
  const sample=$('oot-sample');sample.dataset.theme=dark?'dark':'light';sample.dataset.style=state.style;sample.dataset.grayPanel=String(state.grayPanel);sample.dataset.officeGray=String(state.theme==='auto'&&Boolean(system?.officeDarkGray));sample.dataset.wrap=String(state.wrapTabs);sample.dataset.bold=String(state.boldActiveTab);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',underlineColors[state.host][sample.dataset.theme]);sample.style.setProperty('--p-width',state.width+'px');
+ sample.dataset.accentHover=String(state.accentHover);
  const names=files[state.host].map(name=>t(name));if(state.active>=names.length)state.active=0;
  const list=$('oot-file-tabs');list.hidden=state.autoHide&&names.length===1;list.replaceChildren();
  names.forEach((name,index)=>{const button=document.createElement('button');button.type='button';button.id='oot-doc-'+index;button.className='o-file-tab cursor-interaction';button.setAttribute('role','tab');button.setAttribute('aria-controls','oot-preview-content');button.setAttribute('aria-selected',String(state.active===index));button.setAttribute('aria-label',name);button.style.flexBasis=(state.widthMode==='title'?Math.max(96,Math.min(220,name.length*8+30)):state.width)+'px';button.textContent=name;button.addEventListener('click',()=>{state.active=index;renderPreview();});list.append(button);});
@@ -90,6 +91,7 @@ function renderPreview(){
  for(const [attribute,key] of [['preview-host','host'],['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.setAttribute('aria-pressed',String(button.getAttribute('data-'+attribute)===state[key])));
  $('oot-tab-width').value=state.width;$('oot-width-mode').value=state.widthMode;$('oot-overflow-mode').value=state.wrapTabs?'wrap':'scroll';$('oot-max-rows').value=state.maxTabRows;$('oot-max-rows').disabled=!state.wrapTabs;$('oot-auto-hide').checked=state.autoHide;$('oot-double-close').checked=state.doubleClose;
  $('oot-bold-active').checked=state.boldActiveTab;$('oot-center-theme').value=String(state.centerThemeMode);
+ $('oot-accent-hover').checked=state.accentHover;
  $('oot-panel-color').value=state.grayPanel?'gray':'white';
  $('oot-panel-color').disabled=busy||state.style!=='panel';
  renderShortcuts();
@@ -101,8 +103,8 @@ function renderShortcuts(){
   button.setAttribute('aria-pressed',String(recording));
  }
 }
-function appearanceFromNative(value){return {...defaults,theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',grayPanel:value.grayPanel===true,width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose,boldActiveTab:value.boldActiveTab??false,centerThemeMode:value.centerThemeMode??0,shortcutNext:value.shortcutNext??0,shortcutPrevious:value.shortcutPrevious??0,shortcutToggle:value.shortcutToggle??0};}
-function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,grayPanel:state.grayPanel,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose,boldActiveTab:state.boldActiveTab,centerThemeMode:state.centerThemeMode,shortcutNext:state.shortcutNext,shortcutPrevious:state.shortcutPrevious,shortcutToggle:state.shortcutToggle};}
+function appearanceFromNative(value){return {...defaults,theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',grayPanel:value.grayPanel===true,accentHover:value.accentHover===true,width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose,boldActiveTab:value.boldActiveTab??false,centerThemeMode:value.centerThemeMode??0,shortcutNext:value.shortcutNext??0,shortcutPrevious:value.shortcutPrevious??0,shortcutToggle:value.shortcutToggle??0};}
+function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,grayPanel:state.grayPanel,accentHover:state.accentHover,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose,boldActiveTab:state.boldActiveTab,centerThemeMode:state.centerThemeMode,shortcutNext:state.shortcutNext,shortcutPrevious:state.shortcutPrevious,shortcutToggle:state.shortcutToggle};}
 function applyCenterTheme(value){
  const themes=value.systemThemes;
  const mode=value.appearance?.centerThemeMode;
@@ -186,6 +188,7 @@ $('oot-overflow-mode').addEventListener('change',event=>{state.wrapTabs=event.ta
 $('oot-auto-hide').addEventListener('change',event=>{state.autoHide=event.target.checked;renderPreview();});
 $('oot-double-close').addEventListener('change',event=>state.doubleClose=event.target.checked);
 $('oot-bold-active').addEventListener('change',event=>{state.boldActiveTab=event.target.checked;renderPreview();});
+$('oot-accent-hover').addEventListener('change',event=>{state.accentHover=event.target.checked;renderPreview();});
 $('oot-center-theme').addEventListener('change',event=>state.centerThemeMode=Number(event.target.value));
 $('oot-panel-color').addEventListener('change',event=>{state.grayPanel=event.target.value==='gray';renderPreview();});
 for(const button of shortcuts){

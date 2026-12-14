@@ -42,7 +42,7 @@ struct Settings {
     bool wrapTabs=true;
     int maxTabRows=4; // Automatic wrapping is bounded to preserve the document area.
     int accentPosition=1,barStyle=1; // 0 bottom / 1 top / 2 none; 0 panel / 1 blended
-    bool grayPanel=false;
+    bool grayPanel=false,accentHover=false;
     COLORREF barColor=RGB(240,240,240);
     bool customBarColor=false;
     std::wstring root;

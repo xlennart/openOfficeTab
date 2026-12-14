@@ -44,6 +44,29 @@ int main(){
         assert(GetPixel(dc,711,1)==RGB(237,235,233));
         assert(GetPixel(dc,500,3)==(style?RGB(240,240,240):RGB(255,255,255)));
     }
+    auto countLine=[&](int left,int right,int top,int bottom,COLORREF expected){
+        int pixels=0;
+        for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)if(GetPixel(dc,x,y)==expected)++pixels;
+        return pixels;
+    };
+    session->settings.accentPosition=1;paint();
+    int normalLength=countLine(8,136,0,10,RGB(15,112,59));
+    tabs->click(WM_MOUSEMOVE,0,MAKELPARAM(70,20));paint();
+    assert(countLine(8,136,0,10,RGB(15,112,59))==normalLength); // Off by default.
+    session->settings.accentHover=true;paint();
+    assert(countLine(8,136,0,10,RGB(15,112,59))>normalLength);
+    tabs->click(WM_MOUSEMOVE,0,MAKELPARAM(180,20));paint();
+    assert(countLine(8,136,0,10,RGB(15,112,59))==normalLength);
+    assert(countLine(140,255,0,10,RGB(209,209,209))>50);
+    session->settings.accentPosition=0;paint();
+    assert(countLine(140,255,0,10,RGB(209,209,209))==0);
+    assert(countLine(140,255,30,40,RGB(209,209,209))>50);
+    session->settings.accentPosition=2;paint();
+    assert(countLine(140,255,0,40,RGB(209,209,209))==0);
+    session->settings.accentPosition=1;paint();
+    tabs->click(WM_MOUSELEAVE,0,0);paint();
+    assert(countLine(140,255,0,10,RGB(209,209,209))==0);
+    session->settings.accentHover=false;
     session->settings.barStyle=0;session->settings.grayPanel=true;session->settings.accentPosition=1;
     session->settings.themeMode=1;paint();
     assert(GetPixel(dc,500,20)==GetPixel(dc,0,20));
