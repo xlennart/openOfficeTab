@@ -80,6 +80,11 @@ int main(){
     assert(tabcolor::parse(L"12aBcD",custom)&&custom==RGB(18,171,205)&&tabcolor::format(custom)==L"#12ABCD");
     for(auto invalid:{L"",L"#FFF",L"#0000000",L"FFGG00",L"#FFFFFF ",L"0x123456"})assert(!tabcolor::parse(invalid,custom));
     assert(tabcolor::foreground(RGB(0,0,0))==RGB(245,245,245)&&tabcolor::foreground(RGB(255,255,255))==RGB(50,50,50));
+    assert(tabcolor::workspaceColor({RGB(237,238,237),RGB(237,238,238),RGB(239,238,237),RGB(238,238,238)},false)==RGB(237,238,237));
+    assert(tabcolor::workspaceColor({RGB(11,12,19),RGB(12,12,19),RGB(11,12,18),RGB(12,12,18)},true)==RGB(11,12,18));
+    assert(tabcolor::workspaceColor({RGB(237,238,237),RGB(237,238,237),RGB(255,255,255),RGB(237,238,237)},false)==CLR_INVALID);
+    assert(tabcolor::workspaceColor({RGB(40,42,40),RGB(40,42,40),RGB(47,42,40),RGB(40,42,40)},true)==CLR_INVALID);
+    assert(tabcolor::workspaceColor({CLR_INVALID,RGB(11,12,19),RGB(11,12,19),RGB(11,12,19)},true)==CLR_INVALID);
     session->settings.barColor=RGB(18,171,205);session->settings.customBarColor=true;
     for(int style=0;style<=1;style++){session->settings.barStyle=style;paint();assert(GetPixel(dc,500,20)==RGB(18,171,205));}
     session->settings.barColor=tabcolor::defaultBackground();session->settings.customBarColor=false;session->settings.barStyle=1;

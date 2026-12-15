@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.3.2-beta.1
+
+- 调整三款 Office 的活动标签强调线，并提供默认关闭的悬停效果。 / Updated the active-tab underline in all three Office apps and added optional hover emphasis.
+- Word 的默认融合标签栏在可可靠取色时匹配工作区底色。 / The default blended tab bar in Word matches the workspace background when it can be sampled reliably.
+- [发布说明 / Release notes](docs/release-notes-v0.3.2-beta.1.md)
+
 ## 0.3.1
 
 - 界面支持十种语言，插件、安装器、管理中心和更新窗口共享语言设置。 / Ten interface languages share one preference across the add-in, installer, management center and updater.

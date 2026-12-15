@@ -17,6 +17,8 @@
 
 **正式版：[0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1)。** 十种界面语言、自定义标签组合键与独立标签栏配色。[发布说明](docs/release-notes-v0.3.1.md)
 
+**测试版：[0.3.2-beta.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)。** 更新标签强调线，Word 标签栏可尝试匹配工作区底色。[测试版说明](docs/release-notes-v0.3.2-beta.1.md)
+
 [下载安装](https://github.com/xlennart/openOfficeTab/releases/latest) · [使用指南](#使用指南) · [版本更新](#版本更新) · [反馈问题](https://github.com/xlennart/openOfficeTab/issues) · [开发说明](docs/development.md)
 
 </div>

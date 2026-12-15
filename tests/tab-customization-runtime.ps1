@@ -159,6 +159,21 @@ try{
  Press-Shortcut $state 0x76 @(0x11,0x12,0x10)
  [void](Wait-State {param($s) $s.visible} 'showing with the legacy shortcut')
  $report.checks+=@{name='legacy-toggle-chord'}
+ if($HostName -eq 'Word'){
+  Set-Appearance @{themeMode=0;barStyle=1}
+  [void]$api.SyncSettings()
+  $state=Wait-State {param($s)
+   $d=$s.diagnostics
+   $d.themeMode -eq 0 -and @(Get-VisiblePane $s).Count -eq 1 -and
+     $d.barBackground -eq $d.surroundBackground -and
+     (!$d.dark -or $d.barBackground -notin @('#262626','#444444'))
+  } 'matching the Word workspace fill'
+  $report.checks+=@{name='word-workspace-color';color=$state.diagnostics.barBackground;dark=$state.diagnostics.dark}
+  Set-Appearance @{themeMode=1}
+  [void]$api.SyncSettings()
+  [void](Wait-State {param($s) $s.diagnostics.themeMode -eq 1 -and $s.diagnostics.barBackground -eq '#F0F0F0' -and $s.diagnostics.surroundBackground -eq '#EDEBE9'} 'restoring explicit theme colors')
+  $report.checks+=@{name='word-workspace-explicit-theme-fallback'}
+ }
  $report.status='passed'
 }catch{
  $report.status='failed';$report.error=$_.Exception.Message

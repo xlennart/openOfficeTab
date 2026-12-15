@@ -2,6 +2,10 @@
 
 [简体中文](installation.md)
 
+## 0.3.2-beta.1
+
+To try the Beta, select **Beta** under **About & updates → Update channel**. In **Appearance**, turn on **Accent line on hover**, then select **Apply settings**. Word can match the workspace background when **Follow Office** and the default **Blended tabs** colors are selected. [Beta notes](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)
+
 ## 0.3.1
 
 In **Appearance and interaction**, choose **Management center theme** or turn on **Bold the active tab title**. Under **Tab style**, select **Separate panel** to choose between **White bar, gray active tab** and **Gray bar, white active tab**.

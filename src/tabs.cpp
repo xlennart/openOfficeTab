@@ -76,7 +76,7 @@ void Tabs::layoutSeam(){
 LRESULT CALLBACK Tabs::seamProc(HWND w,UINT message,WPARAM wp,LPARAM lp){
     auto self=(Tabs*)GetWindowLongPtrW(w,GWLP_USERDATA);if(message==WM_NCCREATE){self=(Tabs*)((CREATESTRUCTW*)lp)->lpCreateParams;SetWindowLongPtrW(w,GWLP_USERDATA,(LONG_PTR)self);}
     if(message==WM_NCHITTEST)return HTTRANSPARENT;if(message==WM_MOUSEACTIVATE)return MA_NOACTIVATE;if(message==WM_ERASEBKGND)return 1;
-    if(message==WM_PAINT){PAINTSTRUCT ps;HDC dc=BeginPaint(w,&ps);RECT rect{};GetClientRect(w,&rect);COLORREF background=self&&self->session?self->session->surroundColor():tabcolor::surround(false);HBRUSH brush=CreateSolidBrush(background);FillRect(dc,&rect,brush);DeleteObject(brush);EndPaint(w,&ps);return 0;}
+    if(message==WM_PAINT){PAINTSTRUCT ps;HDC dc=BeginPaint(w,&ps);RECT rect{};GetClientRect(w,&rect);COLORREF background=self&&self->session?self->session->surroundColor(self->hostWindow):tabcolor::surround(false);HBRUSH brush=CreateSolidBrush(background);FillRect(dc,&rect,brush);DeleteObject(brush);EndPaint(w,&ps);return 0;}
     if(message==WM_NCDESTROY){if(self&&self->seamWindow==w)self->seamWindow=nullptr;SetWindowLongPtrW(w,GWLP_USERDATA,0);}
     return DefWindowProcW(w,message,wp,lp);
 }
@@ -224,7 +224,7 @@ void Tabs::paint(HDC target,RECT rc){
     bool dark=session&&session->darkMode();bool contrast=false;HIGHCONTRASTW hc{sizeof(hc)};if(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0))contrast=(hc.dwFlags&HCF_HIGHCONTRASTON)!=0;
     bool blended=session&&session->settings.barStyle==1,towardTop=session&&session->settings.position==3;
     bool grayPanel=session&&!blended&&session->settings.grayPanel;
-    COLORREF bg=session?session->barBackground():RGB(255,255,255);
+    COLORREF bg=session?session->barBackground(hostWindow):RGB(255,255,255);
     COLORREF fg=dark?RGB(235,235,235):RGB(50,50,50),selected=blended?(dark?RGB(50,50,50):RGB(255,255,255)):(dark?RGB(58,58,58):RGB(237,237,237)),accent=dark?RGB(112,166,242):RGB(35,91,180);
     if(grayPanel)selected=dark?RGB(82,82,82):RGB(255,255,255);
     COLORREF border=dark?RGB(80,80,80):RGB(213,213,213);
@@ -234,7 +234,7 @@ void Tabs::paint(HDC target,RECT rc){
     COLORREF underline=underlineColor(session?session->host:Host::Word,dark);
     if(contrast){bg=GetSysColor(COLOR_WINDOW);fg=GetSysColor(COLOR_WINDOWTEXT);selected=GetSysColor(COLOR_HIGHLIGHT);underline=accent=GetSysColor(COLOR_HIGHLIGHTTEXT);border=fg;}
     int scale=dpi(hwnd),pad=MulDiv(8,scale,96),button=MulDiv(30,scale,96),tabH=height;
-    RECT local{0,0,width,height};fill(d,local,contrast?bg:(session?session->surroundColor():tabcolor::surround(dark)));SetBkMode(d,TRANSPARENT);
+    RECT local{0,0,width,height};fill(d,local,contrast?bg:(session?session->surroundColor(hostWindow):tabcolor::surround(dark)));SetBkMode(d,TRANSPARENT);
     int panelInset=dark&&blended?0:MulDiv(8,scale,96),panelRadius=dark&&blended?0:MulDiv(16,scale,96);
     int outerY=dark&&blended?0:MulDiv(1,scale,96);RECT panel{panelInset,outerY,width-panelInset,height-outerY};
     if(!blended&&!grayPanel){

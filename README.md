@@ -17,6 +17,8 @@ Free · Open source · Native C++ · Windows desktop Office
 
 **Stable: [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1).** Ten interface languages, custom tab shortcuts and two separate-panel palettes. [Release notes](docs/release-notes-v0.3.1.md)
 
+**Beta: [0.3.2-beta.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1).** Updated tab underlines and workspace color matching in Word. [Beta notes](docs/release-notes-v0.3.2-beta.1.md)
+
 [Download](https://github.com/xlennart/openOfficeTab/releases/latest) · [User guide](#user-guide) · [Release history](#release-history) · [Report an issue](https://github.com/xlennart/openOfficeTab/issues) · [Development](docs/development.md)
 
 </div>

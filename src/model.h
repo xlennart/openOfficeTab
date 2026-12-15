@@ -99,6 +99,8 @@ public:
     HWND maskSource=nullptr;
     ULONGLONG maskActivity=0;
     int officeTheme=-1;bool systemDark=false;ULONGLONG lastThemePoll=0;
+    HWND wordWorkspaceRoot=nullptr;
+    COLORREF wordWorkspaceBackground=CLR_INVALID;
     int lastLanguage=0;
     std::function<FrameCloseChoice(HWND,size_t)> frameClosePrompt;
     bool refreshing=false,executing=false,creating=false,stopped=false,refreshPending=false;
@@ -149,7 +151,8 @@ public:
     void beginWindowTransition(HWND root);void restoreWindowMasks();
     bool windowFrameBusy()const{return nativeFrameDepth!=0||sizingRoot!=nullptr;}
     bool queueFrameClose(HWND root);void processFrameClose();
-    bool darkMode()const;COLORREF surroundColor()const;COLORREF barBackground()const;bool pollTheme(bool force=false);bool setThemeMode(int mode);bool setFrameCloseAction(int action);
+    bool darkMode()const;COLORREF surroundColor(HWND root=nullptr)const;COLORREF barBackground(HWND root=nullptr)const;bool pollTheme(bool force=false);bool setThemeMode(int mode);bool setFrameCloseAction(int action);
+    COLORREF sampledWorkspaceColor(HWND root)const;
     int language()const{return i18n::resolve(settings.language);}
     const wchar_t* tr(const wchar_t* key)const{return i18n::text(language(),key);}
     bool setLanguage(int mode);void refreshLanguage();
