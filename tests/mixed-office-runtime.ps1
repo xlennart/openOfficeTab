@@ -52,7 +52,8 @@ public static class MixedProbe {
   try{
    SetWindowPos(window,new IntPtr(-1),0,0,0,0,0x13);
    Rect r;if(!GetWindowRect(window,out r))throw new Exception("Owned fixture bounds unavailable");
-   var p=new Point{X=(r.L+r.R)/2,Y=r.T+(int)(12*GetDpiForWindow(window)/96)};
+   // The caption center can open Office's file-name popover instead of focusing the frame.
+   var p=new Point{X=r.R-(int)(40*GetDpiForWindow(window)/96),Y=(r.T+r.B)/2};
    if(GetAncestor(WindowFromPoint(p),2)!=window)throw new Exception("Owned fixture is occluded; native focus input withheld");
    SetCursorPos(p.X,p.Y);mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
   }finally{SetWindowPos(window,new IntPtr(-2),0,0,0,0,0x13);if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
