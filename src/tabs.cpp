@@ -45,21 +45,32 @@ bool Tabs::Mount(HWND frame){
     compactFrame=frame;ShowWindow(oleHwnd,SW_HIDE);
     layout();ShowWindow(hwnd,session&&session->showTabs(hostWindow)?SW_SHOWNOACTIVATE:SW_HIDE);return true;
 }
+bool Tabs::shadowTarget(int& top){
+    if(!hwnd||!IsWindow(hwnd)||!IsWindowVisible(hwnd)||!session||session->settings.position!=1||!hostWindow||!IsWindow(hostWindow))return false;
+    RECT bar{};if(!GetWindowRect(hwnd,&bar))return false;
+    MapWindowPoints(nullptr,hostWindow,(POINT*)&bar,2);top=bar.top;return true;
+}
 void Tabs::Unmount(){
+    ribbonShadow.restore();
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
     compactFrame=nullptr;
     if(seamWindow&&IsWindow(seamWindow)){SetWindowLongPtrW(seamWindow,GWLP_USERDATA,0);DestroyWindow(seamWindow);}seamWindow=nullptr;
     if(tooltip)DestroyWindow(tooltip);tooltip=nullptr;if(hwnd&&IsWindow(hwnd))DestroyWindow(hwnd);hwnd=nullptr;
 }
 void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
-    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)){if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
+    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)){ribbonShadow.restore();if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
     layingOut=true;
     auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));RECT r{},current{};GetWindowRect(compactFrame,&r);MapWindowPoints(nullptr,hostWindow,(POINT*)&r,2);GetWindowRect(hwnd,&current);MapWindowPoints(nullptr,hostWindow,(POINT*)&current,2);
     if(!EqualRect(&r,&current))SetWindowPos(hwnd,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE);
-    else if(::GetWindow(hostWindow,GW_CHILD)!=hwnd&&::GetWindow(hostWindow,GW_CHILD)!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    else{ // the bar must stay above Office's dock; the ribbon shadow alone may sit above it
+        HWND first=::GetWindow(hostWindow,GW_CHILD),top=first&&first==ribbonShadow.shadowWindow()?::GetWindow(first,GW_HWNDNEXT):first;
+        if(top!=hwnd&&top!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    }
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
     layoutSeam();
     if(context)SetThreadDpiAwarenessContext(context);
+    if(!ribbonShadow.target)ribbonShadow.target=[this](int& top){return shadowTarget(top);};
+    ribbonShadow.apply(hostWindow,hwnd);
     layingOut=false;
 }}
 void Tabs::layoutSeam(){
@@ -384,7 +395,7 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){self->lastSelected=0;if(self->session)self->session->defer();InvalidateRect(w,nullptr,FALSE);return 0;}
         if(m==WM_MOUSEWHEEL){self->offset=std::max(0,self->offset+(GET_WHEEL_DELTA_WPARAM(a)>0?-1:1));InvalidateRect(w,nullptr,FALSE);return 0;}
         if(m==WM_MOUSEMOVE||m==WM_MOUSELEAVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_MBUTTONUP||m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){self->click(m,a,b);return 0;}
-        if(m==WM_SHOWWINDOW&&!a&&w==self->hwnd)self->click(WM_MOUSELEAVE,0,0);
+        if(m==WM_SHOWWINDOW&&!a&&w==self->hwnd){self->click(WM_MOUSELEAVE,0,0);self->ribbonShadow.restore();}
         if(m==WM_KEYDOWN){MSG msg{w,m,a,b};if(self->TranslateAccelerator(&msg)==S_OK)return 0;}
         if(m==WM_SETCURSOR&&LOWORD(b)==HTCLIENT){POINT p{};GetCursorPos(&p);ScreenToClient(w,&p);if(self->resizing||self->edgeAt(p)){SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));return TRUE;}}
         if(m==WM_CAPTURECHANGED){self->finishResize(true);self->pressed=0;self->dragging=false;}

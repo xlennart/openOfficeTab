@@ -1,6 +1,7 @@
 #pragma once
 #include "model.h"
 #include <gdiplus.h>
+#include "ribbon-shadow.h"
 // Windowed, locally implemented ActiveX control. Office owns the task pane container.
 class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     public IOleInPlaceActiveObject,public IOleControl,public IViewObject2,
@@ -55,7 +56,7 @@ public:
     bool STDMETHODCALLTYPE Mount(HWND)override;
     void STDMETHODCALLTYPE Unmount()override;
     void layout();
-    void layoutSeam();static LRESULT CALLBACK seamProc(HWND,UINT,WPARAM,LPARAM);
+    void layoutSeam();static LRESULT CALLBACK seamProc(HWND,UINT,WPARAM,LPARAM);bool shadowTarget(int& top);ribbonshadow::Controller ribbonShadow;
     HWND STDMETHODCALLTYPE SeamWindow()override{return seamWindow;}
     // IOleObject
     HRESULT STDMETHODCALLTYPE SetClientSite(IOleClientSite* s)override{site=Ptr<IOleClientSite>(s);return S_OK;}
