@@ -19,6 +19,8 @@ int yOf(HWND host,HWND window){RECT r{};bool ok=ribbonshadow::rectInHost(host,wi
 void moveTo(HWND window,int y){SetWindowPos(window,nullptr,0,y,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);}
 void resize(HWND window,int y,int height){SetWindowPos(window,nullptr,0,y,800,height,SWP_NOZORDER|SWP_NOACTIVATE);}
 HWND firstChild(HWND host){return GetWindow(host,GW_CHILD);}
+void toTop(HWND window){SetWindowPos(window,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);}
+void toBottom(HWND window){SetWindowPos(window,HWND_BOTTOM,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);}
 HWND below(HWND window){return GetWindow(window,GW_HWNDNEXT);}
 }
 
@@ -29,7 +31,9 @@ int main(){
     HWND dock=child(host,ribbonshadow::dockClass,0,0,800,220);
     HWND shadow=child(host,ribbonshadow::shadowClass,0,220,800,6);
     HWND bar=child(host,L"RibbonShadowTestBar",0,180,800,40);
-    assert(dock&&shadow&&bar&&firstChild(host)==bar&&below(bar)==shadow&&below(shadow)==dock);
+    assert(dock&&shadow&&bar);
+    toBottom(dock);toTop(shadow);toTop(bar); // child windows are created at the bottom of the Z-order: set it explicitly
+    assert(firstChild(host)==bar&&below(bar)==shadow&&below(shadow)==dock);
 
     bool wanted=true;int barTop=180;
     ribbonshadow::Controller controller;
@@ -79,6 +83,7 @@ int main(){
 
     // A controller going out of scope restores as well
     HWND bar2=child(host,L"RibbonShadowTestBar",0,180,800,40);
+    toTop(bar2);
     {
         ribbonshadow::Controller scoped;
         scoped.target=[&](int& top){top=180;return true;};
