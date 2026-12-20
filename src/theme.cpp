@@ -24,17 +24,26 @@ COLORREF sampleWordWorkspace(HWND root,bool dark){
     RECT region{};
     if(!IntersectRect(&region,&workspace.bounds,&frame)||!EqualRect(&region,&workspace.bounds)||
        region.right-region.left<8*outerInset||region.bottom-region.top<2*lower)return CLR_INVALID;
-    // Word can show page margins, navigation controls or floating UI in this
-    // part of the window. Only use a flat patch owned by the visible viewport.
-    POINT samples[]{{region.left+innerInset,region.top+upper},{region.left+outerInset,region.top+upper},
-                    {region.left+innerInset,region.top+lower},{region.left+outerInset,region.top+lower}};
-    for(POINT point:samples)if(WindowFromPoint(point)!=workspace.view)return CLR_INVALID;
     HDC screen=GetDC(nullptr);
     if(!screen)return CLR_INVALID;
-    std::array<COLORREF,4> colors{};
-    for(size_t i=0;i<colors.size();++i)colors[i]=GetPixel(screen,samples[i].x,samples[i].y);
+    COLORREF color=CLR_INVALID;
+    // A control near the top of the viewport can interrupt an otherwise
+    // usable gutter. Try another patch along the same edge before giving up.
+    for(int offsetDip:{0,40,80}){
+        const int offset=MulDiv(offsetDip,scale,96);
+        const int top=region.top+upper+offset,bottom=region.top+lower+offset;
+        if(bottom>=region.bottom-innerInset)break;
+        const POINT points[]{{region.left+innerInset,top},{region.left+outerInset,top},
+                             {region.left+innerInset,bottom},{region.left+outerInset,bottom}};
+        if(std::any_of(std::begin(points),std::end(points),[&](POINT point){return WindowFromPoint(point)!=workspace.view;}))
+            continue;
+        std::array<COLORREF,4> pixels{};
+        for(size_t i=0;i<pixels.size();++i)pixels[i]=GetPixel(screen,points[i].x,points[i].y);
+        color=tabcolor::workspaceColor(pixels,dark);
+        if(color!=CLR_INVALID)break;
+    }
     ReleaseDC(nullptr,screen);
-    return GetForegroundWindow()==root?tabcolor::workspaceColor(colors,dark):CLR_INVALID;
+    return GetForegroundWindow()==root?color:CLR_INVALID;
 }
 }
 

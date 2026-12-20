@@ -212,16 +212,23 @@ function Probe-Workspace($View) {
  $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
  $before=Get-ItemProperty -LiteralPath $key
  $hadValue=$null -ne $before.PSObject.Properties['EnableTransparency']
+ $appearance=$api.GetDiagnostics()|ConvertFrom-Json
  try{
+  if(!$api.SetAppearance([int]$appearance.accentPosition,1) -or !$api.SetBarColor('') -or !$api.SetThemeMode(0)){
+   throw 'Could not select Follow Office with the default Blended tabs colors.'
+  }
   foreach($setting in 1,0){
    Set-ItemProperty -LiteralPath $key -Name EnableTransparency -Value $setting -Type DWord
    [OotSortMenu]::RefreshColors();Start-Sleep -Milliseconds 850
    if((Get-ItemProperty -LiteralPath $key).EnableTransparency -ne $setting){throw 'Transparency setting did not persist.'}
-   $state=$api.GetState()|ConvertFrom-Json
+   $state=Snapshot {param($s)
+    $s.diagnostics.themeMode -eq 0 -and $s.diagnostics.barStyle -eq 1 -and !$s.diagnostics.customBarColor
+   }
    if($state.activeId -ne $View.id){throw 'The test Office document is no longer active.'}
    $livePane=$state.paneMetrics|Where-Object viewId -eq $View.id
    $pixels=[OotSortMenu]::SurfaceColors([long]$View.hwnd,[long]$livePane.controlHwnd,$process.Id)
-   $workspace.surfaces+=@{transparency=$setting;dark=$state.diagnostics.dark;ribbon=@($pixels[0..2]);tabs=@($pixels[3..5]);document=@($pixels[6..8])}
+   $resolved=($api.GetDiagnostics()|ConvertFrom-Json)
+   $workspace.surfaces+=@{transparency=$setting;dark=$resolved.dark;resolvedBar=$resolved.barBackground;resolvedSurround=$resolved.surroundBackground;ribbon=@($pixels[0..2]);tabs=@($pixels[3..5]);document=@($pixels[6..8])}
   }
  }catch{$workspace.surfaceError=$_.Exception.GetBaseException().Message}
  finally{
@@ -230,6 +237,10 @@ function Probe-Workspace($View) {
   [OotSortMenu]::RefreshColors()
   $after=Get-ItemProperty -LiteralPath $key
   $workspace.transparencyRestored=($after.EnableTransparency -eq $before.EnableTransparency)
+  $restoredAppearance=$api.SetAppearance([int]$appearance.accentPosition,[int]$appearance.barStyle)
+  $restoredColor=$api.SetBarColor($(if($appearance.customBarColor){[string]$appearance.barColor}else{''}))
+  $restoredTheme=$api.SetThemeMode([int]$appearance.themeMode)
+  $workspace.appearanceRestored=($restoredAppearance -and $restoredColor -and $restoredTheme)
  }
 }
 $app=$null;$collection=$null;$api=$null;$addin=$null;$addins=$null;$process=$null;$windows=$null;$protectedViews=$null

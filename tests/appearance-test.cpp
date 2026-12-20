@@ -82,6 +82,10 @@ int main(){
     assert(tabcolor::foreground(RGB(0,0,0))==RGB(245,245,245)&&tabcolor::foreground(RGB(255,255,255))==RGB(50,50,50));
     assert(tabcolor::workspaceColor({RGB(237,238,237),RGB(237,238,238),RGB(239,238,237),RGB(238,238,238)},false)==RGB(237,238,237));
     assert(tabcolor::workspaceColor({RGB(11,12,19),RGB(12,12,19),RGB(11,12,18),RGB(12,12,18)},true)==RGB(11,12,18));
+    for(const auto color:{RGB(240,240,240),RGB(229,229,234)})
+        assert(tabcolor::workspaceColor({color,color,color,color},false)==color);
+    for(const auto color:{RGB(10,10,10),RGB(11,12,19)})
+        assert(tabcolor::workspaceColor({color,color,color,color},true)==color);
     assert(tabcolor::workspaceColor({RGB(237,238,237),RGB(237,238,237),RGB(255,255,255),RGB(237,238,237)},false)==CLR_INVALID);
     assert(tabcolor::workspaceColor({RGB(40,42,40),RGB(40,42,40),RGB(47,42,40),RGB(40,42,40)},true)==CLR_INVALID);
     assert(tabcolor::workspaceColor({CLR_INVALID,RGB(11,12,19),RGB(11,12,19),RGB(11,12,19)},true)==CLR_INVALID);
