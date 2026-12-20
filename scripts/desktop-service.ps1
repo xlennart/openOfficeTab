@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet('state','mixed-group','language','appearance','hosts','install','repair','diagnostics','preferences','check-update','probe-routes','download-update','apply-update','background-update','uninstall','finish-uninstall')][string]$Action='state',
+    [ValidateSet('state','mixed-group','language','appearance','export-settings','import-settings','hosts','install','repair','diagnostics','preferences','check-update','probe-routes','download-update','apply-update','background-update','uninstall','finish-uninstall')][string]$Action='state',
     [switch]$Library,[string]$TestRoot,[int]$WaitForProcess,[string]$ParentStartTicks,[switch]$RemoveSettings,[string]$ResultFile,
     [ValidateSet('auto','zh-CN','en','fr-FR','ru-RU','de-DE','ja-JP','ko-KR','es-ES','zh-TW','pt-BR')][string]$Language='auto'
 )
@@ -33,7 +33,7 @@ function ConvertTo-OotShortcut([int]$Value) {
     if($key -in (0x41..0x5a) -or $key -in (0x30..0x39) -or $key -in (0x70..0x7b) -or $key -in (0x21..0x28) -or $key -eq 0x09){return $Value}
     return 0
 }
-function Get-OotState {
+function Get-OotState([switch]$IncludePortableAppearance) {
     $data=[OpenOfficeTab.Desktop.Api]::Read($script:DataRoot) | ConvertFrom-Json
     $native=$data.openOfficetab
     function Number($key,$fallback){$parsed=0;if([int]::TryParse([string]$native.$key,[ref]$parsed)){return $parsed};return $fallback}
@@ -49,7 +49,7 @@ function Get-OotState {
     $toggle=ConvertTo-OotShortcut (Number 'shortcutToggle' 0)
     if($previous -eq $next){$previous=0}
     if($toggle -eq $next -or $toggle -eq $previous){$toggle=0}
-    return [ordered]@{
+    $state=[ordered]@{
         version='0.3.2-beta.1';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
         centerInstalled=[bool]($center -and (Test-Path -LiteralPath $center -PathType Leaf))
         architecture=$architecture;compatible=[Environment]::Is64BitOperatingSystem -and $architecture -in @('x64','x86');officeRunning=if($TestRoot){$false}else{[OpenOfficeTab.Desktop.Api]::OfficeRunning()};hosts=$hosts
@@ -57,6 +57,10 @@ function Get-OotState {
         systemThemes=[ordered]@{windowsDark=$windowsDark;officeDark=$officeDark;officeDarkGray=$officeTheme -eq 3}
         preferences=(Get-OotPreferences);language=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json)
     }
+    if($IncludePortableAppearance){
+        $state.portableAppearance=[ordered]@{accentPosition=(Number 'accentPosition' 1);barColor=$(if([string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'){'#'+([string]$native.barColor).TrimStart('#').ToUpperInvariant()}else{'#F0F0F0'});customBarColor=(($native.customBarColor -and $native.customBarColor -ne '0') -and [string]$native.barColor -match '^#?[0-9a-fA-F]{6}$')}
+    }
+    return $state
 }
 function Assert-OotSystemMutation {
     if($TestRoot){throw 'System maintenance is disabled with a test data root.'}
@@ -68,6 +72,35 @@ function Get-OotSelectedHosts($Request,[bool]$AllowEmpty=$true){
     $names=@($Request.hosts)
     if(((-not $AllowEmpty) -and $names.Count -eq 0) -or @($names|Where-Object {$_ -notin @('Word','Excel','PowerPoint')}).Count){throw 'Invalid Office host selection.'}
     return ,$names
+}
+function Get-OotAppearanceChanges($Appearance){
+    $changes=@{}
+    $shortcutKeys=@('shortcutNext','shortcutPrevious','shortcutToggle')
+    foreach($property in $Appearance.PSObject.Properties){
+        $key=$property.Name;$value=$property.Value
+        if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
+        if($key -eq 'barColor'){
+            if($value -isnot [string] -or $value -notmatch '^#[0-9a-fA-F]{6}$'){throw 'Invalid appearance preference.'}
+            $changes[$key]=$value.ToUpperInvariant()
+            continue
+        }
+        $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'accentPosition'{@(0,2)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(1,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in $shortcutKeys}{@(0,0x7ff)} default{throw 'Unknown appearance preference.'}}
+        if(($value -isnot [int] -and $value -isnot [long]) -or $value -lt $range[0] -or $value -gt $range[1]){throw 'Invalid appearance preference.'}
+        if($key -eq 'position' -and $value -notin @(1,3)){throw 'Invalid appearance preference.'}
+        if($key -in $shortcutKeys -and $value -ne 0){
+            $value=ConvertTo-OotShortcut $value
+            if(-not $value){throw 'Unsupported tab shortcut.'}
+        }
+        $changes[$key]=[string]$value
+    }
+    $submitted=@($shortcutKeys|Where-Object {$changes.ContainsKey($_)})
+    if($submitted.Count){
+        $assigned=@($submitted|ForEach-Object {[int]$changes[$_]}|Where-Object {$_ -ne 0})
+        if($submitted.Count -ne 3 -or @($assigned|Sort-Object -Unique).Count -ne $assigned.Count){
+            throw 'Tab shortcuts must be distinct.'
+        }
+    }
+    return $changes
 }
 function Invoke-OotDesktopAction([string]$Name,$Request){
     $script:OotLocale=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json).locale
@@ -111,28 +144,28 @@ public static class OotMixedForeground {
         }
         'probe-routes' {if($TestRoot){throw 'Network probes are disabled with a test root.'};return ,@([OpenOfficeTab.Desktop.Api]::ProbeRoutes($script:DataRoot)|ConvertFrom-Json|ForEach-Object {foreach($route in $_){$route}})}
         'appearance' {
-            $changes=@{}
-            $shortcutKeys=@('shortcutNext','shortcutPrevious','shortcutToggle')
-            foreach($property in $Request.changes.PSObject.Properties){
-                $key=$property.Name;$value=$property.Value
-                if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
-                $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(1,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in $shortcutKeys}{@(0,0x7ff)} default{throw 'Unknown appearance preference.'}}
-                if(($value -isnot [int] -and $value -isnot [long]) -or $value -lt $range[0] -or $value -gt $range[1]){throw 'Invalid appearance preference.'}
-                if($key -eq 'position' -and $value -notin @(1,3)){throw 'Invalid appearance preference.'}
-                if($key -in $shortcutKeys -and $value -ne 0){
-                    $value=ConvertTo-OotShortcut $value
-                    if(-not $value){throw 'Unsupported tab shortcut.'}
-                }
-                $changes[$key]=[string]$value
-            }
-            $submitted=@($shortcutKeys|Where-Object {$changes.ContainsKey($_)})
-            if($submitted.Count){
-                $assigned=@($submitted|ForEach-Object {[int]$changes[$_]}|Where-Object {$_ -ne 0})
-                if($submitted.Count -ne 3 -or @($assigned|Sort-Object -Unique).Count -ne $assigned.Count){
-                    throw 'Tab shortcuts must be distinct.'
-                }
-            }
+            $changes=Get-OotAppearanceChanges $Request.changes
             if($changes.Count){[OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab',($changes|ConvertTo-Json -Compress))}
+            return Get-OotState
+        }
+        'export-settings' {
+            $state=Get-OotState -IncludePortableAppearance
+            $appearance=$state.appearance
+            foreach($key in $state.portableAppearance.Keys){$appearance[$key]=$state.portableAppearance[$key]}
+            return [ordered]@{schemaVersion=1;language=$state.language.mode;appearance=$appearance}
+        }
+        'import-settings' {
+            $profile=$Request.profile
+            try{
+                if($profile -isnot [pscustomobject] -or $profile.schemaVersion -isnot [int] -or $profile.schemaVersion -ne 1 -or
+                   $profile.language -isnot [int] -or -not [OpenOfficeTab.Desktop.Api]::IsLanguageMode($profile.language) -or
+                   $profile.appearance -isnot [pscustomobject] -or @($profile.appearance.PSObject.Properties).Count -eq 0){
+                    throw 'Invalid settings profile.'
+                }
+                $changes=Get-OotAppearanceChanges $profile.appearance
+            }catch{throw '无法导入设置，请选择有效的 openOfficeTab 设置文件。'}
+            $changes['language']=[string]$profile.language
+            [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab',($changes|ConvertTo-Json -Compress))
             return Get-OotState
         }
         'hosts' {

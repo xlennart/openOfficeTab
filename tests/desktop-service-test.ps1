@@ -101,6 +101,32 @@ foreach($json in @('{"changes":{"shortcutToggle":9}}','{"changes":{"shortcutNext
 }
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('更新清单签名无效。','en',-1) -match '^The update manifest signature is invalid') 'Localized signed update failure'
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('private-file-path','en',-1) -eq 'The operation could not be completed. Retry or export diagnostics and logs. (0xFFFFFFFF)') 'Unknown backend error is localized without exposing private paths'
+$initialRoot=$script:DataRoot
+[void](Invoke-OotDesktopAction language ([pscustomobject]@{mode=2}))
+[void](Invoke-OotDesktopAction appearance ('{"changes":{"accentPosition":2,"barColor":"#DDEEFF","customBarColor":true}}'|ConvertFrom-Json))
+[OpenOfficeTab.Desktop.Api]::Merge($initialRoot,'openOfficetab','{"unrelatedPath":"PRIVATE_PATH"}')
+$profile=(Invoke-OotDesktopAction export-settings @{} | ConvertTo-Json -Depth 5)
+Assert ($profile -notmatch 'PRIVATE_PATH|updateChannel|autoInstall|document') 'Export includes only portable preferences'
+try{
+    $script:DataRoot=Join-Path $ootOutput 'target-settings'
+    [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'desktop','{"updateChannel":"stable","autoCheck":"0"}')
+    $imported=Invoke-OotDesktopAction import-settings ([pscustomobject]@{profile=($profile|ConvertFrom-Json)})
+    Assert ($imported.language.mode -eq 2 -and $imported.language.locale -eq 'en' -and $imported.appearance.tabWidth -eq 184 -and $imported.appearance.shortcutNext -eq 265) 'Language, appearance and shortcut preferences migrate together'
+    Assert ($imported.preferences.updateChannel -eq 'stable' -and -not $imported.preferences.autoCheck) 'Import keeps the target update preferences'
+    Assert ((Invoke-OotDesktopAction export-settings @{} | ConvertTo-Json -Depth 5) -eq $profile) 'Portable preferences round trip, including the custom color and underline position'
+    $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
+    foreach($invalid in @(
+        '{"schemaVersion":2,"language":1,"appearance":{"tabWidth":100}}',
+        '{"schemaVersion":1,"language":1,"appearance":{"barColor":"red"}}',
+        '{"schemaVersion":1,"language":1,"appearance":{"shortcutNext":9}}',
+        '{"schemaVersion":1,"language":1,"appearance":{"updateChannel":"beta"}}'
+    )){
+        $rejected=$false
+        try{[void](Invoke-OotDesktopAction import-settings ([pscustomobject]@{profile=($invalid|ConvertFrom-Json)}))}catch{$rejected=$true}
+        Assert $rejected 'Invalid portable settings are rejected'
+        Assert ([OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini')) -eq $before) 'A rejected import leaves all settings unchanged'
+    }
+}finally{$script:DataRoot=$initialRoot}
 [ordered]@{passed=$true;powerShellChecks=$count;registryModified=$false;officeStarted=$false;networkUsed=$false}|ConvertTo-Json|Set-Content (Join-Path $ootOutput 'result.json') -Encoding UTF8
 Write-Output "PowerShell service checks passed: $count"
 Write-Output $ootOutput

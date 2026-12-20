@@ -2,6 +2,10 @@
 
 [简体中文](installation.md)
 
+## Transfer settings between computers
+
+Open **Appearance** in the management center and select **Export settings**. Install openOfficeTab on the other computer, then select **Import settings** on the same page and choose the JSON file. The file contains preferences such as interface language, tab appearance, and shortcuts. Importing applies the preferences from the file. The tab bar’s docking position takes effect when you reopen Office.
+
 ## 0.3.2-beta.1
 
 To try the Beta, select **Beta** under **About & updates → Update channel**. In **Appearance**, turn on **Accent line on hover**, then select **Apply settings**. Word can match the workspace background when **Follow Office** and the default **Blended tabs** colors are selected. [Beta notes](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)

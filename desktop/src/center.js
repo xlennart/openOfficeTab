@@ -229,6 +229,28 @@ $('oot-apply-appearance').addEventListener('click',async()=>{
  const result=await operation('appearance',{changes},t('正在保存外观设置…'));if(result){setSnapshot(result,true);toast(t('设置已保存，正在运行的加载项会自动同步。'));}
 });
 $('oot-apply-hosts').addEventListener('click',async()=>{const hosts=[...root.querySelectorAll('[data-enabled-host]:checked')].map(input=>input.dataset.enabledHost);const result=await operation('hosts',{hosts},t('正在保存启用状态…'));if(result){setSnapshot(result);toast(t('已保存，下次启动对应 Office 应用时生效。'));}});
+async function transferSettings(importSettings){
+ if(busy)return;
+ setBusy(true);
+ toast('');
+ try{
+  const result=await invoke('transfer_settings',{import:importSettings,language:currentLocale()});
+  if(result==null)return;
+  if(importSettings){
+   languageOverride=null;
+   setSnapshot(result,true);
+   toast('设置已导入。');
+  }else{
+   toast('设置已导出。');
+  }
+ }catch(error){
+  toast(String(error),true);
+ }finally{
+  setBusy(false);
+ }
+}
+$('oot-export-settings').addEventListener('click',()=>transferSettings(false));
+$('oot-import-settings').addEventListener('click',()=>transferSettings(true));
 $('oot-run-diagnostics').addEventListener('click',diagnostics);
 async function exportDiagnostics(){
  if(busy)return;

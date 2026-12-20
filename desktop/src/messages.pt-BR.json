@@ -1,4 +1,11 @@
 {
+  "设置迁移": "Transferir configurações",
+  "导出设置": "Exportar configurações",
+  "导入设置": "Importar configurações",
+  "设置已导出。": "Configurações exportadas.",
+  "设置已导入。": "Configurações importadas.",
+  "无法保存设置文件。": "Não foi possível salvar o arquivo de configurações.",
+  "无法导入设置，请选择有效的 openOfficeTab 设置文件。": "Não foi possível importar as configurações. Escolha um arquivo de configurações válido do openOfficeTab.",
   "开始设置引导": "Guia de configuração inicial",
   "设置引导": "Guia de configuração",
   "引导进度": "Progresso da configuração",
