@@ -38,7 +38,10 @@ int main(){
             for(int y=0;y<40;y++)if(GetPixel(dc,80,y)==RGB(15,112,59))rows++;
             assert(rows==2);
         }
-        if(style){assert(GetPixel(dc,60,35)==RGB(255,255,255));assert(GetPixel(dc,500,38)==RGB(213,213,213));}
+        if(style){
+            assert(GetPixel(dc,60,35)==RGB(255,255,255));
+            for(int x:{0,500,719})assert(GetPixel(dc,x,38)==RGB(213,213,213));
+        }
         assert(GetPixel(dc,0,20)==RGB(237,235,233));
         assert(GetPixel(dc,8,1)==RGB(237,235,233));
         assert(GetPixel(dc,711,1)==RGB(237,235,233));
@@ -105,7 +108,8 @@ int main(){
     }
     session->settings.dark=false;session->settings.themeMode=1;
     session->settings.position=3;session->settings.barStyle=1;session->settings.accentPosition=2;paint();
-    assert(GetPixel(dc,60,2)==RGB(255,255,255));assert(GetPixel(dc,500,1)==RGB(213,213,213));
+    assert(GetPixel(dc,60,2)==RGB(255,255,255));
+    for(int x:{0,500,719})assert(GetPixel(dc,x,1)==RGB(213,213,213));
     session->settings.position=1;paint();
     POINT edge{132,20};assert(tabs->edgeAt(edge)==1);assert(tabs->edgeAt(POINT{110,20})==0);
     auto mouse=[](int x,int y){return MAKELPARAM(x,y);};

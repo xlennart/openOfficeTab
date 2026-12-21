@@ -253,11 +253,16 @@ void Tabs::paint(HDC target,RECT rc){
         rounded(d,shadow,panelRadius,dark?RGB(24,24,24):RGB(218,216,214),bg);
         rounded(d,panel,panelRadius,bg,bg);
     }else rounded(d,panel,panelRadius,bg,bg);
+    // Keep the separator continuous across the strip and clip only the tab feet.
+    if(blended){
+        tabH=panel.bottom;
+        RECT baseline{0,towardTop?panel.top:panel.bottom-1,width,towardTop?panel.top+1:panel.bottom};
+        fill(d,baseline,border);
+    }
     // Both styles share Office's 8 DIP side insets and rounded outer card.
     // Clip open-tab feet to that card so they cannot flatten its corners.
     int savedClip=SaveDC(d);
     if(!contrast&&panelRadius){HRGN clip=CreateRoundRectRgn(panel.left,panel.top,panel.right+1,panel.bottom+1,panelRadius,panelRadius);ExtSelectClipRgn(d,clip,RGN_AND);DeleteObject(clip);}
-    if(blended){tabH=panel.bottom;RECT baseline{panel.left,towardTop?panel.top:panel.bottom-1,panel.right,towardTop?panel.top+1:panel.bottom};fill(d,baseline,border);}
     HFONT font=tabFont(scale);auto oldFont=SelectObject(d,font);
     HFONT boldFont=session&&session->settings.boldActiveTab?tabFont(scale,true):nullptr;
     int rows=1,rowH=tabH;
