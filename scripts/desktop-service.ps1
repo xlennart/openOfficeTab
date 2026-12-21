@@ -84,9 +84,8 @@ function Get-OotAppearanceChanges($Appearance){
             $changes[$key]=$value.ToUpperInvariant()
             continue
         }
-        $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'accentPosition'{@(0,2)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(1,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in $shortcutKeys}{@(0,0x7ff)} default{throw 'Unknown appearance preference.'}}
+        $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'accentPosition'{@(0,2)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(0,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in $shortcutKeys}{@(0,0x7ff)} default{throw 'Unknown appearance preference.'}}
         if(($value -isnot [int] -and $value -isnot [long]) -or $value -lt $range[0] -or $value -gt $range[1]){throw 'Invalid appearance preference.'}
-        if($key -eq 'position' -and $value -notin @(1,3)){throw 'Invalid appearance preference.'}
         if($key -in $shortcutKeys -and $value -ne 0){
             $value=ConvertTo-OotShortcut $value
             if(-not $value){throw 'Unsupported tab shortcut.'}

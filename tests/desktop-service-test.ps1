@@ -40,7 +40,9 @@ $state=Invoke-OotDesktopAction appearance $request
 Assert ($state.appearance.tabWidth -eq 184 -and $state.appearance.themeMode -eq 2 -and $state.appearance.autoHide) 'Appearance writes shared INI values'
 $guided=Invoke-OotDesktopAction appearance ('{"changes":{"group":false,"position":3,"frameCloseAction":2}}'|ConvertFrom-Json)
 Assert (-not $guided.appearance.group -and $guided.appearance.position -eq 3 -and $guided.appearance.frameCloseAction -eq 2) 'Guide choices persist through the normal service'
-$invalidDock=$false;try{[void](Invoke-OotDesktopAction appearance ('{"changes":{"position":2}}'|ConvertFrom-Json))}catch{$invalidDock=$true}
+$sideDock=Invoke-OotDesktopAction appearance ('{"changes":{"position":2}}'|ConvertFrom-Json)
+Assert ($sideDock.appearance.position -eq 2) 'The right dock persists through the normal service'
+$invalidDock=$false;try{[void](Invoke-OotDesktopAction appearance ('{"changes":{"position":4}}'|ConvertFrom-Json))}catch{$invalidDock=$true}
 Assert $invalidDock 'Unsupported Office docking position is rejected'
 $preferences=Invoke-OotDesktopAction preferences ('{"autoCheck":false,"autoDownload":false,"autoInstall":false}'|ConvertFrom-Json)
 Assert (-not $preferences.preferences.autoCheck) 'Update preference persistence'
@@ -103,7 +105,7 @@ Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('更新清单签名无效。
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('private-file-path','en',-1) -eq 'The operation could not be completed. Retry or export diagnostics and logs. (0xFFFFFFFF)') 'Unknown backend error is localized without exposing private paths'
 $initialRoot=$script:DataRoot
 [void](Invoke-OotDesktopAction language ([pscustomobject]@{mode=2}))
-[void](Invoke-OotDesktopAction appearance ('{"changes":{"accentPosition":2,"barColor":"#DDEEFF","customBarColor":true}}'|ConvertFrom-Json))
+[void](Invoke-OotDesktopAction appearance ('{"changes":{"accentPosition":2,"barColor":"#DDEEFF","customBarColor":true,"position":0}}'|ConvertFrom-Json))
 [OpenOfficeTab.Desktop.Api]::Merge($initialRoot,'openOfficetab','{"unrelatedPath":"PRIVATE_PATH"}')
 $profile=(Invoke-OotDesktopAction export-settings @{} | ConvertTo-Json -Depth 5)
 Assert ($profile -notmatch 'PRIVATE_PATH|updateChannel|autoInstall|document') 'Export includes only portable preferences'
@@ -111,7 +113,7 @@ try{
     $script:DataRoot=Join-Path $ootOutput 'target-settings'
     [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'desktop','{"updateChannel":"stable","autoCheck":"0"}')
     $imported=Invoke-OotDesktopAction import-settings ([pscustomobject]@{profile=($profile|ConvertFrom-Json)})
-    Assert ($imported.language.mode -eq 2 -and $imported.language.locale -eq 'en' -and $imported.appearance.tabWidth -eq 184 -and $imported.appearance.shortcutNext -eq 265) 'Language, appearance and shortcut preferences migrate together'
+    Assert ($imported.language.mode -eq 2 -and $imported.language.locale -eq 'en' -and $imported.appearance.tabWidth -eq 184 -and $imported.appearance.shortcutNext -eq 265 -and $imported.appearance.position -eq 0) 'Language, appearance, side docking and shortcut preferences migrate together'
     Assert ($imported.preferences.updateChannel -eq 'stable' -and -not $imported.preferences.autoCheck) 'Import keeps the target update preferences'
     Assert ((Invoke-OotDesktopAction export-settings @{} | ConvertTo-Json -Depth 5) -eq $profile) 'Portable preferences round trip, including the custom color and underline position'
     $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))

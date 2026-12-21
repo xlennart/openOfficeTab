@@ -32,7 +32,7 @@ class WindowInputObserver;
 class WindowMask;
 struct GroupSlot {WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};RECT bounds{};bool minimized=false;};
 struct FrameCloseChoice {int action=0;bool remember=false;}; // 0 cancel, 1 current, 2 group
-struct Pane {unsigned long long viewId=0;Ptr<IDispatch> office;Ptr<ITabBinding> control;std::shared_ptr<PaneChrome> chrome;unsigned initAttempts=0;long requestedHeight=0;};
+struct Pane {unsigned long long viewId=0;Ptr<IDispatch> office;Ptr<ITabBinding> control;std::shared_ptr<PaneChrome> chrome;unsigned initAttempts=0;long requestedExtent=0;int dockPosition=-1;};
 struct Settings {
     bool visible=true,group=true,dark=false,autoHide=false,doubleClose=false,boldActiveTab=false;
     int themeMode=0,frameCloseAction=0,language=0; // Windows / Chinese / English / French

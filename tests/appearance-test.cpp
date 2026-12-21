@@ -174,6 +174,18 @@ int main(){
         assert(tabs->at(POINT{360,(rows-1)*32+16})==0);
     }
     session->views.resize(30);
+    session->settings.themeMode=1;session->settings.dark=false;session->settings.barStyle=1;
+    for(int side:{0,2}){
+        session->settings.position=side;
+        session->activeId=1;session->groupActives[1]=1;
+        bounds={0,0,160,192};paint();
+        assert(tabs->at(POINT{52,24})==1&&tabs->at(POINT{52,56})==2);
+        assert(tabs->at(POINT{52,174})==0&&tabs->edgeAt(POINT{148,24})==0);
+        session->activeId=30;session->groupActives[1]=30;
+        paint();
+        assert(tabs->at(POINT{52,120})==30); // Activation scrolls the selected tab into view.
+    }
+    session->activeId=1;session->groupActives[1]=1;
     session->settings.themeMode=1;session->settings.dark=false;session->settings.position=1;session->settings.barStyle=1;bounds={0,0,1440,40};
     assert(session->setViewWidth(1,320)&&session->setViewWidth(2,80));
     // Returning to a wide row restores the stored manual preference.

@@ -46,7 +46,8 @@ In the installer and center, use the language selector in the sidebar or setup c
 ## Use
 
 - Click a tab to switch; drag to reorder; middle-click or use `×` to close.
-- Drag a tab's right edge to resize it (80–360 DIP).
+- In the tab bar’s “…” menu, open **Tab settings** and choose **Tabs at left** or **Tabs at right**. Side tabs use a single column. Scroll with the mouse wheel, switch tabs with Up and Down, and drag tabs to reorder them. Use **Default tab width…** to resize the column.
+- Drag a tab's right edge to resize it (80–360 DIP) when the tab bar is at the top or bottom.
 - Right-click to save, close other tabs, lock, or move to an independent window.
 - `+` creates a document; the down arrow lists documents; `…` opens settings.
 - Single-taskbar mode is enabled by default for new configurations. It coordinates windows in the current group; independent windows and other groups are excluded.
