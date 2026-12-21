@@ -42,8 +42,13 @@ public static class OotTestShortcut {
  [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window,IntPtr dc);
  [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc,int x,int y);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int size);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr window,uint message,IntPtr wParam,string setting,uint flags,uint timeout,out UIntPtr result);
  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
  [DllImport("user32.dll")] static extern void keybd_event(byte vk,byte scan,uint flags,UIntPtr extra);
+ public static void RefreshWindowsColors(){
+  UIntPtr result;
+  SendMessageTimeout(new IntPtr(0xffff),0x001a,IntPtr.Zero,"ImmersiveColorSet",2,100,out result);
+ }
  static void Focus(long handle,int pid) {
   var window=new IntPtr(handle);
   int owner;
@@ -137,6 +142,32 @@ public static class OotTestShortcut {
   try{return GetPixel(dc,spot.X,spot.Y);}
   finally{ReleaseDC(IntPtr.Zero,dc);}
  }
+ public static uint[] WorkspacePixels(long handle,int pid) {
+  Focus(handle,pid);
+  IntPtr root=new IntPtr(handle),workspace=IntPtr.Zero;
+  EnumChildWindows(root,(child,data)=>{
+   if(!IsWindowVisible(child))return true;
+   var name=new System.Text.StringBuilder(64);
+   if(GetClassName(child,name,name.Capacity)>0&&name.ToString()=="_WwG"){workspace=child;return false;}
+   return true;
+  },IntPtr.Zero);
+  var context=SetThreadDpiAwarenessContext(new IntPtr(-4));
+  try {
+   NativeRect bounds;
+   if(workspace==IntPtr.Zero||!GetWindowRect(workspace,out bounds))return new uint[0];
+   IntPtr dc=GetDC(IntPtr.Zero);
+   if(dc==IntPtr.Zero)return new uint[0];
+   try {
+    var pixels=new List<uint>();
+    int scale=(int)GetDpiForWindow(root);
+    foreach(int y in new[]{42,63})foreach(int x in new[]{8,14}){
+     var point=new NativePoint{X=bounds.Left+x*scale/96,Y=bounds.Top+y*scale/96};
+     if(WindowFromPoint(point)==workspace){uint color=GetPixel(dc,point.X,point.Y);if(color!=0xffffffff)pixels.Add(color);}
+    }
+    return pixels.ToArray();
+   }finally{ReleaseDC(IntPtr.Zero,dc);}
+  }finally{if(context!=IntPtr.Zero)SetThreadDpiAwarenessContext(context);}
+ }
  public static long[][] TraceTabClick(int pid,long[] roots,int clickX,int clickY) {
   var initial=new IntPtr(roots[0]);
   Focus(roots[0],pid);
@@ -174,6 +205,9 @@ function Wait-State([scriptblock]$Match,[string]$Stage){
   try{$state=$api.GetState()|ConvertFrom-Json;if(& $Match $state){return $state}}catch{}
   Start-Sleep -Milliseconds 120
  }while([DateTime]::UtcNow -lt $deadline)
+ if($state -and $HostName -eq 'Word' -and $Stage -match 'matching the Word'){
+  $report.workspaceUnavailable=@{theme=(Get-ItemProperty -LiteralPath $officeThemeKey -ErrorAction SilentlyContinue).'UI Theme';mode=$state.diagnostics.themeMode;dark=$state.diagnostics.dark;bar=$state.diagnostics.barBackground;surround=$state.diagnostics.surroundBackground}
+ }
  throw "Office state did not match after $Stage."
 }
 function Press-Shortcut($State,[byte]$Key,[byte[]]$Modifiers){
@@ -183,6 +217,9 @@ function Press-Shortcut($State,[byte]$Key,[byte[]]$Modifiers){
 }
 function Set-Appearance($Values){
  [void](Invoke-OotDesktopAction appearance ([pscustomobject]@{changes=[pscustomobject]$Values}))
+}
+function Format-Color([uint32]$Value){
+ return ('#{0:X2}{1:X2}{2:X2}' -f ($Value -band 255),(($Value -shr 8) -band 255),(($Value -shr 16) -band 255))
 }
 function Get-VisiblePane($State){
  $State.paneMetrics|Where-Object {$_.viewId -eq $State.activeId -and $_.displayVisible -and $_.width -ge 100 -and $_.height -ge 16}
@@ -210,7 +247,7 @@ function Check-WorkspaceSwitch($State,[string]$Name){
  $activate=Wait-State {param($s) $s.activeId -eq $target[0].id} 'clicking the other document tab'
  $record=@(foreach($reading in $trace){
   $color=[long]$reading[2]
-  @{milliseconds=$reading[0];targetActive=$reading[1] -eq 1;sample=$reading[3];color=('#{0:X2}{1:X2}{2:X2}' -f ($color -band 255),(($color -shr 8) -band 255),(($color -shr 16) -band 255))}
+  @{milliseconds=$reading[0];targetActive=$reading[1] -eq 1;sample=$reading[3];color=(Format-Color $color)}
  })
  $colors=@($record|ForEach-Object color|Sort-Object -Unique)
  $report.checks+=@{name=$Name;before=$State.diagnostics.barBackground;after=$activate.diagnostics.barBackground;colors=$colors;samples=$record}
@@ -222,7 +259,9 @@ $artifacts=if($OutputDirectory){$OutputDirectory}else{Join-Path $root 'artifacts
 New-Item -ItemType Directory -Path $artifacts -Force|Out-Null
 $report=[ordered]@{host=$HostName;architecture=$Architecture;status='running';checks=@();startedUtc=[DateTime]::UtcNow.ToString('o')}
 $officeThemeKey='HKCU:\Software\Microsoft\Office\16.0\Common'
+$windowsThemeKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 $officeThemeBackup=$null
+$windowsThemeBackup=$null
 $app=$null;$collection=$null;$first=$null;$second=$null;$api=$null;$owned=$null;$original=$null;$expectedCount=0
 try{
  if((Get-Process -Id $PID).SessionId -eq 0 -or (Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue)){throw 'Office test requires an idle interactive desktop.'}
@@ -241,7 +280,11 @@ try{
   if($Architecture -ne 'x86' -or $HostName -ne 'Word' -or !$root.StartsWith('C:\OOT-QA\runs\',[StringComparison]::OrdinalIgnoreCase)){throw 'The temporary Office theme override is limited to the fixed Word test guest.'}
   $beforeTheme=Get-ItemProperty -LiteralPath $officeThemeKey
   $officeThemeBackup=@{exists=($null -ne $beforeTheme.PSObject.Properties['UI Theme']);value=$beforeTheme.'UI Theme'}
-  Set-ItemProperty -LiteralPath $officeThemeKey -Name 'UI Theme' -Value 4 -Type DWord
+  $beforeWindows=Get-ItemProperty -LiteralPath $windowsThemeKey
+  $windowsThemeBackup=@{exists=($null -ne $beforeWindows.PSObject.Properties['AppsUseLightTheme']);value=$beforeWindows.AppsUseLightTheme}
+  Set-ItemProperty -LiteralPath $windowsThemeKey -Name AppsUseLightTheme -Value 0 -Type DWord
+  Set-ItemProperty -LiteralPath $officeThemeKey -Name 'UI Theme' -Value 6 -Type DWord
+  [OotTestShortcut]::RefreshWindowsColors()
  }
  $app=New-Object -ComObject ($HostName+'.Application')
  $processes=@(Get-Process -Name $processName -ErrorAction Stop)
@@ -283,11 +326,21 @@ try{
   [void]$api.SyncSettings()
   $state=Wait-State {param($s)
    $d=$s.diagnostics
-   $d.themeMode -eq 0 -and ($WordOfficeTheme -eq 'default' -or $d.dark) -and @(Get-VisiblePane $s).Count -eq 1 -and
-     $d.barBackground -eq $d.surroundBackground -and
-     (!$d.dark -or $d.barBackground -notin @('#262626','#444444'))
+   $d.themeMode -eq 0 -and @(Get-VisiblePane $s).Count -eq 1 -and $d.barBackground -eq $d.surroundBackground
   } 'matching the Word workspace fill'
-  $report.checks+=@{name='word-workspace-color';color=$state.diagnostics.barBackground;dark=$state.diagnostics.dark}
+  Start-Sleep -Milliseconds 1000
+  $state=$api.GetState()|ConvertFrom-Json
+  $active=$state.views|Where-Object id -eq $state.activeId
+  $pixels=[OotTestShortcut]::WorkspacePixels([long]$active.hwnd,$owned.Id)
+  $baseColor=$state.diagnostics.barBackground
+  $report.checks+=@{name='word-workspace-color';color=$baseColor;dark=$state.diagnostics.dark;officeTheme=(Get-ItemProperty -LiteralPath $officeThemeKey -ErrorAction SilentlyContinue).'UI Theme';pixels=@($pixels|ForEach-Object {Format-Color $_})}
+  if($WordOfficeTheme -eq 'black'){
+   if(!$state.diagnostics.dark -or $pixels.Count -ne 4){throw 'The guest did not expose the expected black Office workspace.'}
+   $components=@([Convert]::ToInt32($baseColor.Substring(1,2),16),[Convert]::ToInt32($baseColor.Substring(3,2),16),[Convert]::ToInt32($baseColor.Substring(5,2),16))
+   foreach($sample in $pixels){for($channel=0;$channel -lt 3;$channel++){
+    if([Math]::Abs([int](($sample -shr (8*$channel)) -band 255)-$components[$channel]) -gt 5){throw 'The black Office workspace and sampled tab background do not match.'}
+   }}
+  }
   Check-WorkspaceSwitch $state 'word-blended-tab-click'
   Set-Appearance @{barStyle=0;grayPanel=$true}
   [void]$api.SyncSettings()
@@ -318,6 +371,16 @@ try{
    $restoredTheme=Get-ItemProperty -LiteralPath $officeThemeKey
    if(($null -ne $restoredTheme.PSObject.Properties['UI Theme']) -ne $officeThemeBackup.exists -or $restoredTheme.'UI Theme' -ne $officeThemeBackup.value){throw 'Guest Office theme restoration did not take effect.'}
    $report.officeThemeRestored=$true
+  }catch{$report.restoreError=$_.Exception.Message}
+ }
+ if($windowsThemeBackup){
+  try{
+   if($windowsThemeBackup.exists){Set-ItemProperty -LiteralPath $windowsThemeKey -Name AppsUseLightTheme -Value $windowsThemeBackup.value -Type DWord}
+   else{Remove-ItemProperty -LiteralPath $windowsThemeKey -Name AppsUseLightTheme -ErrorAction SilentlyContinue}
+   [OotTestShortcut]::RefreshWindowsColors()
+   $restoredWindows=Get-ItemProperty -LiteralPath $windowsThemeKey
+   if(($null -ne $restoredWindows.PSObject.Properties['AppsUseLightTheme']) -ne $windowsThemeBackup.exists -or $restoredWindows.AppsUseLightTheme -ne $windowsThemeBackup.value){throw 'Guest Windows app theme restoration did not take effect.'}
+   $report.windowsThemeRestored=$true
   }catch{$report.restoreError=$_.Exception.Message}
  }
  if($original){
