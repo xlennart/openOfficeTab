@@ -2,7 +2,8 @@ param(
  [ValidateSet('x86','x64')][string]$Architecture='x64',
  [ValidateSet('Word','Excel','PowerPoint')][string]$HostName='Word',
  [string]$OutputDirectory,
- [string]$CandidateDll
+ [string]$CandidateDll,
+ [ValidateSet('default','black')][string]$WordOfficeTheme='default'
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -20,11 +21,14 @@ using System.Threading;
 public static class OotTestShortcut {
  [StructLayout(LayoutKind.Sequential)] struct NativePoint { public int X,Y; }
  [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left,Top,Right,Bottom; }
+ delegate bool WindowVisitor(IntPtr window,IntPtr data);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int p);
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr w);
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out NativeRect rect);
+ [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr root,WindowVisitor visitor,IntPtr data);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);
  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from,uint to,bool attach);
@@ -114,7 +118,26 @@ public static class OotTestShortcut {
   var name=new System.Text.StringBuilder(64);
   return GetAncestor(hit,2)==root&&GetClassName(hit,name,name.Capacity)>0&&name.ToString()=="openOfficetab.Tabs";
  }
- public static long[][] TraceTabClick(int pid,long[] roots,int[] xs,int[] ys,int clickX,int clickY) {
+ static uint TabFill(IntPtr root) {
+  IntPtr tab=IntPtr.Zero;
+  EnumChildWindows(root,(child,data)=>{
+   if(!IsWindowVisible(child))return true;
+   var name=new System.Text.StringBuilder(64);
+   if(GetClassName(child,name,name.Capacity)>0&&name.ToString()=="openOfficetab.Tabs"){tab=child;return false;}
+   return true;
+  },IntPtr.Zero);
+  NativeRect bounds;
+  if(tab==IntPtr.Zero||!GetWindowRect(tab,out bounds))return 0xffffffff;
+  int scale=(int)GetDpiForWindow(root);
+  if(bounds.Right-bounds.Left<4*scale)return 0xffffffff;
+  var spot=new NativePoint{X=bounds.Right-110*scale/96,Y=(bounds.Top+bounds.Bottom)/2};
+  if(WindowFromPoint(spot)!=tab)return 0xffffffff;
+  IntPtr dc=GetDC(IntPtr.Zero);
+  if(dc==IntPtr.Zero)return 0xffffffff;
+  try{return GetPixel(dc,spot.X,spot.Y);}
+  finally{ReleaseDC(IntPtr.Zero,dc);}
+ }
+ public static long[][] TraceTabClick(int pid,long[] roots,int clickX,int clickY) {
   var initial=new IntPtr(roots[0]);
   Focus(roots[0],pid);
   var context=SetThreadDpiAwarenessContext(new IntPtr(-4));
@@ -126,12 +149,9 @@ public static class OotTestShortcut {
    if(GetForegroundWindow()!=initial||!IsTab(initial,clickX,clickY))throw new InvalidOperationException("The test tab is obscured.");
    for(int sample=0;sample<44;sample++){
     var foreground=GetForegroundWindow();
-    for(int i=0;i<roots.Length;i++)if(foreground==new IntPtr(roots[i])&&IsTab(foreground,xs[i],ys[i])){
-     IntPtr dc=GetDC(IntPtr.Zero);
-     if(dc!=IntPtr.Zero){
-      try{uint color=GetPixel(dc,xs[i],ys[i]);if(color!=0xffffffff)points.Add(new[]{stopwatch.ElapsedMilliseconds,(long)i,(long)color,(long)sample});}
-      finally{ReleaseDC(IntPtr.Zero,dc);}
-     }
+    for(int i=0;i<roots.Length;i++)if(foreground==new IntPtr(roots[i])){
+     uint color=TabFill(foreground);
+     if(color!=0xffffffff)points.Add(new[]{stopwatch.ElapsedMilliseconds,(long)i,(long)color,(long)sample});
      break;
     }
     if(sample==0){SetCursorPos(clickX,clickY);mouse_event(0x0002,0,0,0,UIntPtr.Zero);down=true;}
@@ -181,16 +201,12 @@ function Check-WorkspaceSwitch($State,[string]$Name){
  $source=@($State.views|Where-Object id -eq $State.activeId)
  $target=@($State.views|Where-Object id -ne $State.activeId)
  if($source.Count -ne 1 -or $target.Count -ne 1 -or $source[0].groupId -ne $target[0].groupId){throw 'Could not identify two grouped Word fixtures.'}
- $panes=@(foreach($view in $source[0],$target[0]){
-  $matches=@($State.paneMetrics|Where-Object {$_.viewId -eq $view.id -and $_.width -ge 460 -and $_.height -ge 16})
-  if($matches.Count -ne 1){throw 'The Word fixture tab bar is too narrow or unavailable for pixel tracing.'}
-  $matches[0]
- })
- $xs=[int[]]@($panes|ForEach-Object {$_.displayLeft+$_.width-[Math]::Round(110*$_.dpi/96)})
- $ys=[int[]]@($panes|ForEach-Object {$_.displayTop+[Math]::Floor($_.height/2)})
+ $panes=@($State.paneMetrics|Where-Object {$_.viewId -eq $source[0].id -and $_.width -ge 460 -and $_.height -ge 16})
+ if($panes.Count -ne 1){throw 'The Word fixture tab bar is too narrow or unavailable for pixel tracing.'}
+ $clickY=$panes[0].displayTop+[Math]::Floor($panes[0].height/2)
  $left=if($State.views[0].id -eq $target[0].id){55}else{175}
  $clickX=$panes[0].displayLeft+[Math]::Round($left*$panes[0].dpi/96)
- $trace=[OotTestShortcut]::TraceTabClick($owned.Id,[long[]]@($source[0].hwnd,$target[0].hwnd),$xs,$ys,$clickX,$ys[0])
+ $trace=[OotTestShortcut]::TraceTabClick($owned.Id,[long[]]@($source[0].hwnd,$target[0].hwnd),$clickX,$clickY)
  $activate=Wait-State {param($s) $s.activeId -eq $target[0].id} 'clicking the other document tab'
  $record=@(foreach($reading in $trace){
   $color=[long]$reading[2]
@@ -205,6 +221,8 @@ $processName=@{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$HostName]
 $artifacts=if($OutputDirectory){$OutputDirectory}else{Join-Path $root 'artifacts'}
 New-Item -ItemType Directory -Path $artifacts -Force|Out-Null
 $report=[ordered]@{host=$HostName;architecture=$Architecture;status='running';checks=@();startedUtc=[DateTime]::UtcNow.ToString('o')}
+$officeThemeKey='HKCU:\Software\Microsoft\Office\16.0\Common'
+$officeThemeBackup=$null
 $app=$null;$collection=$null;$first=$null;$second=$null;$api=$null;$owned=$null;$original=$null;$expectedCount=0
 try{
  if((Get-Process -Id $PID).SessionId -eq 0 -or (Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue)){throw 'Office test requires an idle interactive desktop.'}
@@ -219,6 +237,12 @@ try{
  }
  Set-Appearance @{themeMode=1;barStyle=0;grayPanel=$false;group=$true;tabWidth=120;widthMode=0;shortcutNext=295;shortcutPrevious=1317;shortcutToggle=7}
  [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab','{"visible":"1","customBarColor":"0"}')
+ if($WordOfficeTheme -eq 'black'){
+  if($Architecture -ne 'x86' -or $HostName -ne 'Word' -or !$root.StartsWith('C:\OOT-QA\runs\',[StringComparison]::OrdinalIgnoreCase)){throw 'The temporary Office theme override is limited to the fixed Word test guest.'}
+  $beforeTheme=Get-ItemProperty -LiteralPath $officeThemeKey
+  $officeThemeBackup=@{exists=($null -ne $beforeTheme.PSObject.Properties['UI Theme']);value=$beforeTheme.'UI Theme'}
+  Set-ItemProperty -LiteralPath $officeThemeKey -Name 'UI Theme' -Value 4 -Type DWord
+ }
  $app=New-Object -ComObject ($HostName+'.Application')
  $processes=@(Get-Process -Name $processName -ErrorAction Stop)
  if($processes.Count -ne 1){throw 'Cannot prove test Office process ownership.'}
@@ -259,7 +283,7 @@ try{
   [void]$api.SyncSettings()
   $state=Wait-State {param($s)
    $d=$s.diagnostics
-   $d.themeMode -eq 0 -and @(Get-VisiblePane $s).Count -eq 1 -and
+   $d.themeMode -eq 0 -and ($WordOfficeTheme -eq 'default' -or $d.dark) -and @(Get-VisiblePane $s).Count -eq 1 -and
      $d.barBackground -eq $d.surroundBackground -and
      (!$d.dark -or $d.barBackground -notin @('#262626','#444444'))
   } 'matching the Word workspace fill'
@@ -287,6 +311,15 @@ try{
  }catch{$report.cleanupError=$_.Exception.Message}
  try{Release-OotOfficeReferences -References @($api,$second,$first,$collection,$app)}catch{$report.cleanupError=$_.Exception.Message}
  if($owned){$report.processExited=Wait-OotOfficeProcessExit -ProcessId $report.pid -ProcessStartUtc ([datetime]$report.startUtc)}
+ if($officeThemeBackup){
+  try{
+   if($officeThemeBackup.exists){Set-ItemProperty -LiteralPath $officeThemeKey -Name 'UI Theme' -Value $officeThemeBackup.value -Type DWord}
+   else{Remove-ItemProperty -LiteralPath $officeThemeKey -Name 'UI Theme' -ErrorAction SilentlyContinue}
+   $restoredTheme=Get-ItemProperty -LiteralPath $officeThemeKey
+   if(($null -ne $restoredTheme.PSObject.Properties['UI Theme']) -ne $officeThemeBackup.exists -or $restoredTheme.'UI Theme' -ne $officeThemeBackup.value){throw 'Guest Office theme restoration did not take effect.'}
+   $report.officeThemeRestored=$true
+  }catch{$report.restoreError=$_.Exception.Message}
+ }
  if($original){
   try{
    Set-Appearance @{themeMode=$original.themeMode;barStyle=$original.barStyle;grayPanel=$original.grayPanel;group=$original.group;tabWidth=$original.tabWidth;widthMode=$original.widthMode;shortcutNext=$original.shortcutNext;shortcutPrevious=$original.shortcutPrevious;shortcutToggle=$original.shortcutToggle}

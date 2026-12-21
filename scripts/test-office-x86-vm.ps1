@@ -4,8 +4,9 @@
  [string]$VMX='D:\VMs\Win11-LTSC-OfficeX86\Win11-LTSC-OfficeX86.vmx',
  [string]$Vmrun='C:\Program Files\VMware\VMware Workstation\vmrun.exe',
  [string]$CredentialPath=(Join-Path $env:USERPROFILE 'AppData\Local\openOfficetab.Development\office-x86.credential.xml'),
- [string]$DeliveryDirectory,[switch]$KeepVMRunning,[int]$TimeoutMinutes=20,[ValidateSet('full','mixed-office','group-sort')][string]$Suite='full',
- [ValidateSet('Word','Excel','PowerPoint')][string[]]$SortHosts=@('Word','Excel','PowerPoint'),[switch]$ProbeWordWorkspace
+ [string]$DeliveryDirectory,[switch]$KeepVMRunning,[int]$TimeoutMinutes=20,[ValidateSet('full','mixed-office','group-sort','word-appearance')][string]$Suite='full',
+ [ValidateSet('Word','Excel','PowerPoint')][string[]]$SortHosts=@('Word','Excel','PowerPoint'),[switch]$ProbeWordWorkspace,
+ [ValidateSet('default','black')][string]$WordOfficeTheme='default'
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -142,6 +143,7 @@ try{
  if($Action -eq 'RecoverFixtures'){Start-Worker 'RecoverFixtures';$recovery=Wait-Report 'recovery.json' 120;if($recovery.status -ne 'passed'){throw 'Owned fixture recovery failed; documents preserved.'};$recovery|ConvertTo-Json -Depth 8;return}
  $request=@{schema=1;jobId=$JobId;version=$version;suite=$Suite;createdUtc=[DateTime]::UtcNow.ToString('o')}
  if($Suite -eq 'group-sort'){$request.sortHosts=@($SortHosts | Select-Object -Unique);$request.probeWordWorkspace=[bool]$ProbeWordWorkspace}
+ if($Suite -eq 'word-appearance'){$request.wordOfficeTheme=$WordOfficeTheme}
  if($Action -eq 'Run'){
   if(Test-Path (Join-Path $directory 'result.json')){throw 'This jobId already has runtime evidence. Use Collect or a fresh jobId.'}
   if((Vm 'fileExistsInGuest' @($guestDirectory+'\result.json')) -eq 'The file exists.'){throw 'Guest runtime evidence already exists; use Collect or a fresh jobId.'}

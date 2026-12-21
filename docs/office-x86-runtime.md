@@ -34,6 +34,8 @@ Run 会验证 EXE、ZIP、QA 包及两种 DLL 哈希，按实际 Office PE 位�
 
 文件名排序专项用 `-Suite group-sort`，可用 `-SortHosts` 指定需补测的宿主。实际操作标签右键菜单，检查扩展名前的数字顺序、当前文档、另一组顺序和 Office 进程退出。`-ProbeWordWorkspace` 只在固定来宾的 Word 试件中记录导航窗格几何与透明效果取样，并恢复临时设置。专项结果仍绑定实际载荷哈希。
 
+使用 `-Suite word-appearance` 单独复测 Word 的融合和灰色独立标签。专项记录点击按下、切换成功后的屏幕取色。`-WordOfficeTheme black` 在客机启动 Word 前暂用黑色 Office 主题，并在测试收尾恢复原设置。
+
 宿主机负责同一 x64 管理中心的完整 UI/尺寸矩阵。客机入口检查排除 Tauri 的隐藏调整窗口，不冒充完整界面回归；COM/原生消息测试不证明人工鼠标拖动手感，未保存取消事件也不代表每个保存对话框按钮。
 
 ### 结果、复测和收尾
@@ -89,6 +91,8 @@ The development branch also serially runs `tests/mixed-office-runtime.ps1 -Archi
 Use `-Suite mixed-office` for focused retests only with identical unified EXE/DLL hashes and matching passed lifecycle evidence; retain original failed runs. `-Action Inspect -JobId <current-job>` collects native/UIA state from a running guest without starting a stopped VM. Its output remains private evidence.
 
 Use `-Suite group-sort` for focused file-name sorting and `-SortHosts` to select hosts for a retest. The test selects the tab context-menu command and verifies numeric suffix order, the active document, the order in another group, and Office process exit. `-ProbeWordWorkspace` records navigation pane geometry and transparency samples with the guest's Word fixtures and restores temporary settings. Results remain bound to the loaded payload hash.
+
+Use `-Suite word-appearance` to retest blended and gray separate tabs in Word. The test samples the screen while the tab is pressed and after the switch. `-WordOfficeTheme black` temporarily selects the black Office theme before Word starts in the guest and restores the previous preference after the test.
 
 Run the full shared x64 center UI/size matrix on the host. Guest center entry checks exclude Tauri's hidden resize window. API/native-message tests do not establish physical drag smoothness or every save-dialog button.
 

@@ -6,7 +6,7 @@ if([IO.Path]::GetDirectoryName($jobDirectory) -ne 'C:\OOT-QA\runs' -or [IO.Path]
 $request=Get-Content (Join-Path $jobDirectory 'request.json') -Raw|ConvertFrom-Json
 $jobId=[IO.Path]::GetFileName($jobDirectory);$root=Join-Path $jobDirectory 'package'
 if($request.schema -ne 1 -or $request.jobId -ne $jobId){throw 'Request identity mismatch.'}
-if($request.suite -and $request.suite -notin @('full','mixed-office','group-sort')){throw 'Unknown validation suite.'}
+if($request.suite -and $request.suite -notin @('full','mixed-office','group-sort','word-appearance')){throw 'Unknown validation suite.'}
 Add-Type @'
 using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;
 public static class OfficeVmDesktop {
@@ -234,6 +234,12 @@ try{
  if(-not $installed.ok){throw 'Unified installer reported failure.'}
  $report.stages+=@{name='unified-install';pid=$setup.Id;exitCode=$setup.ExitCode;status='passed'};Report
  Run 'registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)
+ if($request.suite -eq 'word-appearance'){
+  if($request.wordOfficeTheme -notin @('default','black')){throw 'Invalid Word theme for appearance testing.'}
+  $report.suite='word-appearance'
+  Run 'tab-customization-Word' (Join-Path $root 'tests/tab-customization-runtime.ps1') @('-HostName','Word','-Architecture','x86','-WordOfficeTheme',$request.wordOfficeTheme)
+  $report.status='passed';return
+ }
  if($request.suite -eq 'group-sort'){
   $report.suite='group-sort'
   $requestedHosts=if($request.sortHosts){@($request.sortHosts)}else{@('Word','Excel','PowerPoint')}
