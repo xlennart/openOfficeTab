@@ -1,7 +1,8 @@
 param(
  [ValidateSet('x86','x64')][string]$Architecture='x64',
  [ValidateSet('Word','Excel','PowerPoint')][string]$HostName='Word',
- [string]$OutputDirectory
+ [string]$OutputDirectory,
+ [string]$CandidateDll
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -12,17 +13,31 @@ Add-Type -ReferencedAssemblies 'System.Drawing.dll' -TypeDefinition @'
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 public static class OotTestShortcut {
  [StructLayout(LayoutKind.Sequential)] struct NativePoint { public int X,Y; }
+ [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left,Top,Right,Bottom; }
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int p);
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr w);
+ [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out NativeRect rect);
+ [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);
+ [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from,uint to,bool attach);
  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(NativePoint point);
  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
+ [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);
+ [DllImport("user32.dll")] static extern bool GetCursorPos(out NativePoint point);
+ [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
+ [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
+ [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window,IntPtr dc);
+ [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc,int x,int y);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int size);
  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
  [DllImport("user32.dll")] static extern void keybd_event(byte vk,byte scan,uint flags,UIntPtr extra);
  static void Focus(long handle,int pid) {
@@ -43,6 +58,24 @@ public static class OotTestShortcut {
    if(attached)AttachThreadInput(driverThread,foregroundThread,false);
   }
   for(int attempt=0;attempt<20&&GetForegroundWindow()!=window;attempt++)Thread.Sleep(25);
+  if(GetForegroundWindow()!=window){
+   var context=SetThreadDpiAwarenessContext(new IntPtr(-4));
+   NativePoint old;
+   bool restore=GetCursorPos(out old);
+   try{
+    SetWindowPos(window,new IntPtr(-1),0,0,0,0,0x13);
+    NativeRect bounds;
+    if(!GetWindowRect(window,out bounds))throw new InvalidOperationException("The Word fixture bounds are unavailable.");
+    var point=new NativePoint{X=bounds.Right-(int)(40*GetDpiForWindow(window)/96),Y=(bounds.Top+bounds.Bottom)/2};
+    if(GetAncestor(WindowFromPoint(point),2)!=window)throw new InvalidOperationException("The Office fixture is obscured.");
+    SetCursorPos(point.X,point.Y);mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
+   }finally{
+    SetWindowPos(window,new IntPtr(-2),0,0,0,0,0x13);
+    if(restore)SetCursorPos(old.X,old.Y);
+    if(context!=IntPtr.Zero)SetThreadDpiAwarenessContext(context);
+   }
+   for(int attempt=0;attempt<20&&GetForegroundWindow()!=window;attempt++)Thread.Sleep(25);
+  }
   if(GetForegroundWindow()!=window)
    throw new InvalidOperationException("Office test window is not in the foreground.");
  }
@@ -76,6 +109,43 @@ public static class OotTestShortcut {
    return new[]{panelCount,selectedCount};
   }
  }
+ static bool IsTab(IntPtr root,int x,int y) {
+  var hit=WindowFromPoint(new NativePoint{X=x,Y=y});
+  var name=new System.Text.StringBuilder(64);
+  return GetAncestor(hit,2)==root&&GetClassName(hit,name,name.Capacity)>0&&name.ToString()=="openOfficetab.Tabs";
+ }
+ public static long[][] TraceTabClick(int pid,long[] roots,int[] xs,int[] ys,int clickX,int clickY) {
+  var initial=new IntPtr(roots[0]);
+  Focus(roots[0],pid);
+  var context=SetThreadDpiAwarenessContext(new IntPtr(-4));
+  var original=new NativePoint();
+  bool restore=GetCursorPos(out original),down=false;
+  var points=new List<long[]>();
+  var stopwatch=Stopwatch.StartNew();
+  try {
+   if(GetForegroundWindow()!=initial||!IsTab(initial,clickX,clickY))throw new InvalidOperationException("The test tab is obscured.");
+   for(int sample=0;sample<44;sample++){
+    var foreground=GetForegroundWindow();
+    for(int i=0;i<roots.Length;i++)if(foreground==new IntPtr(roots[i])&&IsTab(foreground,xs[i],ys[i])){
+     IntPtr dc=GetDC(IntPtr.Zero);
+     if(dc!=IntPtr.Zero){
+      try{uint color=GetPixel(dc,xs[i],ys[i]);if(color!=0xffffffff)points.Add(new[]{stopwatch.ElapsedMilliseconds,(long)i,(long)color,(long)sample});}
+      finally{ReleaseDC(IntPtr.Zero,dc);}
+     }
+     break;
+    }
+    if(sample==0){SetCursorPos(clickX,clickY);mouse_event(0x0002,0,0,0,UIntPtr.Zero);down=true;}
+    if(sample==5){mouse_event(0x0004,0,0,0,UIntPtr.Zero);down=false;}
+    Thread.Sleep(22);
+   }
+  }finally{
+   if(down)mouse_event(0x0004,0,0,0,UIntPtr.Zero);
+   NativePoint current;
+   if(restore&&GetCursorPos(out current)&&current.X==clickX&&current.Y==clickY)SetCursorPos(original.X,original.Y);
+   if(context!=IntPtr.Zero)SetThreadDpiAwarenessContext(context);
+  }
+  return points.ToArray();
+ }
 }
 '@
 function Wait-State([scriptblock]$Match,[string]$Stage){
@@ -107,6 +177,30 @@ function Check-Panel($State,[int]$Panel,[int]$Selected,[string]$Name){
  if($colors[0] -lt 40 -or $colors[1] -lt 40){throw "Visible $Name panel has unexpected colors."}
  $report.checks+=@{name=($Name+'-native-panel');color=$State.diagnostics.barBackground;panelPixels=$colors[0];selectedPixels=$colors[1]}
 }
+function Check-WorkspaceSwitch($State,[string]$Name){
+ $source=@($State.views|Where-Object id -eq $State.activeId)
+ $target=@($State.views|Where-Object id -ne $State.activeId)
+ if($source.Count -ne 1 -or $target.Count -ne 1 -or $source[0].groupId -ne $target[0].groupId){throw 'Could not identify two grouped Word fixtures.'}
+ $panes=@(foreach($view in $source[0],$target[0]){
+  $matches=@($State.paneMetrics|Where-Object {$_.viewId -eq $view.id -and $_.width -ge 460 -and $_.height -ge 16})
+  if($matches.Count -ne 1){throw 'The Word fixture tab bar is too narrow or unavailable for pixel tracing.'}
+  $matches[0]
+ })
+ $xs=[int[]]@($panes|ForEach-Object {$_.displayLeft+$_.width-[Math]::Round(110*$_.dpi/96)})
+ $ys=[int[]]@($panes|ForEach-Object {$_.displayTop+[Math]::Floor($_.height/2)})
+ $left=if($State.views[0].id -eq $target[0].id){55}else{175}
+ $clickX=$panes[0].displayLeft+[Math]::Round($left*$panes[0].dpi/96)
+ $trace=[OotTestShortcut]::TraceTabClick($owned.Id,[long[]]@($source[0].hwnd,$target[0].hwnd),$xs,$ys,$clickX,$ys[0])
+ $activate=Wait-State {param($s) $s.activeId -eq $target[0].id} 'clicking the other document tab'
+ $record=@(foreach($reading in $trace){
+  $color=[long]$reading[2]
+  @{milliseconds=$reading[0];targetActive=$reading[1] -eq 1;sample=$reading[3];color=('#{0:X2}{1:X2}{2:X2}' -f ($color -band 255),(($color -shr 8) -band 255),(($color -shr 16) -band 255))}
+ })
+ $colors=@($record|ForEach-Object color|Sort-Object -Unique)
+ $report.checks+=@{name=$Name;before=$State.diagnostics.barBackground;after=$activate.diagnostics.barBackground;colors=$colors;samples=$record}
+ if(@($record|Where-Object {$_.sample -ge 1 -and $_.sample -le 5}).Count -lt 2 -or @($record|Where-Object targetActive).Count -lt 8){throw 'The click trace lacks visible pressed or switched frames.'}
+ if($colors.Count -ne 1 -or $colors[0] -ne $State.diagnostics.barBackground -or $colors[0] -ne $activate.diagnostics.barBackground){throw 'Word tab strip visibly changed color during document activation.'}
+}
 $processName=@{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$HostName]
 $artifacts=if($OutputDirectory){$OutputDirectory}else{Join-Path $root 'artifacts'}
 New-Item -ItemType Directory -Path $artifacts -Force|Out-Null
@@ -115,7 +209,8 @@ $app=$null;$collection=$null;$first=$null;$second=$null;$api=$null;$owned=$null;
 try{
  if((Get-Process -Id $PID).SessionId -eq 0 -or (Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue)){throw 'Office test requires an idle interactive desktop.'}
  if([OpenOfficeTab.Desktop.Api]::OfficeArchitecture() -ne $Architecture){throw 'Unexpected Office architecture.'}
- $report.dllSha256=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $root "dist/$Architecture/openOfficetab.dll"))
+ $dll=if($CandidateDll){(Resolve-Path -LiteralPath $CandidateDll).Path}else{Join-Path $root "dist/$Architecture/openOfficetab.dll"}
+ $report.dllSha256=[OpenOfficeTab.Desktop.Api]::Hash($dll)
  $original=(Get-OotState).appearance
  $raw=[OpenOfficeTab.Desktop.Api]::Read($script:DataRoot)|ConvertFrom-Json
  $originalNative=@{
@@ -169,7 +264,12 @@ try{
      (!$d.dark -or $d.barBackground -notin @('#262626','#444444'))
   } 'matching the Word workspace fill'
   $report.checks+=@{name='word-workspace-color';color=$state.diagnostics.barBackground;dark=$state.diagnostics.dark}
-  Set-Appearance @{themeMode=1}
+  Check-WorkspaceSwitch $state 'word-blended-tab-click'
+  Set-Appearance @{barStyle=0;grayPanel=$true}
+  [void]$api.SyncSettings()
+  $state=Wait-State {param($s) $s.diagnostics.barStyle -eq 0 -and $s.diagnostics.barBackground -eq $s.diagnostics.surroundBackground -and @(Get-VisiblePane $s).Count -eq 1} 'matching the Word gray panel'
+  Check-WorkspaceSwitch $state 'word-gray-panel-tab-click'
+  Set-Appearance @{themeMode=1;barStyle=1}
   [void]$api.SyncSettings()
   [void](Wait-State {param($s) $s.diagnostics.themeMode -eq 1 -and $s.diagnostics.barBackground -eq '#F0F0F0' -and $s.diagnostics.surroundBackground -eq '#EDEBE9'} 'restoring explicit theme colors')
   $report.checks+=@{name='word-workspace-explicit-theme-fallback'}

@@ -306,6 +306,7 @@ bool Session::refresh(){
             auto previous=find(activeTabId(candidate->hwnd));if(allMinimized&&previous)found=previous->id;
         }
         setActiveView(found);
+        refreshWordWorkspace();
         syncPanes();syncWindowObservers();updateTaskbar();if(visualChanged)redraw();failures=0;return true;
     }catch(const ComError& e){lastError=e.hr;lastOperation=L"refresh.rejected";if(++failures==1||failures%80==0)log((L"refresh.rejected."+e.where).c_str(),e.hr);return false;}
     catch(...){log(L"refresh.exception",E_FAIL);return false;}

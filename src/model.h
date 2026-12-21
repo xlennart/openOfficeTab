@@ -99,8 +99,16 @@ public:
     HWND maskSource=nullptr;
     ULONGLONG maskActivity=0;
     int officeTheme=-1;bool systemDark=false;ULONGLONG lastThemePoll=0;
-    HWND wordWorkspaceRoot=nullptr;
-    COLORREF wordWorkspaceBackground=CLR_INVALID;
+    struct WorkspacePalette {
+        COLORREF color=CLR_INVALID;
+        int theme=-1;
+        bool dark=false,transparency=true;
+        ULONGLONG attemptedAt=0;
+        bool matches(int office,bool isDark)const{return color!=CLR_INVALID&&theme==office&&dark==isDark;}
+    };
+    std::map<HMONITOR,WorkspacePalette> wordWorkspacePalettes;
+    HMONITOR activeWorkspaceMonitor=nullptr;
+    bool workspaceTransparency=true;
     int lastLanguage=0;
     std::function<FrameCloseChoice(HWND,size_t)> frameClosePrompt;
     bool refreshing=false,executing=false,creating=false,stopped=false,refreshPending=false;
@@ -153,6 +161,7 @@ public:
     bool queueFrameClose(HWND root);void processFrameClose();
     bool darkMode()const;COLORREF surroundColor(HWND root=nullptr)const;COLORREF barBackground(HWND root=nullptr)const;bool pollTheme(bool force=false);bool setThemeMode(int mode);bool setFrameCloseAction(int action);
     COLORREF sampledWorkspaceColor(HWND root)const;
+    void refreshWordWorkspace();
     int language()const{return i18n::resolve(settings.language);}
     const wchar_t* tr(const wchar_t* key)const{return i18n::text(language(),key);}
     bool setLanguage(int mode);void refreshLanguage();
