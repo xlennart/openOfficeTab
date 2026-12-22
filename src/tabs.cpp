@@ -417,10 +417,9 @@ void Tabs::paint(HDC target,RECT rc){
         const int shadowWidth=std::min(width/4,MulDiv(sidebarEdgeDip,scale,96));
         if(atLeft)panel.right=width-shadowWidth;
         else panel.left=shadowWidth;
-        const int inset=panelRadius/2;
-        if(shadowWidth>0&&panel.bottom-panel.top>2*inset){
+        if(shadowWidth>0){
             using namespace Gdiplus;
-            const Rect shade(atLeft?width-shadowWidth:0,panel.top+inset,shadowWidth,panel.bottom-panel.top-2*inset);
+            const Rect shade(atLeft?width-shadowWidth:0,0,shadowWidth,height);
             const Color edge(dark?80:48,0,0,0),clear(0,0,0,0);
             LinearGradientBrush gradient(shade,atLeft?edge:clear,atLeft?clear:edge,LinearGradientModeHorizontal);
             Graphics graphics(d);
