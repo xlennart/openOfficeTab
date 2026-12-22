@@ -130,8 +130,10 @@ LRESULT CALLBACK Tabs::sidebarButtonProc(HWND button,UINT message,WPARAM key,LPA
     if(message==WM_NCDESTROY){
         RemoveWindowSubclass(button,sidebarButtonProc,id);
         if(self->sidebarButton==button)self->sidebarButton=nullptr;
-    }else if(message==WM_LBUTTONDOWN&&self->session&&self->session->excelEditing()){
-        return 0;
+    }else if(message==WM_LBUTTONDOWN||message==WM_LBUTTONDBLCLK){
+        if(self->session&&self->session->excelEditing())return 0;
+        // The compact arrow can stay under the pointer when the pane closes.
+        return DefSubclassProc(button,WM_LBUTTONDOWN,key,value);
     }else if(message==WM_KEYDOWN&&key==VK_TAB){
         SetFocus(self->hwnd);
         return 0;
