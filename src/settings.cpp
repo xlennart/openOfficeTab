@@ -31,7 +31,7 @@ bool Settings::load(){
     shortcutToggle=shortcut(L"shortcutToggle");
     if(shortcutPrevious==shortcutNext)shortcutPrevious=0;
     if(shortcutToggle==shortcutNext||shortcutToggle==shortcutPrevious)shortcutToggle=0;
-    position=storage::number(s,L"position",1);if(position!=1&&position!=3)position=1;
+    position=storage::number(s,L"position",1);if(position<0||position>3)position=1;
     tabWidth=storage::number(s,L"tabWidth",120);widthMode=storage::number(s,L"widthMode",2);if(!tablayout::validWidth(tabWidth,widthMode)){tabWidth=120;widthMode=2;}
     wrapTabs=storage::number(s,L"wrapTabs",1)!=0;
     maxTabRows=storage::number(s,L"maxTabRows",4);if(maxTabRows<2||maxTabRows>tablayout::maxRowsLimit)maxTabRows=4;

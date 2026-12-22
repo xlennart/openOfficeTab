@@ -70,6 +70,15 @@ pub fn backend(action: &str, mut request: Value) -> Result<Value, String> {
 }
 pub struct Runtime { serial: Mutex<()>, update_check: Mutex<()>, pub critical: AtomicBool }
 impl Default for Runtime { fn default() -> Self { Self { serial: Mutex::new(()), update_check: Mutex::new(()), critical: AtomicBool::new(false) } } }
+impl Runtime {
+    pub(super) fn write(&self, action: &str, request: Value) -> Result<Value, String> {
+        let _lock = self.serial.lock().map_err(|_| "Service lock failed.")?;
+        self.critical.store(true, Ordering::SeqCst);
+        let result = backend(action, request);
+        self.critical.store(false, Ordering::SeqCst);
+        result
+    }
+}
 #[tauri::command]
 pub async fn service(action: String, mut request: Value, state: tauri::State<'_, Arc<Runtime>>) -> Result<Value, String> {
     if !request.is_object() { return Err("Invalid request.".into()); }
@@ -79,10 +88,6 @@ pub async fn service(action: String, mut request: Value, state: tauri::State<'_,
     tauri::async_runtime::spawn_blocking(move || {
         let _check = if action == "check-update" {Some(runtime.update_check.lock().map_err(|_| "Service lock failed.".to_string())?)} else {None};
         let critical = ["language","appearance","hosts","install","repair","preferences","apply-update","uninstall"].contains(&action.as_str());
-        let _lock = if critical {Some(runtime.serial.lock().map_err(|_| "Service lock failed.".to_string())?)} else {None};
-        if critical {runtime.critical.store(true, Ordering::SeqCst);}
-        let result = backend(&action, request);
-        if critical {runtime.critical.store(false, Ordering::SeqCst);}
-        result
+        if critical {runtime.write(&action, request)} else {backend(&action, request)}
     }).await.map_err(|e| e.to_string())?
 }

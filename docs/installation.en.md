@@ -2,6 +2,10 @@
 
 [简体中文](installation.md)
 
+## Transfer settings between computers
+
+Open **Appearance** in the management center and select **Export settings**. Install openOfficeTab on the other computer, then select **Import settings** on the same page and choose the JSON file. The file contains preferences such as interface language, tab appearance, and shortcuts. Importing applies the preferences from the file. The tab bar’s docking position takes effect when you reopen Office.
+
 ## 0.3.2-beta.1
 
 To try the Beta, select **Beta** under **About & updates → Update channel**. In **Appearance**, turn on **Accent line on hover**, then select **Apply settings**. Word can match the workspace background when **Follow Office** and the default **Blended tabs** colors are selected. [Beta notes](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)
@@ -42,7 +46,8 @@ In the installer and center, use the language selector in the sidebar or setup c
 ## Use
 
 - Click a tab to switch; drag to reorder; middle-click or use `×` to close.
-- Drag a tab's right edge to resize it (80–360 DIP).
+- In the tab bar’s “…” menu, open **Tab settings** and choose **Tabs at left** or **Tabs at right**. Side tabs use a single column. Scroll with the mouse wheel, switch tabs with Up and Down, and drag tabs to reorder them. Use **Default tab width…** to resize the column.
+- Drag a tab's right edge to resize it (80–360 DIP) when the tab bar is at the top or bottom.
 - Right-click to save, close other tabs, lock, or move to an independent window.
 - `+` creates a document; the down arrow lists documents; `…` opens settings.
 - Single-taskbar mode is enabled by default for new configurations. It coordinates windows in the current group; independent windows and other groups are excluded.

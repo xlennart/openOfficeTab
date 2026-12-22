@@ -19,13 +19,14 @@
 class PaneChrome {
     HWND frame=nullptr;
     Ptr<ITabBinding> control;
+    bool side=false;
     static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b,UINT_PTR,DWORD_PTR data){
         auto self=(PaneChrome*)data;
         auto keep=self->control;
         // Office may show its reserve frame while rebuilding a document view.
         // Keep that frame hidden before the show is committed, rather than
         // showing its title chrome and immediately hiding it again.
-        if(m==WM_WINDOWPOSCHANGING&&keep&&keep->NativeWindow()!=keep->OleWindow()&&windowlayout::reserveFrame(w,keep->OleWindow(),GetAncestor(keep->NativeWindow(),GA_ROOT),true)){
+        if(m==WM_WINDOWPOSCHANGING&&keep&&keep->NativeWindow()!=keep->OleWindow()&&windowlayout::reserveFrame(w,keep->OleWindow(),GetAncestor(keep->NativeWindow(),GA_ROOT),true,self->side)){
             auto pos=(WINDOWPOS*)b;
             if(pos->flags&SWP_SHOWWINDOW)pos->flags=(pos->flags&~SWP_SHOWWINDOW)|SWP_HIDEWINDOW;
         }
@@ -35,13 +36,13 @@ class PaneChrome {
     }
 public:
     ~PaneChrome(){detach();}
-    bool mounted()const{return frame&&IsWindow(frame)&&control&&windowlayout::reserveFrame(frame,control->OleWindow(),GetAncestor(control->NativeWindow(),GA_ROOT),true);}
+    bool mounted()const{return frame&&IsWindow(frame)&&control&&windowlayout::reserveFrame(frame,control->OleWindow(),GetAncestor(control->NativeWindow(),GA_ROOT),true,side);}
     HWND window()const{return frame;}
-    bool attach(ITabBinding* binding){
+    bool attach(ITabBinding* binding,bool sideDock){
         HWND h=windowlayout::paneFrame(binding->OleWindow(),GetAncestor(binding->NativeWindow(),GA_ROOT));
-        if(!h||!windowlayout::reserveFrame(h,binding->OleWindow(),GetAncestor(binding->NativeWindow(),GA_ROOT))){log(L"chrome.frameRejected");return false;}
+        if(!h||!windowlayout::reserveFrame(h,binding->OleWindow(),GetAncestor(binding->NativeWindow(),GA_ROOT),false,sideDock)){log(L"chrome.frameRejected");return false;}
         if(!SetWindowSubclass(h,proc,110,(DWORD_PTR)this)){log(L"chrome.subclassFailed",HRESULT_FROM_WIN32(GetLastError()));return false;}
-        control=Ptr<ITabBinding>(binding);frame=h;
+        side=sideDock;control=Ptr<ITabBinding>(binding);frame=h;
         if(!control->Mount(h)){log(L"chrome.mountFailed");detach();return false;}
         log(L"chrome.compactMounted");return true;
     }
@@ -312,6 +313,8 @@ bool Session::refresh(){
 }
 void Session::syncPanes(){
     if(!factory||stopped)return;
+    const bool side=tablayout::sideDock(settings.position);
+    const wchar_t* extent=side?L"Width":L"Height";
     for(auto it=panes.begin();it!=panes.end();){if(!find(it->viewId)){if(it->control)it->control->Bind(nullptr,nullptr);it->chrome.reset();if(it->control)it->control->Unmount();try{call(it->office.get(),L"Delete",DISPATCH_METHOD);}catch(...){}it=panes.erase(it);}else ++it;}
     for(auto& v:views){
         auto it=std::find_if(panes.begin(),panes.end(),[&](auto& p){return p.viewId==v->id;});
@@ -326,12 +329,21 @@ void Session::syncPanes(){
                 auto content=call(p.office.get(),L"ContentControl").disp();p.control=content.as<ITabBinding>();
                 if(!p.control)throw ComError(E_NOINTERFACE,L"TabBinding");
                 p.control->Bind(this,v->hwnd);put(p.office.get(),L"DockPosition",Var((long)settings.position));
+                p.dockPosition=settings.position;
                 put(p.office.get(),L"DockPositionRestrict",Var(1L));
-                p.requestedHeight=MulDiv(32,dpi(v->hwnd),96);put(p.office.get(),L"Height",Var(p.requestedHeight));
+                p.requestedExtent=MulDiv(side?settings.tabWidth:tablayout::rowHeight,dpi(v->hwnd),96);
+                put(p.office.get(),extent,Var(p.requestedExtent));
                 panes.push_back(std::move(p));log(L"pane.created");it=panes.end()-1;
             }catch(const ComError& e){log(L"pane.create.failed",e.hr);continue;}
         }
         try{
+            if(it->dockPosition!=settings.position){
+                it->chrome.reset();
+                put(it->office.get(),L"DockPosition",Var((long)settings.position));
+                it->dockPosition=settings.position;
+                it->requestedExtent=0;
+                it->initAttempts=0;
+            }
             bool show=showTabs(v->hwnd);
             if(prop(it->office.get(),L"Visible").boolean()!=show)put(it->office.get(),L"Visible",Var(show));
             // PowerPoint does not expose DocumentWindow.Hwnd. CreateCTP binds
@@ -344,8 +356,8 @@ void Session::syncPanes(){
             // Height includes Office's title chrome, and is in pixels. Measure the actual
             // ActiveX content after showing instead of assuming a fixed chrome height.
             HWND control=it->control->NativeWindow();
-            if(it->chrome&&!it->chrome->mounted()){it->chrome.reset();it->requestedHeight=0;}
-            if(show&&control&&!it->chrome){auto chrome=std::make_shared<PaneChrome>();if(chrome->attach(it->control.get())){it->chrome=chrome;it->requestedHeight=0;}}
+            if(it->chrome&&!it->chrome->mounted()){it->chrome.reset();it->requestedExtent=0;}
+            if(show&&control&&!it->chrome){auto chrome=std::make_shared<PaneChrome>();if(chrome->attach(it->control.get(),side)){it->chrome=chrome;it->requestedExtent=0;}}
             // OLE activation and Office's parent hierarchy arrive asynchronously.
             // Retry briefly during initialization; do not wait for the idle timer.
             if(show&&!it->chrome&&it->initAttempts<50){it->initAttempts++;SetTimer(timer,2,20,nullptr);}
@@ -355,9 +367,9 @@ void Session::syncPanes(){
                 // Its transient width must not shrink the requested tab height.
                 RECT bounds{};
                 {windowlayout::PhysicalCoordinates physical;GetClientRect(v->hwnd,&bounds);}
-                long desired=MulDiv(tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
+                long desired=MulDiv(side?settings.tabWidth:tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
                 // Respect an Office minimum instead of repeatedly fighting it.
-                if(it->requestedHeight!=desired){put(it->office.get(),L"Height",Var(desired));it->requestedHeight=desired;}
+                if(it->requestedExtent!=desired){put(it->office.get(),extent,Var(desired));it->requestedExtent=desired;}
             }
             if(it->chrome)it->chrome->layout();
             HWND display=it->control->NativeWindow();bool displayReady=show&&(display==it->control->OleWindow()||(it->chrome&&it->chrome->mounted()));
@@ -902,7 +914,7 @@ void Session::updateTaskbar(){
 }
 void Session::toggleGroup(){settings.synchronize();settings.group=!settings.group;if(!settings.group)restore();changed();}
 void Session::toggleVisible(){settings.visible=!settings.visible;if(!settings.visible)restore();changed();}
-void Session::changed(){logEvent(L"settings.changed",{{"visible",settings.visible},{"grouped",settings.group},{"width",settings.tabWidth},{"theme",settings.themeMode},{"language",settings.language}});settings.save();for(auto& p:panes)try{put(p.office.get(),L"DockPosition",Var((long)settings.position));}catch(...){}syncPanes();updateTaskbar();redraw();}
+void Session::changed(){logEvent(L"settings.changed",{{"visible",settings.visible},{"grouped",settings.group},{"width",settings.tabWidth},{"theme",settings.themeMode},{"language",settings.language}});settings.save();syncPanes();updateTaskbar();redraw();}
 bool Session::recover(){
     auto keep=shared_from_this();if(stopped||executing||refreshing)return false;
     settings.visible=true;settings.autoHide=false;restore();
@@ -969,11 +981,30 @@ void Session::options(HWND owner,POINT pt){
         cmd = menu.track(pt);
     }
     if (!cmd || stopped) return;
-    if(cmd==60)openManagement(owner);
-    if(cmd==61&&mixed){unsigned long long id=0;auto root=GetAncestor(owner,GA_ROOT);for(auto& v:views)if(v->hwnd==root)id=v->id;mixed->choose(*this,owner,id,pt);}
+    if (const int position = tabmenu::dockPositionForCommand(cmd); position >= 0) {
+        settings.position = position;
+        changed();
+        return;
+    }
+    if (cmd == tabmenu::managementCommand) {
+        openManagement(owner);
+        return;
+    }
+    if (cmd == tabmenu::mixedGroupCommand) {
+        if (mixed) {
+            auto root = GetAncestor(owner, GA_ROOT);
+            for (const auto& view : views) {
+                if (view->hwnd != root) continue;
+                const auto document = view->id;
+                mixed->choose(*this, owner, document, pt);
+                break;
+            }
+        }
+        return;
+    }
 
     if(cmd==1)toggleVisible();if(cmd==2)toggleGroup();if(cmd==4){settings.autoHide=!settings.autoHide;changed();}if(cmd==5){settings.doubleClose=!settings.doubleClose;changed();}
-    if(cmd==6||cmd==7){settings.position=cmd==6?1:3;changed();}if(cmd==8){restore();changed();}if(cmd==9)open();if(cmd==10)ShellExecuteW(owner,L"open",dataDir().c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+    if(cmd==8){restore();changed();}if(cmd==9)open();if(cmd==10)ShellExecuteW(owner,L"open",dataDir().c_str(),nullptr,nullptr,SW_SHOWNORMAL);
     if(cmd==12)widthDialog(GetAncestor(owner,GA_ROOT));if(cmd==13)showDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==14)exportDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==15)recover();if(cmd==16)create(true,owner);
     if(cmd>=20&&cmd<=22)setAppearance((int)cmd-20,settings.barStyle);
     if(cmd==23)setAppearance(settings.accentPosition,1);

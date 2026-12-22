@@ -28,7 +28,8 @@ void Tabs::destroy(){
 }
 bool Tabs::Mount(HWND frame){
     if(!frame){compactFrame=nullptr;if(hwnd)ShowWindow(hwnd,SW_HIDE);if(seamWindow)ShowWindow(seamWindow,SW_HIDE);return true;}
-    if(!windowlayout::reserveFrame(frame,oleHwnd,hostWindow,frame==compactFrame))return false;
+    const bool side=session&&tablayout::sideDock(session->settings.position);
+    if(!windowlayout::reserveFrame(frame,oleHwnd,hostWindow,frame==compactFrame,side))return false;
     RECT reserved{};if(!GetWindowRect(frame,&reserved)||reserved.right<=reserved.left||reserved.bottom<=reserved.top)return false;
     if(compactFrame==frame){layout();return true;}
     // Keep rendering independent of Office's replaceable OLE/pane containers.
@@ -42,7 +43,7 @@ bool Tabs::Mount(HWND frame){
         tooltip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,hwnd,nullptr,module,nullptr);
         TOOLINFOW t{sizeof(t)};t.uFlags=TTF_IDISHWND|TTF_SUBCLASS;t.hwnd=hwnd;t.uId=(UINT_PTR)hwnd;t.lpszText=LPSTR_TEXTCALLBACKW;SendMessageW(tooltip,TTM_ADDTOOLW,0,(LPARAM)&t);SendMessageW(tooltip,TTM_SETMAXTIPWIDTH,0,700);
     }
-    compactFrame=frame;ShowWindow(oleHwnd,SW_HIDE);
+    compactFrame=frame;compactSide=side;ShowWindow(oleHwnd,SW_HIDE);
     layout();ShowWindow(hwnd,session&&session->showTabs(hostWindow)?SW_SHOWNOACTIVATE:SW_HIDE);return true;
 }
 bool Tabs::shadowTarget(int& top){
@@ -52,13 +53,13 @@ bool Tabs::shadowTarget(int& top){
 }
 void Tabs::Unmount(){
     ribbonShadow.restore();
-    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
+    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
     compactFrame=nullptr;
     if(seamWindow&&IsWindow(seamWindow)){SetWindowLongPtrW(seamWindow,GWLP_USERDATA,0);DestroyWindow(seamWindow);}seamWindow=nullptr;
     if(tooltip)DestroyWindow(tooltip);tooltip=nullptr;if(hwnd&&IsWindow(hwnd))DestroyWindow(hwnd);hwnd=nullptr;
 }
 void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
-    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)){ribbonShadow.restore();if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
+    if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide)){ribbonShadow.restore();if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
     layingOut=true;
     auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));RECT r{},current{};GetWindowRect(compactFrame,&r);MapWindowPoints(nullptr,hostWindow,(POINT*)&r,2);GetWindowRect(hwnd,&current);MapWindowPoints(nullptr,hostWindow,(POINT*)&current,2);
     if(!EqualRect(&r,&current))SetWindowPos(hwnd,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE);
@@ -66,7 +67,7 @@ void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
         HWND first=::GetWindow(hostWindow,GW_CHILD),top=first&&first==ribbonShadow.shadowWindow()?::GetWindow(first,GW_HWNDNEXT):first;
         if(top!=hwnd&&top!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
     }
-    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
+    if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
     layoutSeam();
     if(context)SetThreadDpiAwarenessContext(context);
     if(!ribbonShadow.target)ribbonShadow.target=[this](int& top){return shadowTarget(top);};
@@ -133,7 +134,10 @@ HRESULT Tabs::DoVerb(LONG v,LPMSG,IOleClientSite* s,LONG,HWND p,LPCRECT r){
 HRESULT Tabs::InPlaceDeactivate(){UIDeactivate();if(oleHwnd)ShowWindow(oleHwnd,SW_HIDE);if(activated&&inPlace)inPlace->OnInPlaceDeactivate();activated=false;inPlace.reset();return S_OK;}
 HRESULT Tabs::TranslateAccelerator(LPMSG m){
     if(!m||!session||m->message!=WM_KEYDOWN)return S_FALSE;
-    if(m->wParam==VK_LEFT||m->wParam==VK_RIGHT){auto v=session->tabViews(hostWindow);if(v.empty())return S_FALSE;size_t idx=0;for(size_t i=0;i<v.size();i++)if(v[i]->id==session->displayedTabId(hostWindow))idx=i;idx=m->wParam==VK_RIGHT?(idx+1)%v.size():(idx+v.size()-1)%v.size();session->activate(v[idx]->id,hostWindow);return S_OK;}
+    const bool side=tablayout::sideDock(session->settings.position);
+    const WPARAM nextKey=side?VK_DOWN:VK_RIGHT,previousKey=side?VK_UP:VK_LEFT;
+    const bool next=m->wParam==nextKey;
+    if(next||m->wParam==previousKey){auto v=session->tabViews(hostWindow);if(v.empty())return S_FALSE;size_t idx=0;for(size_t i=0;i<v.size();i++)if(v[i]->id==session->displayedTabId(hostWindow))idx=i;idx=next?(idx+1)%v.size():(idx+v.size()-1)%v.size();session->activate(v[idx]->id,hostWindow);return S_OK;}
     if(m->wParam==VK_DELETE){session->close(session->displayedTabId(hostWindow));return S_OK;}
     if(m->wParam==VK_ESCAPE){finishResize(true);pressed=0;dragging=false;if(GetCapture()==hwnd)ReleaseCapture();auto v=session->find(session->activeId);if(v)SetFocus(v->hwnd);return S_OK;}
     return S_FALSE;
@@ -150,6 +154,7 @@ bool Tabs::closeAt(POINT p)const{
     int scale=dpi(hwnd);for(auto& x:hit)if(PtInRect(&x.second,p))return showsClose(x.second,scale)&&p.x>=x.second.right-MulDiv(32,scale,96);return false;
 }
 unsigned long long Tabs::edgeAt(POINT p)const{
+    if(session&&tablayout::sideDock(session->settings.position))return 0;
     int grip=std::max(3,MulDiv(4,dpi(hwnd),96));
     for(auto& x:hit){RECT r{x.second.right-grip,x.second.top,x.second.right+grip,x.second.bottom};if(PtInRect(&r,p))return x.first;}
     return 0;
@@ -234,6 +239,7 @@ void Tabs::paint(HDC target,RECT rc){
     HDC d=CreateCompatibleDC(target);HBITMAP bmp=CreateCompatibleBitmap(target,width,height);auto oldBmp=SelectObject(d,bmp);
     bool dark=session&&session->darkMode();bool contrast=false;HIGHCONTRASTW hc{sizeof(hc)};if(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0))contrast=(hc.dwFlags&HCF_HIGHCONTRASTON)!=0;
     bool blended=session&&session->settings.barStyle==1,towardTop=session&&session->settings.position==3;
+    const bool side=session&&tablayout::sideDock(session->settings.position);
     bool grayPanel=session&&!blended&&session->settings.grayPanel;
     COLORREF bg=session?session->barBackground(hostWindow):RGB(255,255,255);
     COLORREF fg=dark?RGB(235,235,235):RGB(50,50,50),selected=blended?(dark?RGB(50,50,50):RGB(255,255,255)):(dark?RGB(58,58,58):RGB(237,237,237)),accent=dark?RGB(112,166,242):RGB(35,91,180);
@@ -246,7 +252,7 @@ void Tabs::paint(HDC target,RECT rc){
     if(contrast){bg=GetSysColor(COLOR_WINDOW);fg=GetSysColor(COLOR_WINDOWTEXT);selected=GetSysColor(COLOR_HIGHLIGHT);underline=accent=GetSysColor(COLOR_HIGHLIGHTTEXT);border=fg;}
     int scale=dpi(hwnd),pad=MulDiv(8,scale,96),button=MulDiv(30,scale,96),tabH=height;
     RECT local{0,0,width,height};fill(d,local,contrast?bg:(session?session->surroundColor(hostWindow):tabcolor::surround(dark)));SetBkMode(d,TRANSPARENT);
-    int panelInset=dark&&blended?0:MulDiv(8,scale,96),panelRadius=dark&&blended?0:MulDiv(16,scale,96);
+    int panelInset=dark&&blended?0:MulDiv(side?4:8,scale,96),panelRadius=dark&&blended?0:MulDiv(16,scale,96);
     int outerY=dark&&blended?0:MulDiv(1,scale,96);RECT panel{panelInset,outerY,width-panelInset,height-outerY};
     if(!blended&&!grayPanel){
         RECT shadow=panel;shadow.top+=MulDiv(1,scale,96);shadow.bottom+=MulDiv(1,scale,96);
@@ -254,7 +260,7 @@ void Tabs::paint(HDC target,RECT rc){
         rounded(d,panel,panelRadius,bg,bg);
     }else rounded(d,panel,panelRadius,bg,bg);
     // Keep the separator continuous across the strip and clip only the tab feet.
-    if(blended){
+    if(blended&&!side){
         tabH=panel.bottom;
         RECT baseline{0,towardTop?panel.top:panel.bottom-1,width,towardTop?panel.top+1:panel.bottom};
         fill(d,baseline,border);
@@ -267,36 +273,56 @@ void Tabs::paint(HDC target,RECT rc){
     HFONT boldFont=session&&session->settings.boldActiveTab?tabFont(scale,true):nullptr;
     int rows=1,rowH=tabH;
     hit.clear();hasOverflow=false;int nextButton=panelInset+pad;
-    int contentLeft=panelInset+pad,contentRight=std::max<int>(contentLeft,panel.right-pad-3*button);
+    int contentLeft=panelInset+pad,contentRight=std::max<int>(contentLeft,panel.right-pad-(side?0:3*button));
     int available=contentRight-contentLeft;
     if(session){
         auto views=session->tabViews(hostWindow);auto selectedId=session->displayedTabId(hostWindow);
         int paintedActive=0,paintedHover=0;
         bool shrink=session->settings.widthMode==2;
-        // Reserve enough space for the bold title before selection, keeping tab widths stable.
-        if(boldFont)SelectObject(d,boldFont);
-        auto widths=preferredWidths(*session,hostWindow,d,scale,available);
-        if(boldFont)SelectObject(d,font);
-        std::vector<bool> manual;for(auto& view:views)manual.push_back(view->manualTabWidth!=0);
-        int minimum=MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96);
-        int wantedRows=tablayout::rowCount(widths,available,minimum,shrink,session->settings.wrapTabs,manual,session->settings.maxTabRows,3*button);
-        rows=std::min(wantedRows,std::max(1,height/MulDiv(tablayout::rowHeight,scale,96)));rowH=height/rows;
-        auto all=tablayout::arrange(widths,available,minimum,shrink,rows,0,3*button,manual);hasOverflow=all.size()<views.size();if(!hasOverflow)offset=0;
-        offset=std::clamp(offset,0,std::max(0,(int)views.size()-1));
-        if(lastSelected!=selectedId){lastSelected=selectedId;for(int i=0;i<(int)views.size();i++)if(views[i]->id==selectedId){if(i<offset)offset=i;while(offset<i&&offset+(int)tablayout::arrange(widths,available,minimum,shrink,rows,offset,3*button,manual).size()<=i)offset++;break;}}
-        auto slots=tablayout::arrange(widths,available,minimum,shrink,rows,offset,3*button,manual);int x=contentLeft,previousRow=0;
-        for(int row=1;row<rows;row++){RECT divider{panel.left,row*rowH,panel.right,row*rowH+1};fill(d,divider,border);}
+        std::vector<tablayout::Slot> slots;
+        if(side){
+            rowH=std::max(1,MulDiv(tablayout::rowHeight,scale,96));
+            const int capacity=std::max(0,(height-pad)/rowH-1);
+            const int count=(int)views.size();
+            hasOverflow=count>capacity;
+            offset=std::clamp(offset,0,std::max(0,count-capacity));
+            if(lastSelected!=selectedId){
+                lastSelected=selectedId;
+                for(int i=0;i<count;i++)if(views[i]->id==selectedId){
+                    if(i<offset)offset=i;
+                    else if(capacity&&i>=offset+capacity)offset=i-capacity+1;
+                    break;
+                }
+            }
+            for(int row=0;row<capacity&&offset+row<count;row++)slots.push_back({available,row});
+        }else{
+            // Reserve enough space for the bold title before selection, keeping tab widths stable.
+            if(boldFont)SelectObject(d,boldFont);
+            auto widths=preferredWidths(*session,hostWindow,d,scale,available);
+            if(boldFont)SelectObject(d,font);
+            std::vector<bool> manual;for(auto& view:views)manual.push_back(view->manualTabWidth!=0);
+            int minimum=MulDiv(shrink?tablayout::compactMinWidth:tablayout::minWidth,scale,96);
+            int wantedRows=tablayout::rowCount(widths,available,minimum,shrink,session->settings.wrapTabs,manual,session->settings.maxTabRows,3*button);
+            rows=std::min(wantedRows,std::max(1,height/MulDiv(tablayout::rowHeight,scale,96)));rowH=height/rows;
+            auto all=tablayout::arrange(widths,available,minimum,shrink,rows,0,3*button,manual);hasOverflow=all.size()<views.size();if(!hasOverflow)offset=0;
+            offset=std::clamp(offset,0,std::max(0,(int)views.size()-1));
+            if(lastSelected!=selectedId){lastSelected=selectedId;for(int i=0;i<(int)views.size();i++)if(views[i]->id==selectedId){if(i<offset)offset=i;while(offset<i&&offset+(int)tablayout::arrange(widths,available,minimum,shrink,rows,offset,3*button,manual).size()<=i)offset++;break;}}
+            slots=tablayout::arrange(widths,available,minimum,shrink,rows,offset,3*button,manual);
+            for(int row=1;row<rows;row++){RECT divider{panel.left,row*rowH,panel.right,row*rowH+1};fill(d,divider,border);}
+        }
+        int x=contentLeft,previousRow=0;
         for(int slot=0;slot<(int)slots.size();slot++){
             auto placement=slots[slot];if(placement.row!=previousRow){x=contentLeft;previousRow=placement.row;}
-            int tabW=placement.width,rowTop=placement.row*rowH,rowBottom=placement.row==rows-1?tabH:rowTop+rowH;
-            int rowRight=contentRight+(placement.row<rows-1?3*button:0);
-            auto& v=views[offset+slot];RECT r{x,rowTop+MulDiv(3,scale,96),std::min(rowRight,x+tabW-MulDiv(3,scale,96)),rowBottom-MulDiv(3,scale,96)};
+            int tabW=placement.width,rowTop=placement.row*rowH+(side?pad:0);
+            int rowBottom=!side&&placement.row==rows-1?tabH:rowTop+rowH;
+            int rowRight=contentRight+(!side&&placement.row<rows-1?3*button:0);
+            auto& v=views[offset+slot];RECT r{x,rowTop+MulDiv(3,scale,96),side?rowRight:std::min(rowRight,x+tabW-MulDiv(3,scale,96)),rowBottom-MulDiv(3,scale,96)};
             bool active=v->id==selectedId;
             if(active)++paintedActive;else if(v->id==hover)++paintedHover;
-            if(blended&&active){if(towardTop)r.top=std::max<int>(panel.top,rowTop);else r.bottom=rowBottom;}
+            if(blended&&active&&!side){if(towardTop)r.top=std::max<int>(panel.top,rowTop);else r.bottom=rowBottom;}
             COLORREF hoverColor=grayPanel?(dark?RGB(73,73,73):RGB(246,246,246)):(dark?RGB(49,49,49):RGB(238,238,238));
             COLORREF tabColor=active?selected:(v->id==hover&&!contrast?hoverColor:bg);
-            if(blended&&active)openTab(d,r,MulDiv(8,scale,96),tabColor,border,towardTop);
+            if(blended&&active&&!side)openTab(d,r,MulDiv(8,scale,96),tabColor,border,towardTop);
             else rounded(d,r,MulDiv(16,scale,96),tabColor,border,active);
             bool emphasizeHover=session->settings.accentHover&&!contrast&&!dragging&&!resizing&&v->id==hover;
             if((active||emphasizeHover)&&session->settings.accentPosition!=2){
@@ -316,13 +342,13 @@ void Tabs::paint(HDC target,RECT rc){
             COLORREF tabForeground=contrast?(active?GetSysColor(COLOR_HIGHLIGHTTEXT):fg):tabcolor::foreground(tabColor);
             if(!iconOnly){
                 if(active&&boldFont)SelectObject(d,boldFont);
-                text(d,title,label,tabForeground,DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|(showClose?DT_END_ELLIPSIS:0));
+                text(d,title,label,tabForeground,DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|((showClose||side)?DT_END_ELLIPSIS:0));
                 if(active&&boldFont)SelectObject(d,font);
             }
             else if(v->locked||!v->saved){RECT mark{r.right-pad,r.top,r.right,r.top+MulDiv(12,scale,96)};text(d,v->locked?L"●":L"*",mark,tabForeground,DT_CENTER|DT_SINGLELINE|DT_NOPREFIX);}
             if(showClose){RECT closer{r.right-button,r.top,r.right-MulDiv(4,scale,96),r.bottom};text(d,v->locked?L"●":L"×",closer,tabForeground,DT_CENTER|DT_VCENTER|DT_SINGLELINE);}
             POINT cursor{};GetCursorPos(&cursor);ScreenToClient(hwnd,&cursor);
-            if(v->id==resizing||(cursor.x>=r.right-MulDiv(4,scale,96)&&cursor.x<=r.right+MulDiv(4,scale,96)&&cursor.y>=r.top&&cursor.y<r.bottom)){RECT grip{r.right-std::max(1,MulDiv(1,scale,96)),r.top+pad,r.right+std::max(1,MulDiv(1,scale,96)),r.bottom-pad};fill(d,grip,accent);}
+            if(!side&&(v->id==resizing||(cursor.x>=r.right-MulDiv(4,scale,96)&&cursor.x<=r.right+MulDiv(4,scale,96)&&cursor.y>=r.top&&cursor.y<r.bottom))){RECT grip{r.right-std::max(1,MulDiv(1,scale,96)),r.top+pad,r.right+std::max(1,MulDiv(1,scale,96)),r.bottom-pad};fill(d,grip,accent);}
             hit.push_back({v->id,r});x=std::min(rowRight,x+tabW);
         }
         auto grouped=session->activeTabId(hostWindow);
@@ -335,8 +361,10 @@ void Tabs::paint(HDC target,RECT rc){
         }
         nextButton=x;
     }
-    nextButton=std::min(nextButton,std::max(0,width-3*button));
-    int buttonTop=(rows-1)*rowH,buttonBottom=buttonTop+rowH-MulDiv(2,scale,96);
+    if(side){button=std::min(button,available/3);nextButton=contentLeft+(available-3*button)/2;}
+    else nextButton=std::min(nextButton,std::max(0,width-3*button));
+    int buttonTop=side?std::max(0,height-rowH):(rows-1)*rowH;
+    int buttonBottom=buttonTop+rowH-MulDiv(2,scale,96);
     addRect={nextButton,buttonTop,nextButton+button,buttonBottom};listRect={nextButton+button,buttonTop,nextButton+2*button,buttonBottom};settingsRect={nextButton+2*button,buttonTop,nextButton+3*button,buttonBottom};
     auto icon=[&](RECT r,int kind){
         POINT cursor{};GetCursorPos(&cursor);ScreenToClient(hwnd,&cursor);
@@ -348,7 +376,15 @@ void Tabs::paint(HDC target,RECT rc){
         else if(kind==1){PointF points[]{{cx-arm,cy-arm/2},{cx,cy+arm/2},{cx+arm,cy-arm/2}};g.DrawLines(&pen,points,3);}
         else{SolidBrush brush(color(fg));REAL dot=(REAL)scale/96*2.5f;for(int i=-1;i<=1;i++)g.FillEllipse(&brush,cx+i*MulDiv(5,scale,96)-dot/2,cy-dot/2,dot,dot);}
     };icon(addRect,0);icon(listRect,1);icon(settingsRect,2);
-    if(dragging){int top=std::clamp<int>(down.y/rowH,0,rows-1)*rowH;RECT marker{down.x-1,top+3,down.x+2,top+rowH-3};fill(d,marker,accent);}
+    if(dragging){
+        if(side){
+            for(const auto& destination:hit)if(PtInRect(&destination.second,down)){
+                const auto& bounds=destination.second;
+                RECT marker{bounds.left,bounds.top-2,bounds.right,bounds.top};
+                fill(d,marker,accent);break;
+            }
+        }else{int top=std::clamp<int>(down.y/rowH,0,rows-1)*rowH;RECT marker{down.x-1,top+3,down.x+2,top+rowH-3};fill(d,marker,accent);}
+    }
     SelectObject(d,oldFont);if(boldFont)DeleteObject(boldFont);DeleteObject(font);RestoreDC(d,savedClip);BitBlt(target,rc.left,rc.top,width,height,d,0,0,SRCCOPY);SelectObject(d,oldBmp);DeleteObject(bmp);DeleteDC(d);
 }
 void Tabs::click(UINT msg,WPARAM,LPARAM lp){

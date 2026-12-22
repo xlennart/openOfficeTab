@@ -1,4 +1,11 @@
 {
+  "设置迁移": "Transfer settings",
+  "导出设置": "Export settings",
+  "导入设置": "Import settings",
+  "设置已导出。": "Settings exported.",
+  "设置已导入。": "Settings imported.",
+  "无法保存设置文件。": "Could not save the settings file.",
+  "无法导入设置，请选择有效的 openOfficeTab 设置文件。": "Could not import settings. Choose a valid openOfficeTab settings file.",
   "开始设置引导": "Start setup guide",
   "设置引导": "Setup guide",
   "引导进度": "Setup progress",

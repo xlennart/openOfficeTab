@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::os::windows::process::CommandExt;
-use std::{fs, sync::{Arc, OnceLock, atomic::Ordering}};
+use std::{fs, io::Read, sync::{Arc, OnceLock, atomic::Ordering}};
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -39,6 +39,63 @@ async fn export_diagnostics(app: tauri::AppHandle, language: Option<String>) -> 
             fs::write(path, serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
             Ok(true)
         } else { Ok(false) }
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn transfer_settings(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<service::Runtime>>,
+    import: bool,
+    language: Option<String>,
+) -> Result<Option<Value>, String> {
+    const MAX_SETTINGS_BYTES: u64 = 16 * 1024;
+    const INVALID_SETTINGS: &str = "无法导入设置，请选择有效的 openOfficeTab 设置文件。";
+    let runtime = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = app.dialog().file().set_parent(&window).add_filter("JSON", &["json"]);
+        if import {
+            let Some(file) = dialog.blocking_pick_file() else { return Ok(None) };
+            let path = file.into_path().map_err(|_| INVALID_SETTINGS)?;
+            let mut bytes = Vec::new();
+            fs::File::open(path).map_err(|_| INVALID_SETTINGS)?
+                .take(MAX_SETTINGS_BYTES + 1).read_to_end(&mut bytes).map_err(|_| INVALID_SETTINGS)?;
+            if bytes.len() as u64 > MAX_SETTINGS_BYTES {
+                return Err(INVALID_SETTINGS.into());
+            }
+            let profile: Value = serde_json::from_slice(&bytes).map_err(|_| INVALID_SETTINGS)?;
+            return runtime.write("import-settings", json!({"language": language, "profile": profile})).map(Some);
+        }
+
+        let Some(file) = dialog.set_file_name("openOfficetab-settings.json").blocking_save_file() else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|_| "无法保存设置文件。")?;
+        if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json")) {
+            return Err("无法保存设置文件。".into());
+        }
+        let profile = service::backend("export-settings", json!({"language": language}))?;
+        let bytes = serde_json::to_vec_pretty(&profile).map_err(|_| "无法保存设置文件。")?;
+        if bytes.len() as u64 > MAX_SETTINGS_BYTES {
+            return Err("无法保存设置文件。".into());
+        }
+        let temporary = path.with_extension(format!(
+            "json.{}-{}.tmp",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+                .map_err(|_| "无法保存设置文件。")?.as_nanos()
+        ));
+        let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)
+            .map_err(|_| "无法保存设置文件。")?;
+        use std::io::Write;
+        let written = output.write_all(&bytes).and_then(|_| output.sync_all());
+        drop(output);
+        if written.and_then(|_| fs::rename(&temporary, path)).is_err() {
+            let _ = fs::remove_file(temporary);
+            return Err("无法保存设置文件。".into());
+        }
+        Ok(Some(json!(true)))
     }).await.map_err(|e| e.to_string())?
 }
 fn page(args: &[String]) -> String {
@@ -121,6 +178,6 @@ fn main() {
         })
         .manage(runtime)
         .on_window_event(move |_, event| { if let tauri::WindowEvent::CloseRequested { api, .. } = event { if closing.critical.load(Ordering::SeqCst) { api.prevent_close(); } } })
-        .invoke_handler(tauri::generate_handler![boot, service::service, export_diagnostics, open_external, open_update_window, set_update_language])
+        .invoke_handler(tauri::generate_handler![boot, service::service, export_diagnostics, transfer_settings, open_external, open_update_window, set_update_language])
         .run(tauri::generate_context!()).expect("Unable to launch openOfficetab");
 }

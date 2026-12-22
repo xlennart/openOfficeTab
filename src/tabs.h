@@ -15,7 +15,7 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     HWND hwnd=nullptr,hostWindow=nullptr;
     HWND compactFrame=nullptr,oleHwnd=nullptr,seamWindow=nullptr;
     Session* session=nullptr;
-    bool activated=false,layingOut=false;
+    bool activated=false,layingOut=false,compactSide=false;
     std::vector<std::pair<unsigned long long,RECT>> hit;
     RECT addRect{},listRect{},settingsRect{};
     unsigned long long pressed=0,hover=0;

@@ -90,12 +90,15 @@ inline bool parkedOle(HWND ole,HWND host){
 // previouslyOwned is reserved for a frame already mounted through a verified
 // ancestry and tracked by PaneChrome's WM_NCDESTROY hook. Never use it to adopt
 // a new frame. Parking may temporarily detach OLE while that frame still lives.
-inline bool reserveFrame(HWND frame,HWND ole,HWND host,bool previouslyOwned=false){
+inline bool reserveFrame(HWND frame,HWND ole,HWND host,bool previouslyOwned=false,bool sideDock=false){
     if(!frame||!ole||!host||!IsWindow(frame)||!IsWindow(ole)||frame==host||GetAncestor(frame,GA_ROOT)!=host)return false;
     wchar_t name[128]{};GetClassNameW(frame,name,128);if(_wcsicmp(name,L"MsoCommandBar"))return false;
     if(paneFrame(ole,host)!=frame&&!(previouslyOwned&&parkedOle(ole,host)))return false;
     PhysicalCoordinates context;RECT bounds{},client{};
-    return GetWindowRect(frame,&bounds)&&GetClientRect(host,&client)&&bounds.right-bounds.left>=(client.right-client.left)*3/4&&bounds.bottom>bounds.top&&bounds.bottom-bounds.top<=MulDiv(tablayout::rowHeight*(tablayout::maxRowsLimit+1),dpi(frame),96);
+    if(!GetWindowRect(frame,&bounds)||!GetClientRect(host,&client))return false;
+    const int width=bounds.right-bounds.left,height=bounds.bottom-bounds.top;
+    if(sideDock)return width>0&&width<=MulDiv(tablayout::maxWidth+tablayout::rowHeight,dpi(frame),96)&&height>=MulDiv(tablayout::rowHeight*3,dpi(frame),96);
+    return width>=(client.right-client.left)*3/4&&height>0&&height<=MulDiv(tablayout::rowHeight*(tablayout::maxRowsLimit+1),dpi(frame),96);
 }
 inline bool seamBounds(const RECT& reserved,const RECT& ribbon,int scale,RECT& result){
     int edge=std::max(1,MulDiv(3,scale,96));

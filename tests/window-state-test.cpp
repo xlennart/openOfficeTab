@@ -105,6 +105,14 @@ int main(){
     assert(!windowlayout::reserveFrame(ribbon,wrongOle,root));
     assert(!windowlayout::reserveFrame(strip,ole,other));
     assert(!windowlayout::reserveFrame(strip,wrongOle,root));
+    HWND side=window(L"MsoCommandBar",root,0,0,MulDiv(144,dpi(root),96),MulDiv(330,dpi(root),96));
+    HWND sideWork=window(L"MsoWorkPane",side,0,0,120,300);
+    HWND sideOle=window(L"STATIC",sideWork,0,0,120,300);
+    assert(windowlayout::reserveFrame(side,sideOle,root,false,true));
+    assert(!windowlayout::reserveFrame(side,sideOle,root));
+    assert(!windowlayout::reserveFrame(side,wrongOle,root,false,true));
+    assert(!windowlayout::reserveFrame(side,sideOle,other,false,true));
+    DestroyWindow(side);
     Ptr<Site> site(new Site(),false);site->parent=work;
     Ptr<Tabs> tabs(new Tabs(),false);RECT pos{0,0,800,40};
     for(auto verb:{OLEIVERB_SHOW,OLEIVERB_INPLACEACTIVATE,OLEIVERB_UIACTIVATE,OLEIVERB_PRIMARY}){
