@@ -60,7 +60,7 @@ function Get-OotState([switch]$IncludePortableAppearance) {
         preferences=(Get-OotPreferences);language=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json)
     }
     if($IncludePortableAppearance){
-        $state.portableAppearance=[ordered]@{accentPosition=(Number 'accentPosition' 1);barColor=$(if([string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'){'#'+([string]$native.barColor).TrimStart('#').ToUpperInvariant()}else{'#F0F0F0'});customBarColor=(($native.customBarColor -and $native.customBarColor -ne '0') -and [string]$native.barColor -match '^#?[0-9a-fA-F]{6}$')}
+        $state.portableAppearance=[ordered]@{accentPosition=(Number 'accentPosition' 1);barColor=$(if([string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'){'#'+([string]$native.barColor).TrimStart('#').ToUpperInvariant()}else{'#F0F0F0'});customBarColor=(($native.customBarColor -and $native.customBarColor -ne '0') -and [string]$native.barColor -match '^#?[0-9a-fA-F]{6}$');sidebarEdgeReveal=$native.sidebarEdgeReveal -eq '1'}
     }
     return $state
 }
@@ -81,7 +81,7 @@ function Get-OotAppearanceChanges($Appearance){
     $shortcutKeys=$existingShortcutKeys+@('shortcutSidebar')
     foreach($property in $Appearance.PSObject.Properties){
         $key=$property.Name;$value=$property.Value
-        if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
+        if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor','sidebarEdgeReveal')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
         if($key -eq 'barColor'){
             if($value -isnot [string] -or $value -notmatch '^#[0-9a-fA-F]{6}$'){throw 'Invalid appearance preference.'}
             $changes[$key]=$value.ToUpperInvariant()

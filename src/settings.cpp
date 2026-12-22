@@ -11,7 +11,7 @@ storage::Section values(const Settings& s){
         {L"themeMode",std::to_wstring(s.themeMode)},{L"frameCloseAction",std::to_wstring(s.frameCloseAction)},{L"language",std::to_wstring(s.language)},
         {L"autoHide",std::to_wstring(s.autoHide)},{L"doubleClose",std::to_wstring(s.doubleClose)},{L"boldActiveTab",std::to_wstring(s.boldActiveTab)},
         {L"shortcutNext",std::to_wstring(s.shortcutNext)},{L"shortcutPrevious",std::to_wstring(s.shortcutPrevious)},{L"shortcutToggle",std::to_wstring(s.shortcutToggle)},
-        {L"shortcutSidebar",std::to_wstring(s.shortcutSidebar)},
+        {L"shortcutSidebar",std::to_wstring(s.shortcutSidebar)},{L"sidebarEdgeReveal",std::to_wstring(s.sidebarEdgeReveal)},
         {L"position",std::to_wstring(s.position)},{L"tabWidth",std::to_wstring(s.tabWidth)},{L"widthMode",std::to_wstring(s.widthMode)},{L"wrapTabs",std::to_wstring(s.wrapTabs)},{L"maxTabRows",std::to_wstring(s.maxTabRows)},{L"maxTabRows",std::to_wstring(s.maxTabRows)},
         {L"accentPosition",std::to_wstring(s.accentPosition)},{L"barStyle",std::to_wstring(s.barStyle)},{L"grayPanel",std::to_wstring(s.grayPanel)},{L"accentHover",std::to_wstring(s.accentHover)},
         {L"barColor",tabcolor::format(s.barColor)},{L"customBarColor",std::to_wstring(s.customBarColor)}};
@@ -31,6 +31,7 @@ bool Settings::load(){
     shortcutPrevious=shortcut(L"shortcutPrevious");
     shortcutToggle=shortcut(L"shortcutToggle");
     shortcutSidebar=shortcut(L"shortcutSidebar");
+    sidebarEdgeReveal=storage::number(s,L"sidebarEdgeReveal",0)==1;
     if(shortcutPrevious==shortcutNext)shortcutPrevious=0;
     if(shortcutToggle==shortcutNext||shortcutToggle==shortcutPrevious)shortcutToggle=0;
     if(shortcutSidebar==shortcutNext||shortcutSidebar==shortcutPrevious||shortcutSidebar==shortcutToggle)shortcutSidebar=0;
@@ -59,15 +60,16 @@ bool Settings::synchronize(){
     Settings fresh;fresh.root=root;if(!fresh.load())return false;
     bool different=language!=fresh.language||themeMode!=fresh.themeMode||frameCloseAction!=fresh.frameCloseAction||group!=fresh.group||dark!=fresh.dark||tabWidth!=fresh.tabWidth||widthMode!=fresh.widthMode||accentPosition!=fresh.accentPosition||barStyle!=fresh.barStyle||barColor!=fresh.barColor||customBarColor!=fresh.customBarColor;
     different=different||autoHide!=fresh.autoHide||doubleClose!=fresh.doubleClose||boldActiveTab!=fresh.boldActiveTab||grayPanel!=fresh.grayPanel||accentHover!=fresh.accentHover
-        ||shortcutNext!=fresh.shortcutNext||shortcutPrevious!=fresh.shortcutPrevious||shortcutToggle!=fresh.shortcutToggle||shortcutSidebar!=fresh.shortcutSidebar;
+        ||shortcutNext!=fresh.shortcutNext||shortcutPrevious!=fresh.shortcutPrevious||shortcutToggle!=fresh.shortcutToggle||shortcutSidebar!=fresh.shortcutSidebar||sidebarEdgeReveal!=fresh.sidebarEdgeReveal;
     different=different||wrapTabs!=fresh.wrapTabs||maxTabRows!=fresh.maxTabRows;wrapTabs=fresh.wrapTabs;maxTabRows=fresh.maxTabRows;
     autoHide=fresh.autoHide;doubleClose=fresh.doubleClose;
     boldActiveTab=fresh.boldActiveTab;
     grayPanel=fresh.grayPanel;
     accentHover=fresh.accentHover;
+    sidebarEdgeReveal=fresh.sidebarEdgeReveal;
     shortcutNext=fresh.shortcutNext;shortcutPrevious=fresh.shortcutPrevious;shortcutToggle=fresh.shortcutToggle;shortcutSidebar=fresh.shortcutSidebar;
     themeMode=fresh.themeMode;frameCloseAction=fresh.frameCloseAction;group=fresh.group;dark=fresh.dark;tabWidth=fresh.tabWidth;widthMode=fresh.widthMode;accentPosition=fresh.accentPosition;barStyle=fresh.barStyle;barColor=fresh.barColor;customBarColor=fresh.customBarColor;
     language=fresh.language;
-    for(auto key:{L"language",L"themeMode",L"frameCloseAction",L"group",L"dark",L"tabWidth",L"widthMode",L"wrapTabs",L"maxTabRows",L"accentPosition",L"barStyle",L"style",L"grayPanel",L"accentHover",L"barColor",L"customBarColor",L"autoHide",L"doubleClose",L"boldActiveTab",L"shortcutNext",L"shortcutPrevious",L"shortcutToggle",L"shortcutSidebar"})baseline[key]=fresh.baseline[key];
+    for(auto key:{L"language",L"themeMode",L"frameCloseAction",L"group",L"dark",L"tabWidth",L"widthMode",L"wrapTabs",L"maxTabRows",L"accentPosition",L"barStyle",L"style",L"grayPanel",L"accentHover",L"barColor",L"customBarColor",L"autoHide",L"doubleClose",L"boldActiveTab",L"shortcutNext",L"shortcutPrevious",L"shortcutToggle",L"shortcutSidebar",L"sidebarEdgeReveal"})baseline[key]=fresh.baseline[key];
     return different;
 }
