@@ -324,7 +324,24 @@ inline void populate(Menu& menu, const View& view, int language, bool canSortGro
 }
 
 constexpr int optionsRowHeight = 29;
+constexpr UINT dockTopCommand = 6;
+constexpr UINT dockBottomCommand = 7;
+constexpr UINT managementCommand = 60;
+constexpr UINT mixedGroupCommand = 61;
+constexpr UINT dockLeftCommand = 63;
+constexpr UINT dockRightCommand = 64;
+constexpr UINT tabSettingsMenu = 104;
 constexpr UINT languageCommand = 200;
+
+constexpr int dockPositionForCommand(UINT command) {
+    switch (command) {
+        case dockLeftCommand: return 0;
+        case dockTopCommand: return 1;
+        case dockRightCommand: return 2;
+        case dockBottomCommand: return 3;
+        default: return -1;
+    }
+}
 
 inline void populateOptions(Menu& menu, const Settings& settings, int language) {
     auto tr = [=](const wchar_t* key) { return i18n::text(language, key); };
@@ -332,11 +349,11 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
         menu.add(popup, id, tr(label), glyph, true, checked);
     };
     HMENU root = menu.handle();
-    add(root, 60, L"管理中心", Glyph::sliders);
-    add(root, 61, L"混合 Office 标签组（实验）…", Glyph::stack);
+    add(root, managementCommand, L"管理中心", Glyph::sliders);
+    add(root, mixedGroupCommand, L"混合 Office 标签组（实验）…", Glyph::stack);
     add(root, 17, L"最近关闭…", Glyph::history);
     menu.separator();
-    HMENU settingsMenu=menu.submenu(root,104,tr(L"标签设置"),Glyph::sliders);
+    HMENU settingsMenu=menu.submenu(root,tabSettingsMenu,tr(L"标签设置"),Glyph::sliders);
     add(settingsMenu, 1, L"显示标签栏", Glyph::move, settings.visible);
     add(settingsMenu, 2, L"单任务栏模式", Glyph::stack, settings.group);
     add(settingsMenu, 4, L"单标签时自动隐藏", Glyph::none, settings.autoHide);
@@ -368,10 +385,10 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
     add(settingsMenu, 5, L"双击标签关闭", Glyph::none, settings.doubleClose);
     menu.separator();
 
-    add(settingsMenu, 6, L"标签置于顶部", Glyph::none, settings.position == 1);
-    add(settingsMenu, 7, L"标签置于底部", Glyph::none, settings.position == 3);
-    add(settingsMenu, 60, L"标签置于左侧", Glyph::none, settings.position == 0);
-    add(settingsMenu, 61, L"标签置于右侧", Glyph::none, settings.position == 2);
+    add(settingsMenu, dockTopCommand, L"标签置于顶部", Glyph::none, settings.position == 1);
+    add(settingsMenu, dockBottomCommand, L"标签置于底部", Glyph::none, settings.position == 3);
+    add(settingsMenu, dockLeftCommand, L"标签置于左侧", Glyph::none, settings.position == 0);
+    add(settingsMenu, dockRightCommand, L"标签置于右侧", Glyph::none, settings.position == 2);
     add(settingsMenu, 8, L"恢复窗口排列与任务栏", Glyph::stack);
     add(settingsMenu, 12, L"默认标签宽度…", Glyph::sliders);
     menu.add(settingsMenu, 18, tr(L"清除本应用已记住的文件设置"), Glyph::trash, true, false, true);

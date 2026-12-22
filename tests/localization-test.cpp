@@ -1,4 +1,5 @@
 #include "../src/model.h"
+#include "../src/tab-menu.h"
 #include <olectl.h>
 #include <cassert>
 #include <iostream>
@@ -60,6 +61,36 @@ int wmain(){
     assert(!wcscmp(i18n::text(2,L"Unknown product name"),L"Unknown product name"));
     assert(i18n::groupLabel(2,3,12)==L"Group 3 (12 windows)");
     assert(i18n::closeSummary(2,2)==L"This tab group contains 2 documents.");
+    {
+        tabmenu::Menu menu(nullptr, Host::Word, false, 2, tabmenu::optionsRowHeight);
+        Settings settings;
+        settings.position = 2;
+        tabmenu::populateOptions(menu, settings, 2);
+        std::set<UINT> commands;
+        const auto collect = [&](const auto& self, HMENU branch) -> void {
+            for (int index = 0; index < GetMenuItemCount(branch); ++index) {
+                if (const auto submenu = GetSubMenu(branch, index)) {
+                    self(self, submenu);
+                } else {
+                    MENUITEMINFOW item{sizeof(item), MIIM_FTYPE | MIIM_ID};
+                    assert(GetMenuItemInfoW(branch, index, TRUE, &item));
+                    if (!(item.fType & MFT_SEPARATOR)) assert(commands.insert(item.wID).second);
+                }
+            }
+        };
+        collect(collect, menu.handle());
+        assert(GetMenuItemID(menu.handle(), 0) == tabmenu::managementCommand);
+        assert(GetMenuItemID(menu.handle(), 1) == tabmenu::mixedGroupCommand);
+        assert(tabmenu::dockPositionForCommand(tabmenu::managementCommand) == -1);
+        assert(tabmenu::dockPositionForCommand(tabmenu::mixedGroupCommand) == -1);
+        for (UINT command : {tabmenu::dockLeftCommand, tabmenu::dockTopCommand, tabmenu::dockRightCommand, tabmenu::dockBottomCommand}) {
+            assert(commands.count(command) == 1);
+        }
+        assert(tabmenu::dockPositionForCommand(tabmenu::dockLeftCommand) == 0);
+        assert(tabmenu::dockPositionForCommand(tabmenu::dockTopCommand) == 1);
+        assert(tabmenu::dockPositionForCommand(tabmenu::dockRightCommand) == 2);
+        assert(tabmenu::dockPositionForCommand(tabmenu::dockBottomCommand) == 3);
+    }
     assert(i18n::groupLabel(1,3,12)==L"标签组 3（12 个窗口）");
     for(const auto& entry:i18n::ribbonLabels){assert(keys.count(entry.key));assert(wcscmp(i18n::ribbonLabel(2,entry.id),entry.key));}
     Ptr<IClassFactory> factory;assert(SUCCEEDED(DllGetClassObject(CLSID_Addin,IID_IClassFactory,(void**)factory.out())));

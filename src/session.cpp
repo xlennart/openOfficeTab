@@ -981,11 +981,30 @@ void Session::options(HWND owner,POINT pt){
         cmd = menu.track(pt);
     }
     if (!cmd || stopped) return;
-    if(cmd==60)openManagement(owner);
-    if(cmd==61&&mixed){unsigned long long id=0;auto root=GetAncestor(owner,GA_ROOT);for(auto& v:views)if(v->hwnd==root)id=v->id;mixed->choose(*this,owner,id,pt);}
+    if (const int position = tabmenu::dockPositionForCommand(cmd); position >= 0) {
+        settings.position = position;
+        changed();
+        return;
+    }
+    if (cmd == tabmenu::managementCommand) {
+        openManagement(owner);
+        return;
+    }
+    if (cmd == tabmenu::mixedGroupCommand) {
+        if (mixed) {
+            auto root = GetAncestor(owner, GA_ROOT);
+            for (const auto& view : views) {
+                if (view->hwnd != root) continue;
+                const auto document = view->id;
+                mixed->choose(*this, owner, document, pt);
+                break;
+            }
+        }
+        return;
+    }
 
     if(cmd==1)toggleVisible();if(cmd==2)toggleGroup();if(cmd==4){settings.autoHide=!settings.autoHide;changed();}if(cmd==5){settings.doubleClose=!settings.doubleClose;changed();}
-    if(cmd==6||cmd==7||cmd==60||cmd==61){settings.position=cmd==6?1:cmd==7?3:cmd==60?0:2;changed();}if(cmd==8){restore();changed();}if(cmd==9)open();if(cmd==10)ShellExecuteW(owner,L"open",dataDir().c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+    if(cmd==8){restore();changed();}if(cmd==9)open();if(cmd==10)ShellExecuteW(owner,L"open",dataDir().c_str(),nullptr,nullptr,SW_SHOWNORMAL);
     if(cmd==12)widthDialog(GetAncestor(owner,GA_ROOT));if(cmd==13)showDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==14)exportDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==15)recover();if(cmd==16)create(true,owner);
     if(cmd>=20&&cmd<=22)setAppearance((int)cmd-20,settings.barStyle);
     if(cmd==23)setAppearance(settings.accentPosition,1);
