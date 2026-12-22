@@ -64,6 +64,28 @@ inline bool ribbonInitializing(HWND host){
     // force it open or change a user's preferred display mode.
     return check.initializing;
 }
+// Coordinates follow the visible Ribbon even when the native side pane is hidden.
+inline bool sidebarWorkArea(HWND host,int fallbackTop,RECT& client){
+    if(!GetClientRect(host,&client))return false;
+    RECT screen=client;MapWindowPoints(host,nullptr,(POINT*)&screen,2);
+    struct Ribbon {RECT root;LONG bottom=0;DWORD thread;};
+    Ribbon match{screen,0,GetWindowThreadProcessId(host,nullptr)};
+    EnumChildWindows(host,[](HWND child,LPARAM data)->BOOL{
+        auto& ribbon=*reinterpret_cast<Ribbon*>(data);
+        if(!IsWindowVisible(child)||GetWindowThreadProcessId(child,nullptr)!=ribbon.thread)return TRUE;
+        wchar_t name[32]{};GetClassNameW(child,name,_countof(name));
+        if(_wcsicmp(name,L"MsoCommandBar"))return TRUE;
+        RECT bounds{};
+        if(GetWindowRect(child,&bounds)&&bounds.top>=ribbon.root.top&&
+            bounds.bottom<=ribbon.root.top+(ribbon.root.bottom-ribbon.root.top)/2&&
+            bounds.right-bounds.left>=(ribbon.root.right-ribbon.root.left)*3/4)
+            ribbon.bottom=std::max(ribbon.bottom,bounds.bottom-ribbon.root.top);
+        return TRUE;
+    },reinterpret_cast<LPARAM>(&match));
+    client.top=match.bottom>0?match.bottom:fallbackTop;
+    client.bottom-=MulDiv(24,dpi(host),96);
+    return client.top>=0&&client.bottom>client.top;
+}
 // Resolve the real horizontal CTP through our OLE ancestry. A small,
 // direct MsoWorkPane is Office's temporary parking host, not a tab strip.
 inline HWND paneFrame(HWND ole,HWND host){

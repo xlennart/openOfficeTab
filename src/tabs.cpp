@@ -34,6 +34,11 @@ bool Tabs::Mount(HWND frame){
     if(compactFrame==frame){layout();return true;}
     // Keep rendering independent of Office's replaceable OLE/pane containers.
     // The root child survives a pane rebuild; CTP continues to reserve space.
+    if(!ensureDisplayWindow())return false;
+    compactFrame=frame;compactSide=side;sidebarFlyout=false;ShowWindow(oleHwnd,SW_HIDE);
+    layout();ShowWindow(hwnd,session&&session->showTabs(hostWindow)?SW_SHOWNOACTIVATE:SW_HIDE);return true;
+}
+bool Tabs::ensureDisplayWindow(){
     if(!hwnd){
         auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));
         hwnd=CreateWindowExW(0,L"openOfficetab.Tabs",i18n::text(session?session->language():0,L"文档标签"),WS_CHILD|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|WS_TABSTOP,0,0,1,1,hostWindow,nullptr,module,this);
@@ -43,8 +48,32 @@ bool Tabs::Mount(HWND frame){
         tooltip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,hwnd,nullptr,module,nullptr);
         TOOLINFOW t{sizeof(t)};t.uFlags=TTF_IDISHWND|TTF_SUBCLASS;t.hwnd=hwnd;t.uId=(UINT_PTR)hwnd;t.lpszText=LPSTR_TEXTCALLBACKW;SendMessageW(tooltip,TTM_ADDTOOLW,0,(LPARAM)&t);SendMessageW(tooltip,TTM_SETMAXTIPWIDTH,0,700);
     }
-    compactFrame=frame;compactSide=side;ShowWindow(oleHwnd,SW_HIDE);
-    layout();ShowWindow(hwnd,session&&session->showTabs(hostWindow)?SW_SHOWNOACTIVATE:SW_HIDE);return true;
+    return true;
+}
+bool Tabs::MountSidebarOverlay(bool flyout){
+    if(!session||!hostWindow||!ensureDisplayWindow())return false;
+    auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));
+    RECT area{};
+    bool ready=windowlayout::sidebarWorkArea(hostWindow,sidebarTop,area);
+    if(ready){
+        compactFrame=nullptr;compactSide=true;sidebarFlyout=flyout;
+        const int scale=dpi(hostWindow),margin=flyout?0:MulDiv(4,scale,96);
+        const LONG size=MulDiv(tablayout::sidebarButtonSize,scale,96);
+        const LONG width=std::min<LONG>(area.right-2*margin,flyout?MulDiv(session->settings.tabWidth,scale,96):size);
+        const LONG height=std::min<LONG>(area.bottom-area.top-2*margin,flyout?area.bottom-area.top:size);
+        ready=width>0&&height>0;
+        if(ready){
+            const LONG left=session->settings.position==0?margin:area.right-width-margin;
+            RECT current{};GetWindowRect(hwnd,&current);MapWindowPoints(nullptr,hostWindow,(POINT*)&current,2);
+            const RECT desired{left,area.top+margin,left+width,area.top+margin+height};
+            if(!EqualRect(&current,&desired)||::GetWindow(hostWindow,GW_CHILD)!=hwnd)
+                SetWindowPos(hwnd,HWND_TOP,left,desired.top,width,height,SWP_NOACTIVATE);
+            layoutSidebarButton();
+            InvalidateRect(hwnd,nullptr,FALSE);
+        }
+    }
+    if(context)SetThreadDpiAwarenessContext(context);
+    return ready;
 }
 void Tabs::Unmount(){
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
@@ -56,6 +85,7 @@ void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
     if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide)){if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
     layingOut=true;
     auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));RECT r{},current{};GetWindowRect(compactFrame,&r);MapWindowPoints(nullptr,hostWindow,(POINT*)&r,2);GetWindowRect(hwnd,&current);MapWindowPoints(nullptr,hostWindow,(POINT*)&current,2);
+    if(compactSide)sidebarTop=r.top;
     if(!EqualRect(&r,&current))SetWindowPos(hwnd,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE);
     else if(::GetWindow(hostWindow,GW_CHILD)!=hwnd&&::GetWindow(hostWindow,GW_CHILD)!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
@@ -77,9 +107,10 @@ void Tabs::layoutSidebarButton(){
     if(wcscmp(current,label))SetWindowTextW(sidebarButton,label);
     RECT bounds{};
     GetClientRect(hwnd,&bounds);
-    const int scale=dpi(hwnd),edge=MulDiv(4,scale,96),size=MulDiv(28,scale,96);
+    const bool buttonOnly=session->sidebarCollapsed&&!sidebarFlyout;
+    const int scale=dpi(hwnd),edge=buttonOnly?0:MulDiv(4,scale,96),size=MulDiv(tablayout::sidebarButtonSize,scale,96);
     const int buttonWidth=std::max(0,std::min<int>(size,bounds.right-2*edge));
-    const int left=session->sidebarCollapsed?(bounds.right-buttonWidth)/2
+    const int left=buttonOnly?(bounds.right-buttonWidth)/2
         :session->settings.position==0?edge:bounds.right-edge-buttonWidth;
     SetWindowPos(sidebarButton,nullptr,left,edge,buttonWidth,size,SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW);
 }
@@ -297,7 +328,7 @@ void Tabs::paint(HDC target,RECT rc){
     if(contrast){bg=GetSysColor(COLOR_WINDOW);fg=GetSysColor(COLOR_WINDOWTEXT);selected=GetSysColor(COLOR_HIGHLIGHT);underline=accent=GetSysColor(COLOR_HIGHLIGHTTEXT);border=fg;}
     int scale=dpi(hwnd),pad=MulDiv(8,scale,96),button=MulDiv(30,scale,96),tabH=height;
     RECT local{0,0,width,height};fill(d,local,contrast?bg:(session?session->surroundColor(hostWindow):tabcolor::surround(dark)));SetBkMode(d,TRANSPARENT);
-    if(side&&session->sidebarCollapsed){
+    if(side&&session->sidebarCollapsed&&!sidebarFlyout){
         hit.clear();hasOverflow=false;addRect={};listRect={};settingsRect={};lastSelected=0;
         BitBlt(target,rc.left,rc.top,width,height,d,0,0,SRCCOPY);
         SelectObject(d,oldBmp);DeleteObject(bmp);DeleteDC(d);

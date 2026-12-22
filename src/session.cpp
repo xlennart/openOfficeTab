@@ -47,7 +47,7 @@ public:
         log(L"chrome.compactMounted");return true;
     }
     void layout(){if(frame&&control)control->Mount(frame);}
-    void detach(){if(frame&&IsWindow(frame)){RemoveWindowSubclass(frame,proc,110);if(control)control->Unmount();}frame=nullptr;control.reset();}
+    void detach(bool unmount=true){if(frame&&IsWindow(frame)){RemoveWindowSubclass(frame,proc,110);if(control&&unmount)control->Unmount();}frame=nullptr;control.reset();}
 };
 
 namespace {
@@ -56,6 +56,7 @@ constexpr UINT NATIVE_CLOSE=WM_APP+111;
 constexpr UINT FRAME_CLOSE=WM_APP+112;
 constexpr UINT NEW_DOCUMENT=WM_APP+113;
 constexpr UINT TAB_SHORTCUT=WM_APP+114;
+constexpr UINT_PTR SIDEBAR_HOVER_TIMER=7;
 LRESULT CALLBACK sessionProc(HWND w,UINT m,WPARAM a,LPARAM b){
     auto s=(Session*)GetWindowLongPtrW(w,GWLP_USERDATA);
     if(s&&m==WM_TIMER&&a==6){try{auto keep=s->shared_from_this();if(s->mixed&&!s->stopped)s->mixed->tick(*s);}catch(...){log(L"mixed.tick.failed",E_FAIL);}return 0;}
@@ -66,6 +67,11 @@ LRESULT CALLBACK sessionProc(HWND w,UINT m,WPARAM a,LPARAM b){
     if(s&&m==TAB_SHORTCUT){
         try{auto keep=s->shared_from_this();s->processTabShortcut(reinterpret_cast<HWND>(b),(int)a);}
         catch(...){log(L"session.shortcut.exception",E_FAIL);}
+        return 0;
+    }
+    if(s&&m==WM_TIMER&&a==SIDEBAR_HOVER_TIMER){
+        try{auto keep=s->shared_from_this();s->updateSidebarHover();}
+        catch(...){log(L"session.sidebarHover.exception",E_FAIL);}
         return 0;
     }
     if(s&&(m==NEW_DOCUMENT||(m==WM_TIMER&&a==5))){try{auto keep=s->shared_from_this();s->processCreate();}catch(...){log(L"session.create.exception",E_FAIL);}return 0;}
@@ -314,7 +320,11 @@ bool Session::refresh(){
 void Session::syncPanes(){
     if(!factory||stopped)return;
     const bool side=tablayout::sideDock(settings.position);
-    const int sidebarWidth=sidebarCollapsed?tablayout::collapsedSidebarWidth:settings.tabWidth;
+    const bool collapsed=side&&sidebarCollapsed,autoReveal=collapsed&&settings.sidebarEdgeReveal;
+    if(timer){
+        if(autoReveal)SetTimer(timer,SIDEBAR_HOVER_TIMER,60,nullptr);
+        else{KillTimer(timer,SIDEBAR_HOVER_TIMER);sidebarRevealRoot=sidebarHoverRoot=nullptr;sidebarHoverSince=0;}
+    }
     const wchar_t* extent=side?L"Width":L"Height";
     for(auto it=panes.begin();it!=panes.end();){
         const bool hasView=static_cast<bool>(find(it->viewId));
@@ -345,21 +355,30 @@ void Session::syncPanes(){
                 p.control->Bind(this,v->hwnd);put(p.office.get(),L"DockPosition",Var((long)settings.position));
                 p.dockPosition=settings.position;
                 put(p.office.get(),L"DockPositionRestrict",Var(1L));
-                p.requestedExtent=MulDiv(side?sidebarWidth:tablayout::rowHeight,dpi(v->hwnd),96);
+                p.requestedExtent=MulDiv(side?settings.tabWidth:tablayout::rowHeight,dpi(v->hwnd),96);
                 put(p.office.get(),extent,Var(p.requestedExtent));
                 panes.push_back(std::move(p));log(L"pane.created");it=panes.end()-1;
             }catch(const ComError& e){log(L"pane.create.failed",e.hr);continue;}
         }
         try{
             if(it->dockPosition!=settings.position)continue;
-            bool show=showTabs(v->hwnd);
-            if(prop(it->office.get(),L"Visible").boolean()!=show)put(it->office.get(),L"Visible",Var(show));
+            const bool show=showTabs(v->hwnd),reserve=show&&(!collapsed||(host==Host::PowerPoint&&!valid(v->hwnd)));
+            if(collapsed&&it->chrome){it->chrome->detach(false);it->chrome.reset();}
+            if(prop(it->office.get(),L"Visible").boolean()!=reserve)put(it->office.get(),L"Visible",Var(reserve));
             // PowerPoint does not expose DocumentWindow.Hwnd. CreateCTP binds
             // this exact COM window; its own OLE ancestry gives an unambiguous
             // root without caption matching or touching another add-in's pane.
             if(host==Host::PowerPoint&&!valid(v->hwnd)){
                 HWND root=GetAncestor(it->control->OleWindow(),GA_ROOT);
                 if(valid(root)){v->hwnd=root;GetWindowPlacement(root,&v->original);it->control->Bind(this,root);}
+            }
+            if(collapsed){
+                const bool flyout=autoReveal&&sidebarRevealRoot==v->hwnd;
+                const bool ready=show&&(!autoReveal||flyout)&&it->control->MountSidebarOverlay(flyout);
+                const HWND display=it->control->NativeWindow();
+                if(display&&display!=it->control->OleWindow()&&((GetWindowLongPtrW(display,GWL_STYLE)&WS_VISIBLE)!=0)!=ready)
+                    diagnostic::show(display,ready?SW_SHOWNOACTIVATE:SW_HIDE);
+                continue;
             }
             // Height includes Office's title chrome, and is in pixels. Measure the actual
             // ActiveX content after showing instead of assuming a fixed chrome height.
@@ -375,7 +394,7 @@ void Session::syncPanes(){
                 // Its transient width must not shrink the requested tab height.
                 RECT bounds{};
                 {windowlayout::PhysicalCoordinates physical;GetClientRect(v->hwnd,&bounds);}
-                long desired=MulDiv(side?sidebarWidth:tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
+                long desired=MulDiv(side?settings.tabWidth:tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
                 // Respect an Office minimum instead of repeatedly fighting it.
                 if(it->requestedExtent!=desired){put(it->office.get(),extent,Var(desired));it->requestedExtent=desired;}
             }
@@ -389,8 +408,44 @@ void Session::redraw(){for(auto& p:panes)if(p.control){HWND h=p.control->NativeW
 void Session::toggleSidebar(){
     if(stopped||!tablayout::sideDock(settings.position))return;
     sidebarCollapsed=!sidebarCollapsed;
-    syncPanes();
-    redraw();
+    sidebarRevealRoot=sidebarHoverRoot=nullptr;sidebarHoverSince=0;
+    defer();
+}
+void Session::updateSidebarHover(){
+    if(stopped||refreshing||executing||frameDialogActive||windowFrameBusy()||
+       !sidebarCollapsed||!settings.sidebarEdgeReveal||!tablayout::sideDock(settings.position))return;
+    windowlayout::PhysicalCoordinates coordinates;
+    const auto foreground=GetForegroundWindow();
+    HWND wanted=nullptr;
+    POINT mouse{};
+    if(foreground&&IsWindowEnabled(foreground)&&showTabs(foreground)&&GetCursorPos(&mouse)){
+        GUITHREADINFO input{sizeof(input)};
+        GetGUIThreadInfo(GetCurrentThreadId(),&input);
+        const bool interacting=input.hwndCapture||(input.flags&(GUI_INMENUMODE|GUI_INMOVESIZE|GUI_POPUPMENUMODE));
+        const bool ownWindow=GetAncestor(WindowFromPoint(mouse),GA_ROOT)==foreground;
+        RECT area{};
+        if(windowlayout::sidebarWorkArea(foreground,MulDiv(96,dpi(foreground),96),area)){
+            MapWindowPoints(foreground,nullptr,(POINT*)&area,2);
+            const int edge=MulDiv(6,dpi(foreground),96);
+            const bool atEdge=PtInRect(&area,mouse)&&(settings.position==0?mouse.x<area.left+edge:mouse.x>=area.right-edge);
+            if(ownWindow&&atEdge&&!interacting&&!(GetAsyncKeyState(VK_LBUTTON)&0x8000)&&!excelEditing())wanted=foreground;
+        }
+        if(sidebarRevealRoot==foreground){
+            for(const auto& pane:panes)if(pane.control){
+                const auto display=pane.control->NativeWindow();
+                RECT bounds{};
+                if(display&&GetAncestor(display,GA_ROOT)==foreground&&IsWindowVisible(display)&&GetWindowRect(display,&bounds)&&
+                   (interacting||(ownWindow&&PtInRect(&bounds,mouse)))){wanted=foreground;break;}
+            }
+        }
+    }
+    if(wanted==sidebarRevealRoot){sidebarHoverRoot=wanted;sidebarHoverSince=0;return;}
+    const auto now=GetTickCount64();
+    if(wanted!=sidebarHoverRoot||!sidebarHoverSince){sidebarHoverRoot=wanted;sidebarHoverSince=now;}
+    if((sidebarRevealRoot&&sidebarRevealRoot!=foreground)||now-sidebarHoverSince>=(wanted?160:280)){
+        sidebarRevealRoot=wanted;sidebarHoverSince=0;
+        syncPanes();redraw();
+    }
 }
 void Session::report(const ComError& e){lastError=e.hr;lastOperation=L"command.failed."+e.where;log((L"command.rejected."+e.where).c_str(),e.hr);if(FAILED(e.detail))log(L"command.officeException",e.detail);defer();}
 void Session::align(const std::shared_ptr<View>& target,const std::shared_ptr<View>& source){
@@ -1004,6 +1059,11 @@ void Session::options(HWND owner,POINT pt){
     }
     if (cmd == tabmenu::managementCommand) {
         openManagement(owner);
+        return;
+    }
+    if (cmd == tabmenu::sidebarEdgeRevealCommand) {
+        settings.sidebarEdgeReveal=!settings.sidebarEdgeReveal;
+        changed();
         return;
     }
     if (cmd == tabmenu::mixedGroupCommand) {

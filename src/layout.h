@@ -6,7 +6,7 @@ namespace tablayout {
 constexpr int minWidth=80,maxWidth=360;
 constexpr int compactMinWidth=32,closeMinWidth=72;
 constexpr int rowHeight=32,maxRowsLimit=6;
-constexpr int collapsedSidebarWidth=40;
+constexpr int sidebarButtonSize=28;
 inline bool sideDock(int position){return position==0||position==2;}
 inline bool validWidth(int width,int mode){return width>=minWidth&&width<=maxWidth&&mode>=0&&mode<=2;}
 inline bool validAppearance(int accent,int style){return accent>=0&&accent<=2&&style>=0&&style<=1;}
