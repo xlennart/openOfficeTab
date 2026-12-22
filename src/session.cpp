@@ -315,7 +315,20 @@ void Session::syncPanes(){
     if(!factory||stopped)return;
     const bool side=tablayout::sideDock(settings.position);
     const wchar_t* extent=side?L"Width":L"Height";
-    for(auto it=panes.begin();it!=panes.end();){if(!find(it->viewId)){if(it->control)it->control->Bind(nullptr,nullptr);it->chrome.reset();if(it->control)it->control->Unmount();try{call(it->office.get(),L"Delete",DISPATCH_METHOD);}catch(...){}it=panes.erase(it);}else ++it;}
+    for(auto it=panes.begin();it!=panes.end();){
+        const bool hasView=static_cast<bool>(find(it->viewId));
+        if(hasView&&it->dockPosition==settings.position){++it;continue;}
+        if(hasView){
+            // A visible, locked Office pane can keep its old dock even after the
+            // position property is set. Create the replacement in the new dock.
+            try{call(it->office.get(),L"Delete",DISPATCH_METHOD);}
+            catch(const ComError& e){log(L"pane.redock.failed",e.hr);++it;continue;}
+        }
+        it->chrome.reset();
+        if(it->control){it->control->Unmount();it->control->Bind(nullptr,nullptr);}
+        if(!hasView)try{call(it->office.get(),L"Delete",DISPATCH_METHOD);}catch(...){}
+        it=panes.erase(it);
+    }
     for(auto& v:views){
         auto it=std::find_if(panes.begin(),panes.end(),[&](auto& p){return p.viewId==v->id;});
         if(it==panes.end()){
@@ -337,13 +350,7 @@ void Session::syncPanes(){
             }catch(const ComError& e){log(L"pane.create.failed",e.hr);continue;}
         }
         try{
-            if(it->dockPosition!=settings.position){
-                it->chrome.reset();
-                put(it->office.get(),L"DockPosition",Var((long)settings.position));
-                it->dockPosition=settings.position;
-                it->requestedExtent=0;
-                it->initAttempts=0;
-            }
+            if(it->dockPosition!=settings.position)continue;
             bool show=showTabs(v->hwnd);
             if(prop(it->office.get(),L"Visible").boolean()!=show)put(it->office.get(),L"Visible",Var(show));
             // PowerPoint does not expose DocumentWindow.Hwnd. CreateCTP binds
