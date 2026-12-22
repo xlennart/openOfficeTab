@@ -36,6 +36,7 @@ function Install-OotDesktop {
     }
     $files=@(@{Source=$centerSource;Relative='openOfficetab.Center.exe'},@{Source=$SourceDll;Relative="dist\$Architecture\openOfficetab.dll"},@{Source=(Join-Path $TaskRoot 'LICENSE');Relative='LICENSE'})
     foreach($name in 'install.ps1','uninstall.ps1','diagnose.ps1','desktop-context.ps1','desktop-install.ps1','desktop-service.ps1','localization.ps1','office-architecture.ps1'){$files+=@{Source=(Join-Path $PSScriptRoot $name);Relative=('scripts\'+$name)}}
+    $files+=@{Source=(Join-Path $PSScriptRoot 'messages.console.json');Relative='scripts\messages.console.json'}
     $files+=@{Source=(Join-Path $TaskRoot 'service\openOfficetab.Service.dll');Relative='service\openOfficetab.Service.dll'}
     foreach($other in @('x86','x64')|Where-Object {$_ -ne $Architecture}){
         $candidate=Join-Path $TaskRoot "dist\$other\openOfficetab.dll"
@@ -55,9 +56,12 @@ function Install-OotDesktop {
     $center=Join-Path $directory 'openOfficetab.Center.exe'
     $key='HKCU:\Software\openOfficetab';New-Item -Path $key -Force | Out-Null
     Set-ItemProperty -LiteralPath $key -Name CenterPath -Value $center
-    Set-ItemProperty -LiteralPath $key -Name DesktopVersion -Value '0.3.2-beta.1'
+    Set-ItemProperty -LiteralPath $key -Name DesktopVersion -Value '0.3.2'
     $uninstall='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOfficetab';New-Item -Path $uninstall -Force | Out-Null
-    foreach($pair in @{DisplayName='openOfficeTab';DisplayVersion='0.3.2-beta.1';Publisher='xlennart';DisplayIcon=($center+',0');UninstallString=('"'+$center+'" --uninstall');URLInfoAbout='https://github.com/xlennart/openOfficetab';InstallLocation=$directory}.GetEnumerator()){Set-ItemProperty -LiteralPath $uninstall -Name $pair.Key -Value $pair.Value}
+    $quietScript=Join-Path $directory 'scripts\uninstall.ps1'
+    $systemPowerShell=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    Set-ItemProperty -LiteralPath $uninstall -Name QuietUninstallString -Value ('"'+$systemPowerShell+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$quietScript+'" -Quiet')
+    foreach($pair in @{DisplayName='openOfficeTab';DisplayVersion='0.3.2';Publisher='xlennart';DisplayIcon=($center+',0');UninstallString=('"'+$center+'" --uninstall');URLInfoAbout='https://github.com/xlennart/openOfficetab';InstallLocation=$directory}.GetEnumerator()){Set-ItemProperty -LiteralPath $uninstall -Name $pair.Key -Value $pair.Value}
     Set-ItemProperty -LiteralPath $uninstall -Name NoModify -Value 1 -Type DWord
     Set-ItemProperty -LiteralPath $uninstall -Name NoRepair -Value 1 -Type DWord
     Add-Type -Path (Join-Path $directory 'service\openOfficetab.Service.dll')

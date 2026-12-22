@@ -6,21 +6,21 @@
 
 免費、MIT 開放原始碼。適用於 64 位元 Windows 上的 32 位元及 64 位元桌面版 Office。管理中心為 64 位元。
 
-[下載 v0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.1) · [發行說明](docs/release-notes-v0.3.1.md)
+[下載 v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [發行說明](docs/release-notes-v0.3.2.md)
 
 https://github.com/user-attachments/assets/5a6046b9-22a3-4b65-98cd-315de12ebf4d
 
 ## 安裝與更新
 
 1. 儲存文件，關閉 Word、Excel、PowerPoint 與 openOfficeTab 管理中心。
-2. 執行 `openOfficetab-0.3.1-setup-x64.exe`，選擇要安裝的 Office 元件。若下載 ZIP，請完整解壓縮後執行 `Install.cmd`。
+2. 執行 `openOfficetab-0.3.2-setup-x64.exe`，選擇要安裝的 Office 元件。若下載 ZIP，請完整解壓縮後執行 `Install.cmd`。
 3. 重新開啟 Office 文件。標籤列會出現在功能區下方。安裝器會依 Office 的位元版本選擇增益集。
 4. 如要移除，請使用管理中心的解除安裝功能，或執行 ZIP 中的 `Uninstall.cmd`。預設會保留設定與記錄。
 
 請將安裝檔的 SHA-256 與發行頁面的 `SHA256SUMS.txt` 比對。
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.1-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
 ```
 
 ## 使用方式

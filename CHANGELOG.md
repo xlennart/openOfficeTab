@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.3.2
+
+- 新增左右侧栏、拖动调宽、边缘唤出和收起快捷键。 / Added left and right tab bars, drag resizing, optional edge reveal, and a collapse shortcut.
+- 管理中心集中管理标签设置并支持 JSON 导入和导出。 / Centralized tab settings and added JSON import and export.
+- 改善 Word 标签栏取色、功能区阴影和边线。 / Improved Word workspace color matching, ribbon shadow placement, and the tab separator.
+- [发布说明 / Release notes](docs/release-notes-v0.3.2.md)
+
 ## 0.3.2-beta.1
 
 - 调整三款 Office 的活动标签强调线，并提供默认关闭的悬停效果。 / Updated the active-tab underline in all three Office apps and added optional hover emphasis.

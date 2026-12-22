@@ -61,6 +61,7 @@ namespace OpenOfficeTab.Desktop {
      }
     }
    }
+   if(files.Count==0&&declarations.Count==0)return "missing";
    return Resolve(files.Select(ExecutableArchitecture),declarations);
   }
   internal static string RegisteredDll(string architecture) {

@@ -6,21 +6,21 @@
 
 Gratuito e de código aberto (MIT). Funciona no Office para desktop de 32 ou 64 bits em Windows de 64 bits. A central de gerenciamento é de 64 bits.
 
-[Baixar v0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.1) · [Notas da versão](docs/release-notes-v0.3.1.md)
+[Baixar v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [Notas da versão](docs/release-notes-v0.3.2.md)
 
 https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
 ## Instalação e atualização
 
 1. Salve seus arquivos e feche o Word, Excel, PowerPoint e a central de gerenciamento do openOfficeTab.
-2. Execute `openOfficetab-0.3.1-setup-x64.exe` e selecione os componentes do Office. Se baixar o ZIP, extraia todos os arquivos e execute `Install.cmd`.
+2. Execute `openOfficetab-0.3.2-setup-x64.exe` e selecione os componentes do Office. Se baixar o ZIP, extraia todos os arquivos e execute `Install.cmd`.
 3. Reabra um documento no Office. A barra de guias aparece abaixo da faixa de opções. O instalador escolhe o suplemento de acordo com a arquitetura do Office.
 4. Para desinstalar, use a central de gerenciamento ou execute `Uninstall.cmd` na pasta extraída. As configurações e os logs são mantidos por padrão.
 
 Compare o SHA-256 do instalador com o arquivo `SHA256SUMS.txt` da versão.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.1-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
 ```
 
 ## Como usar

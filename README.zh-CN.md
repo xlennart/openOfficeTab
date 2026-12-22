@@ -15,7 +15,7 @@
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**正式版：[0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1)。** 十种界面语言、自定义标签组合键与独立标签栏配色。[发布说明](docs/release-notes-v0.3.1.md)
+**正式版：[0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2)。** 可调宽的侧栏、集中标签设置和跨电脑设置迁移。[发布说明](docs/release-notes-v0.3.2.md)
 
 **测试版：[0.3.2-beta.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)。** 更新标签强调线，Word 标签栏可尝试匹配工作区底色。[测试版说明](docs/release-notes-v0.3.2-beta.1.md)
 
@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/5a6046b9-22a3-4b65-98cd-315de12ebf4d
 
 ---
 
-openOfficeTab 为桌面 Office 的功能区下方增加一条文档标签栏：点击切换、拖动排序、右键管理，并能将某个文档移出标签组，继续用独立窗口编辑。它保留 Office 原有文档对象和保存提示，不需要把文件转换成其他格式。
+openOfficeTab 为桌面版 Word、Excel 和 PowerPoint 提供文档标签。标签栏可停靠在文档区的任意一侧，支持拖动排序、右键管理及独立窗口。加载项保留 Office 原有的文档和保存提示。
 
 管理中心、安装器、更新窗口和原生插件共享语言设置，默认跟随 Windows 显示语言。界面截图展示英文。见[使用指南](docs/installation.md)。
 
@@ -121,19 +121,19 @@ openOfficeTab 为桌面 Office 的功能区下方增加一条文档标签栏：�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.3.1-setup-x64.exe`。
+1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.3.2-setup-x64.exe`。
 2. 保存文档并退出 Word、Excel、PowerPoint。
 3. 双击安装程序，在安装页选择组件后点击 **安装**。
 4. 重新打开 Office 文档，标签栏会出现在功能区下方。
 
 安装按当前 Windows 用户注册，无需管理员权限。安装程序不会替你关闭 Office 窗口。
 
-也可下载 `openOfficetab-0.3.1-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
+也可下载 `openOfficetab-0.3.2-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
 
 Release 附有 `SHA256SUMS.txt`。安装程序尚未做代码签名，可先核对文件校验值，或自行从源码构建。
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.1-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
 ```
 
 ### 卸载

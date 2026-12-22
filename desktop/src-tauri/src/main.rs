@@ -149,7 +149,9 @@ fn main() {
     }
     if args.iter().any(|arg| arg == "--silent" || arg == "--background-update") {
         let background = args.iter().any(|arg| arg == "--background-update");
-        let result = service::backend(if background {"background-update"} else {"install"}, json!({"preserveHosts":true,"hosts":["Word","Excel","PowerPoint"],"shortcut":false,"language":language(&args)}));
+        if args.iter().any(|arg| arg == "--uninstall") { std::process::exit(2); }
+        let center_only_allowed = !background && args.iter().any(|arg| arg == "--allow-missing-office");
+        let result = service::backend(if background {"background-update"} else {"install"}, json!({"preserveHosts":true,"allowMissingOffice":center_only_allowed,"hosts":["Word","Excel","PowerPoint"],"shortcut":false,"language":language(&args)}));
         // Explicit automation output stays in the caller's chosen local file;
         // diagnostic bundles only include the separately sanitized timeline.
         if let Some(index) = args.iter().position(|arg| arg == "--result-file") {

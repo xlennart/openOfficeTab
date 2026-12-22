@@ -52,7 +52,7 @@ function Get-OotState {
     if($toggle -eq $next -or $toggle -eq $previous){$toggle=0}
     if($sidebar -in @($next,$previous,$toggle)){$sidebar=0}
     $state=[ordered]@{
-        version='0.3.2-beta.1';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
+        version='0.3.2';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
         centerInstalled=[bool]($center -and (Test-Path -LiteralPath $center -PathType Leaf))
         architecture=$architecture;compatible=[Environment]::Is64BitOperatingSystem -and $architecture -in @('x64','x86');officeRunning=if($TestRoot){$false}else{[OpenOfficeTab.Desktop.Api]::OfficeRunning()};hosts=$hosts
         appearance=[ordered]@{themeMode=(Number 'themeMode' 0);barStyle=(Number 'barStyle' 1);grayPanel=(Number 'grayPanel' 0) -eq 1;accentHover=$native.accentHover -eq '1';tabWidth=(Number 'tabWidth' 120);widthMode=(Number 'widthMode' 2);wrapTabs=$native.wrapTabs -ne '0';maxTabRows=(Number 'maxTabRows' 4);autoHide=$native.autoHide -eq '1';doubleClose=$native.doubleClose -eq '1';group=$native.group -ne '0';position=(Number 'position' 1);frameCloseAction=(Number 'frameCloseAction' 0);boldActiveTab=$native.boldActiveTab -eq '1';centerThemeMode=(Number 'centerThemeMode' 0);shortcutNext=$next;shortcutPrevious=$previous;shortcutToggle=$toggle;shortcutSidebar=$sidebar}
@@ -231,7 +231,20 @@ public static class OotMixedForeground {
         }
         {$_ -in @('install','repair')} {
             Assert-OotSystemMutation;Assert-OotOfficeClosed
-            $architecture=[OpenOfficeTab.Desktop.Api]::SelectArchitecture('auto',[OpenOfficeTab.Desktop.Api]::OfficeArchitecture(),[Environment]::Is64BitOperatingSystem)
+            $detected=[OpenOfficeTab.Desktop.Api]::OfficeArchitecture()
+            if($Name -eq 'install' -and $Request.allowMissingOffice -eq $true -and $detected -eq 'missing' -and [Environment]::Is64BitOperatingSystem){
+                $mutex=Enter-OotMaintenance
+                try{
+                    # Stage both payloads for later setup. With no Office installed,
+                    # there is no native bitness to select and nothing to register.
+                    $integration=Install-OotDesktop -TaskRoot $script:PackageRoot -SourceDll (Join-Path $script:PackageRoot 'dist/x64/openOfficetab.dll') -Architecture x64 -CenterSource $Request.exePath
+                    $result=Get-OotState
+                    if(!$result.centerInstalled){throw '安装结果未通过校验。'}
+                    $result.integrationWarnings=@($integration.integrationWarnings|Where-Object {$_})
+                    return $result
+                }finally{$mutex.ReleaseMutex();$mutex.Dispose()}
+            }
+            $architecture=[OpenOfficeTab.Desktop.Api]::SelectArchitecture('auto',$detected,[Environment]::Is64BitOperatingSystem)
             $oldState=Get-OotState
             $selected=if($Request.preserveHosts -eq $true -or $Name -eq 'repair'){@($oldState.hosts|Where-Object enabled|ForEach-Object name)}else{Get-OotSelectedHosts $Request $false}
             if(@($oldState.hosts|Where-Object registered).Count -eq 0 -and $selected.Count -eq 0){$selected=@('Word','Excel','PowerPoint')}

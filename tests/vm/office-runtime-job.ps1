@@ -227,7 +227,7 @@ try{
  if([OpenOfficeTab.Desktop.Api]::OfficeArchitecture() -ne 'x86'){throw 'Actual Office PE architecture must be x86.'}
  $report.architecture='x86';$report.x86Sha256=$request.x86Sha256;$report.installerSha256=$request.installerSha256;$report.os=(Get-CimInstance Win32_OperatingSystem|Select-Object Caption,Version,BuildNumber)
  Ready
- $setup=Start-Process (Join-Path $jobDirectory 'setup.exe') -ArgumentList @('--silent','--language','en','--result-file',('"'+(Join-Path $jobDirectory 'install-result.json')+'"')) -WindowStyle Hidden -PassThru
+ $setup=Start-Process (Join-Path $jobDirectory 'setup.exe') -ArgumentList @('--silent','--allow-missing-office','--language','en','--result-file',('"'+(Join-Path $jobDirectory 'install-result.json')+'"')) -WindowStyle Hidden -PassThru
  $null=$setup.Handle
  if(-not $setup.WaitForExit(120000) -or $setup.ExitCode -ne 0){throw 'Unified installer failed or timed out.'}
  $installed=Get-Content (Join-Path $jobDirectory 'install-result.json') -Raw|ConvertFrom-Json
@@ -276,7 +276,12 @@ try{
  $report.stages+=@{name='center-entry-and-exit';pid=$center.Id;hwnd=$windows[0];exitCode=$center.ExitCode;status='passed'};Report
  Run 'repair' (Join-Path $root 'scripts/diagnose.ps1') @('-Repair','-Language','en')
  $ini=Join-Path $env:LOCALAPPDATA 'openOfficetab/settings.ini';$settingsHash=if(Test-Path $ini){(Get-FileHash $ini).Hash}else{$null}
- Run 'uninstall' (Join-Path $root 'scripts/uninstall.ps1') @('-Language','en')
+ $arpPath='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOfficetab'
+ $arp=Get-ItemProperty -LiteralPath $arpPath
+ $quietScript=Join-Path $arp.InstallLocation 'scripts\uninstall.ps1'
+ if($arp.DisplayVersion -ne $request.version -or $arp.QuietUninstallString -notlike ('* -File "'+$quietScript+'" -Quiet')){throw 'Quiet uninstall registration did not match this version.'}
+ Run 'uninstall' $quietScript @('-Quiet','-Language','en')
+ if(Test-Path -LiteralPath $arpPath){throw 'The uninstall command returned before it removed the installed registration.'}
  if($settingsHash -and (Get-FileHash $ini).Hash -ne $settingsHash){throw 'Settings-preserving uninstall changed the INI.'}
  Run 'reinstall' (Join-Path $root 'scripts/install.ps1') @('-Language','auto','-DesktopShortcut')
  Run 'final-registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)

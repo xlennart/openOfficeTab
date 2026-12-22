@@ -15,7 +15,7 @@ Free · Open source · Native C++ · Windows desktop Office
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**Stable: [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1).** Ten interface languages, custom tab shortcuts and two separate-panel palettes. [Release notes](docs/release-notes-v0.3.1.md)
+**Stable: [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2).** Resizable sidebars, consolidated tab settings, and settings transfer between computers. [Release notes](docs/release-notes-v0.3.2.md)
 
 **Beta: [0.3.2-beta.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1).** Updated tab underlines and workspace color matching in Word. [Beta notes](docs/release-notes-v0.3.2-beta.1.md)
 
@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
 ---
 
-openOfficeTab adds a document tab bar below the Office ribbon. Switch documents with a click, drag tabs to reorder them, manage files from the context menu, or move a document into an independent window. It keeps Office's existing documents and save prompts, with no file conversion required.
+openOfficeTab adds document tabs to Word, Excel, and PowerPoint. Dock the tab bar along any edge of the document area, drag tabs to reorder them, or move a document into an independent window. The add-in keeps Office's original documents and save prompts.
 
 The Office add-in, management center and update window share the same saved language setting. The screenshots below show the English interface. See the [installation guide](docs/installation.en.md).
 
@@ -108,19 +108,19 @@ Save All and bulk closing apply only to the current tab group. They exclude inde
 
 ## Installation
 
-1. Download `openOfficetab-0.3.1-setup-x64.exe` from [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
+1. Download `openOfficetab-0.3.2-setup-x64.exe` from [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Save your work and fully exit Word, Excel, and PowerPoint, including any old background instances.
 3. Run the installer and select the components and click **Install**.
 4. Open an Office document again. The tab bar appears below the ribbon.
 
 Installation is per Windows user and does not require administrator privileges. The installer does not close Office windows for you.
 
-Alternatively, download `openOfficetab-0.3.1-win-x64.zip`, extract the entire package, and run `Install.cmd`. The ZIP and EXE install the same add-in.
+Alternatively, download `openOfficetab-0.3.2-win-x64.zip`, extract the entire package, and run `Install.cmd`. The ZIP and EXE install the same add-in.
 
 Releases include `SHA256SUMS.txt`. The installer is not code-signed; you can verify its checksum or build from source.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.1-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
 ```
 
 ### Uninstall

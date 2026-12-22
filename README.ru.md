@@ -6,21 +6,21 @@
 
 Бесплатная программа с открытым исходным кодом (MIT). Поддерживаются 32- и 64-разрядные настольные версии Office в 64-разрядной Windows. Центр управления работает в 64-разрядном режиме.
 
-[Скачать v0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.1) · [Примечания к выпуску](docs/release-notes-v0.3.1.md)
+[Скачать v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [Примечания к выпуску](docs/release-notes-v0.3.2.md)
 
 https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
 
 ## Установка и обновление
 
 1. Сохраните документы и закройте Word, Excel, PowerPoint и центр управления openOfficeTab.
-2. Запустите `openOfficetab-0.3.1-setup-x64.exe` и выберите компоненты Office. Если вы скачали ZIP, полностью распакуйте его и запустите `Install.cmd`.
+2. Запустите `openOfficetab-0.3.2-setup-x64.exe` и выберите компоненты Office. Если вы скачали ZIP, полностью распакуйте его и запустите `Install.cmd`.
 3. Снова откройте документ Office. Панель вкладок появится под лентой. Установщик автоматически выберет надстройку нужной разрядности.
 4. Для удаления воспользуйтесь центром управления или запустите `Uninstall.cmd` из распакованного архива. По умолчанию настройки и журналы сохраняются.
 
 Сверьте SHA-256 установщика с файлом `SHA256SUMS.txt` на странице выпуска.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.1-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
 ```
 
 ## Основные действия

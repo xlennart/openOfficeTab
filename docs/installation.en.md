@@ -6,6 +6,10 @@
 
 Open **Appearance** in the management center and select **Export settings**. Install openOfficeTab on the other computer, then select **Import settings** on the same page and choose the JSON file. The file contains preferences such as interface language, tab appearance, and shortcuts. Imported docking and visibility preferences also apply to running add-ins that support live syncing.
 
+## 0.3.2
+
+Use **Appearance** to set sidebar docking, width, and edge reveal or to import and export settings. Drag the document-facing edge to resize a sidebar. [Release notes](release-notes-v0.3.2.md)
+
 ## 0.3.2-beta.1
 
 To try the Beta, select **Beta** under **About & updates → Update channel**. In **Appearance**, turn on **Accent line on hover**, then select **Apply settings**. Word can match the workspace background when **Follow Office** and the default **Blended tabs** colors are selected. [Beta notes](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)

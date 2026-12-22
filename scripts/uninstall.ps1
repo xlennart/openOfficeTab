@@ -1,6 +1,38 @@
-﻿param([switch]$RemoveSettings,[ValidateSet('auto','zh-CN','en','fr-FR','ru-RU','de-DE','ja-JP','ko-KR','es-ES','zh-TW','pt-BR')][string]$Language='auto')
+﻿param([switch]$RemoveSettings,[ValidateSet('auto','zh-CN','en','fr-FR','ru-RU','de-DE','ja-JP','ko-KR','es-ES','zh-TW','pt-BR')][string]$Language='auto',[switch]$Quiet)
 $ErrorActionPreference='Stop'
 if($env:OPENOFFICETAB_SETUP_UTF8){[Console]::OutputEncoding=New-Object Text.UTF8Encoding($false);$OutputEncoding=[Console]::OutputEncoding}
+$slot=Split-Path $PSScriptRoot -Parent
+$installedApp=Join-Path $env:LOCALAPPDATA 'openOfficetab\app'
+if($Quiet -and (Split-Path $slot -Parent) -eq $installedApp){
+    if([IO.Path]::GetFileName($slot) -notmatch '^[0-9a-f]{12}$'){throw 'Uninstall installation identity check failed.'}
+    . (Join-Path $PSScriptRoot 'desktop-install.ps1')
+    Assert-OotNoReparse (Split-Path $installedApp -Parent)
+    # Stage the uninstall assembly outside the app slot so that the worker can
+    # remove the installed files and return its actual completion status.
+    $temporaryRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    $temporary=Join-Path $temporaryRoot ('openOfficetab-quiet-remove-'+[guid]::NewGuid().ToString('N'))
+    try{
+        New-Item -ItemType Directory -Path (Join-Path $temporary 'scripts'),(Join-Path $temporary 'service') -ErrorAction Stop | Out-Null
+        foreach($file in 'uninstall.ps1','desktop-context.ps1','desktop-install.ps1','localization.ps1','office-architecture.ps1','messages.console.json'){
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $temporary 'scripts')
+        }
+        Copy-Item -LiteralPath (Join-Path $slot 'service\openOfficetab.Service.dll') -Destination (Join-Path $temporary 'service')
+        $powershell=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $workerArguments=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"'+(Join-Path $temporary 'scripts\uninstall.ps1')+'"'),'-Language',$Language)
+        if($RemoveSettings){$workerArguments+='-RemoveSettings'}
+        $worker=Start-Process -FilePath $powershell -ArgumentList $workerArguments -WorkingDirectory $temporary -WindowStyle Hidden -PassThru -Wait
+        if($worker.ExitCode -ne 0){throw ('openOfficeTab uninstallation failed with exit code '+$worker.ExitCode+'.')}
+    }finally{
+        if(Test-Path -LiteralPath $temporary){
+            $resolved=(Resolve-Path -LiteralPath $temporary).Path
+            if([IO.Path]::GetDirectoryName($resolved) -eq $temporaryRoot -and [IO.Path]::GetFileName($resolved) -match '^openOfficetab-quiet-remove-[a-f0-9]{32}$'){
+                Assert-OotNoReparse $resolved
+                Remove-Item -LiteralPath $resolved -Recurse -Force
+            }
+        }
+    }
+    return
+}
 . (Join-Path $PSScriptRoot 'localization.ps1')
 . (Join-Path $PSScriptRoot 'desktop-context.ps1')
 if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Language=$Language;RemoveSettings=[bool]$RemoveSettings}){return}
