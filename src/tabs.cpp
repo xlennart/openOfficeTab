@@ -111,8 +111,8 @@ void Tabs::drawSidebarButton(const DRAWITEMSTRUCT& item)const{
     if(!session)return;
     HIGHCONTRASTW contrast{sizeof(contrast)};
     const bool system=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0)&&(contrast.dwFlags&HCF_HIGHCONTRASTON);
-    const bool dark=session->darkMode(),pressed=(item.itemState&ODS_SELECTED)!=0;
-    const auto background=system?GetSysColor(COLOR_BTNFACE):pressed?(dark?RGB(75,75,75):RGB(210,210,210)):session->barBackground(hostWindow);
+    const bool dark=session->darkMode(),buttonPressed=(item.itemState&ODS_SELECTED)!=0;
+    const auto background=system?GetSysColor(COLOR_BTNFACE):buttonPressed?(dark?RGB(75,75,75):RGB(210,210,210)):session->barBackground(hostWindow);
     const auto foreground=system?GetSysColor(COLOR_BTNTEXT):tabcolor::foreground(background);
     HBRUSH brush=CreateSolidBrush(background);
     FillRect(item.hDC,&item.rcItem,brush);
