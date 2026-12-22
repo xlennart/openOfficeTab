@@ -82,12 +82,12 @@ impl Runtime {
 #[tauri::command]
 pub async fn service(action: String, mut request: Value, state: tauri::State<'_, Arc<Runtime>>) -> Result<Value, String> {
     if !request.is_object() { return Err("Invalid request.".into()); }
-    if !["state","mixed-group","language","appearance","hosts","install","repair","diagnostics","preferences","check-update","probe-routes","download-update","apply-update","uninstall"].contains(&action.as_str()) { return Err("Unsupported action.".into()); }
+    if !["state","mixed-group","language","appearance","document-settings","hosts","install","repair","diagnostics","preferences","check-update","probe-routes","download-update","apply-update","uninstall"].contains(&action.as_str()) { return Err("Unsupported action.".into()); }
     request["preserveHosts"] = json!(false);
     let runtime = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _check = if action == "check-update" {Some(runtime.update_check.lock().map_err(|_| "Service lock failed.".to_string())?)} else {None};
-        let critical = ["language","appearance","hosts","install","repair","preferences","apply-update","uninstall"].contains(&action.as_str());
+        let critical = ["language","appearance","document-settings","hosts","install","repair","preferences","apply-update","uninstall"].contains(&action.as_str());
         if critical {runtime.write(&action, request)} else {backend(&action, request)}
     }).await.map_err(|e| e.to_string())?
 }

@@ -38,6 +38,10 @@ int wmain(int argc,wchar_t** argv){
     a.dark=false;b.dark=false;assert(saved(a)&&saved(b));
     a.group=false;assert(saved(a));assert(b.synchronize()&&!b.group);
     a.group=true;assert(saved(a));assert(b.synchronize()&&b.group);
+    a.position=2;a.visible=false;a.sidebarEdgeReveal=true;assert(saved(a));
+    assert(b.synchronize()&&b.position==2&&!b.visible&&b.sidebarEdgeReveal);
+    a.position=1;a.visible=true;a.sidebarEdgeReveal=false;assert(saved(a));
+    assert(b.synchronize()&&b.position==1&&b.visible&&!b.sidebarEdgeReveal);
     Settings reopenedSettings;reopenedSettings.root=root;assert(reopenedSettings.load()&&reopenedSettings.group);
     a.barStyle=0;assert(saved(a));b.barColor=RGB(18,171,205);b.customBarColor=true;assert(saved(b));
     Settings merged;merged.root=root;assert(merged.load()&&merged.barStyle==0&&merged.barColor==RGB(18,171,205));

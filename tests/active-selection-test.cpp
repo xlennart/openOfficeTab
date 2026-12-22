@@ -47,7 +47,8 @@ public:
     HWND STDMETHODCALLTYPE NativeWindow()override{return display;}
     HWND STDMETHODCALLTYPE OleWindow()override{return nullptr;}
     bool STDMETHODCALLTYPE Mount(HWND)override{return true;}
-    bool STDMETHODCALLTYPE MountSidebarOverlay(bool)override{return false;}
+    bool STDMETHODCALLTYPE MountSidebarOverlay(bool,bool)override{return false;}
+    void STDMETHODCALLTYPE HideSidebarOverlay(bool)override{}
     void STDMETHODCALLTYPE Unmount()override{}
     HWND STDMETHODCALLTYPE SeamWindow()override{return nullptr;}
 };

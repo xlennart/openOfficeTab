@@ -16,6 +16,8 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     Session* session=nullptr;
     bool activated=false,layingOut=false,compactSide=false,sidebarFlyout=false;
     int sidebarTop=-1;
+    int sidebarClip=1000,sidebarClipStart=1000,sidebarClipTarget=1000;
+    ULONGLONG sidebarAnimationStart=0;
     std::vector<std::pair<unsigned long long,RECT>> hit;
     RECT addRect{},listRect{},settingsRect{};
     unsigned long long pressed=0,hover=0;
@@ -54,8 +56,12 @@ public:
     HWND STDMETHODCALLTYPE NativeWindow()override{return hwnd?hwnd:oleHwnd;}
     HWND STDMETHODCALLTYPE OleWindow()override{return oleHwnd;}
     bool STDMETHODCALLTYPE Mount(HWND)override;
-    bool STDMETHODCALLTYPE MountSidebarOverlay(bool flyout)override;
+    bool STDMETHODCALLTYPE MountSidebarOverlay(bool flyout,bool animate)override;
+    void STDMETHODCALLTYPE HideSidebarOverlay(bool animate)override;
     bool ensureDisplayWindow();
+    void animateSidebar(int target);
+    void updateSidebarAnimation();
+    void resetSidebarAnimation();
     void STDMETHODCALLTYPE Unmount()override;
     void layout();
     void layoutSidebarButton();

@@ -13,6 +13,7 @@ html[data-center-theme=dark],html[data-center-theme=dark] body{background:#171a2
 #oot-design .o-shortcut-field{display:flex;flex-wrap:wrap;gap:6px}
 #oot-design .o-shortcut-field [data-shortcut]{flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}
 #oot-design .o-shortcut-field [aria-pressed=true]{outline:2px solid var(--o-blue);outline-offset:1px}
+#oot-design #oot-bar-color{width:52px;padding:4px;flex:0 0 auto}
 #oot-design .o-sample[data-bold=true] .o-file-tab[aria-selected=true]{font-weight:700}
 @media (hover:hover) and (forced-colors:none){
  #oot-design .o-sample[data-accent-hover=true] .o-file-tab[aria-selected=true]:hover::before{left:6px;right:6px}
@@ -141,3 +142,16 @@ html,body{overflow:hidden}
 #oot-design .o-sample .o-file-tab{flex-shrink:0}
 #oot-design .o-sample[data-wrap=true] .o-file-tabs{flex-wrap:wrap;max-height:calc(var(--p-rows,4) * 39px);overflow:auto}
 #oot-design .o-sample[data-wrap=false] .o-file-tabs{flex-wrap:nowrap;overflow-x:auto}
+#oot-design .o-sample[data-position=bottom]{display:flex;flex-direction:column}
+#oot-design .o-sample[data-position=bottom] .o-file-tabs{order:1}
+#oot-design .o-sample:is([data-position=left],[data-position=right]){display:flex;align-items:stretch;gap:4px}
+#oot-design .o-sample[data-position=right]{flex-direction:row-reverse}
+#oot-design .o-sample:is([data-position=left],[data-position=right]) .o-file-tabs{flex:0 1 min(var(--p-width),38%);min-width:0;flex-direction:column;flex-wrap:nowrap;max-height:none}
+#oot-design .o-sample:is([data-position=left],[data-position=right]) .o-file-tab{flex:0 0 auto;border-radius:7px}
+#oot-design .o-sample:is([data-position=left],[data-position=right]) .o-sample-content{flex:1;min-width:0}
+#oot-design .o-sample[data-accent-position="0"] .o-file-tab::before{top:auto;bottom:2px}
+#oot-design .o-sample[data-accent-position="2"] .o-file-tab::before{display:none}
+#oot-design .o-sample[data-theme=light][data-custom-color=true] .o-file-tabs{background:var(--p-custom-bar)}
+#oot-design .o-document-settings{border-top:1px solid var(--o-line);padding:12px 0}
+#oot-design .o-document-settings summary{cursor:pointer;font-size:13px;font-weight:600}
+#oot-design .o-document-settings .o-settings-grid,#oot-design .o-document-settings .o-right-actions,#oot-design .o-document-settings .o-inline-switches{margin-top:10px}
