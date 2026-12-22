@@ -407,5 +407,6 @@
   "清除所选应用已记住的文件设置？": "Effacer les réglages de fichiers mémorisés pour l’application sélectionnée ?",
   "文档窗口已变化，请重新读取。": "La fenêtre du document a changé. Rechargez les documents ouverts.",
   "无法应用文档标签设置。": "Impossible d’appliquer les paramètres d’onglet du document.",
-  "文档": "Document"
+  "文档": "Document",
+  "侧栏宽度": "Largeur de la barre latérale"
 }

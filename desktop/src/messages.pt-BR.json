@@ -407,5 +407,6 @@
   "清除所选应用已记住的文件设置？": "Limpar as configurações de arquivos lembradas do aplicativo selecionado?",
   "文档窗口已变化，请重新读取。": "A janela do documento mudou. Recarregue os documentos abertos.",
   "无法应用文档标签设置。": "Não foi possível aplicar as configurações da guia do documento.",
-  "文档": "Documento"
+  "文档": "Documento",
+  "侧栏宽度": "Largura da barra lateral"
 }

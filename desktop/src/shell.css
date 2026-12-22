@@ -146,7 +146,9 @@ html,body{overflow:hidden}
 #oot-design .o-sample[data-position=bottom] .o-file-tabs{order:1}
 #oot-design .o-sample:is([data-position=left],[data-position=right]){display:flex;align-items:stretch;gap:4px}
 #oot-design .o-sample[data-position=right]{flex-direction:row-reverse}
-#oot-design .o-sample:is([data-position=left],[data-position=right]) .o-file-tabs{flex:0 1 min(var(--p-width),38%);min-width:0;flex-direction:column;flex-wrap:nowrap;max-height:none}
+#oot-design .o-sample:is([data-position=left],[data-position=right]) .o-file-tabs{flex:0 1 min(var(--p-sidebar-width,var(--p-width)),60%);min-width:0;flex-direction:column;flex-wrap:nowrap;max-height:none;z-index:1}
+#oot-design .o-sample[data-position=left] .o-file-tabs{box-shadow:4px 0 6px -4px #0006}
+#oot-design .o-sample[data-position=right] .o-file-tabs{box-shadow:-4px 0 6px -4px #0006}
 #oot-design .o-sample:is([data-position=left],[data-position=right]) .o-file-tab{flex:0 0 auto;border-radius:7px}
 #oot-design .o-sample:is([data-position=left],[data-position=right]) .o-sample-content{flex:1;min-width:0}
 #oot-design .o-sample[data-accent-position="0"] .o-file-tab::before{top:auto;bottom:2px}

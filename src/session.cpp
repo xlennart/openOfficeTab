@@ -77,6 +77,7 @@ LRESULT CALLBACK sessionProc(HWND w,UINT m,WPARAM a,LPARAM b){
     }
     if(s&&m==SIDEBAR_LAYOUT){
         auto keep=s->shared_from_this();
+        s->sidebarLayoutPending=false;
         if(s->refreshing||s->executing||s->windowFrameBusy())s->defer();
         else try{s->syncPanes();s->redraw();}catch(...){s->defer();}
         return 0;
@@ -362,7 +363,7 @@ void Session::syncPanes(){
                 p.control->Bind(this,v->hwnd);put(p.office.get(),L"DockPosition",Var((long)settings.position));
                 p.dockPosition=settings.position;
                 put(p.office.get(),L"DockPositionRestrict",Var(1L));
-                p.requestedExtent=MulDiv(side?settings.tabWidth:tablayout::rowHeight,dpi(v->hwnd),96);
+                p.requestedExtent=MulDiv(side?currentSidebarWidth():tablayout::rowHeight,dpi(v->hwnd),96);
                 put(p.office.get(),extent,Var(p.requestedExtent));
                 panes.push_back(std::move(p));log(L"pane.created");it=panes.end()-1;
             }catch(const ComError& e){log(L"pane.create.failed",e.hr);continue;}
@@ -401,7 +402,7 @@ void Session::syncPanes(){
                 // Its transient width must not shrink the requested tab height.
                 RECT bounds{};
                 {windowlayout::PhysicalCoordinates physical;GetClientRect(v->hwnd,&bounds);}
-                long desired=MulDiv(side?settings.tabWidth:tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
+                long desired=MulDiv(side?currentSidebarWidth():tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
                 // Respect an Office minimum instead of repeatedly fighting it.
                 if(it->requestedExtent!=desired){put(it->office.get(),extent,Var(desired));it->requestedExtent=desired;}
             }
@@ -431,7 +432,12 @@ void Session::toggleSidebar(){
             }
         }
     }
-    if(!timer||!PostMessageW(timer,SIDEBAR_LAYOUT,0,0))defer();
+    requestSidebarLayout();
+}
+void Session::requestSidebarLayout(){
+    if(stopped||sidebarLayoutPending)return;
+    sidebarLayoutPending=timer&&PostMessageW(timer,SIDEBAR_LAYOUT,0,0)!=FALSE;
+    if(!sidebarLayoutPending)defer();
 }
 void Session::updateSidebarHover(){
     if(stopped||refreshing||executing||frameDialogActive||windowFrameBusy()||

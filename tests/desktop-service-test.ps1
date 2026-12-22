@@ -40,8 +40,8 @@ $state=Invoke-OotDesktopAction appearance $request
 Assert ($state.appearance.tabWidth -eq 184 -and $state.appearance.themeMode -eq 2 -and $state.appearance.autoHide) 'Appearance writes shared INI values'
 $guided=Invoke-OotDesktopAction appearance ('{"changes":{"group":false,"position":3,"frameCloseAction":2}}'|ConvertFrom-Json)
 Assert (-not $guided.appearance.group -and $guided.appearance.position -eq 3 -and $guided.appearance.frameCloseAction -eq 2) 'Guide choices persist through the normal service'
-$sideDock=Invoke-OotDesktopAction appearance ('{"changes":{"position":2,"visible":false,"sidebarEdgeReveal":true,"accentPosition":0,"barColor":"#DD8877","customBarColor":true}}'|ConvertFrom-Json)
-Assert ($sideDock.appearance.position -eq 2 -and !$sideDock.appearance.visible -and $sideDock.appearance.sidebarEdgeReveal -and
+$sideDock=Invoke-OotDesktopAction appearance ('{"changes":{"position":2,"visible":false,"sidebarEdgeReveal":true,"sidebarWidth":212,"accentPosition":0,"barColor":"#DD8877","customBarColor":true}}'|ConvertFrom-Json)
+Assert ($sideDock.appearance.position -eq 2 -and !$sideDock.appearance.visible -and $sideDock.appearance.sidebarEdgeReveal -and $sideDock.appearance.sidebarWidth -eq 212 -and $sideDock.appearance.tabWidth -eq 184 -and
         $sideDock.appearance.accentPosition -eq 0 -and $sideDock.appearance.barColor -eq '#DD8877' -and $sideDock.appearance.customBarColor) 'The management center reads back every new shared setting'
 [void](Invoke-OotDesktopAction appearance ('{"changes":{"visible":true,"sidebarEdgeReveal":false,"accentPosition":1,"barColor":"#F0F0F0","customBarColor":false}}'|ConvertFrom-Json))
 $invalidDock=$false;try{[void](Invoke-OotDesktopAction appearance ('{"changes":{"position":4}}'|ConvertFrom-Json))}catch{$invalidDock=$true}

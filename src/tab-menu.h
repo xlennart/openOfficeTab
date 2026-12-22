@@ -392,7 +392,7 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
     add(settingsMenu, dockRightCommand, L"标签置于右侧", Glyph::none, settings.position == 2);
     add(settingsMenu, sidebarEdgeRevealCommand, L"在窗口边缘唤出已收起的侧栏", Glyph::none, settings.sidebarEdgeReveal);
     add(settingsMenu, 8, L"恢复窗口排列与任务栏", Glyph::stack);
-    add(settingsMenu, 12, L"默认标签宽度…", Glyph::sliders);
+    add(settingsMenu, 12, settings.position==0||settings.position==2?L"侧栏宽度…":L"默认标签宽度…", Glyph::sliders);
     menu.add(settingsMenu, 18, tr(L"清除本应用已记住的文件设置"), Glyph::trash, true, false, true);
     add(root, 15, L"恢复标签栏与窗口", Glyph::move);
 }

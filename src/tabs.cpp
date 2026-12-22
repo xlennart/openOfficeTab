@@ -4,7 +4,7 @@
 #include "tab-color.h"
 #include <windowsx.h>
 
-namespace { constexpr UINT_PTR sidebarAnimationTimer=1; }
+namespace { constexpr UINT_PTR sidebarAnimationTimer=1; constexpr int sidebarEdgeDip=6; }
 
 HRESULT Tabs::QueryInterface(REFIID i,void** p){
     if(!p)return E_POINTER;*p=nullptr;
@@ -63,7 +63,7 @@ bool Tabs::MountSidebarOverlay(bool flyout,bool animate){
         compactFrame=nullptr;compactSide=true;sidebarFlyout=flyout;
         const int scale=dpi(hostWindow),margin=flyout?0:MulDiv(4,scale,96);
         const LONG size=MulDiv(tablayout::sidebarButtonSize,scale,96);
-        const LONG width=std::min<LONG>(area.right-2*margin,flyout?MulDiv(session->settings.tabWidth,scale,96):size);
+        const LONG width=std::min<LONG>(area.right-2*margin,flyout?MulDiv(session->currentSidebarWidth(),scale,96):size);
         const LONG height=std::min<LONG>(area.bottom-area.top-2*margin,flyout?area.bottom-area.top:size);
         ready=width>0&&height>0;
         if(ready){
@@ -277,6 +277,7 @@ HRESULT Tabs::TranslateAccelerator(LPMSG m){
 }
 unsigned long long Tabs::at(POINT p)const{for(auto& x:hit)if(PtInRect(&x.second,p))return x.first;return 0;}
 std::wstring Tabs::hintAt(POINT p)const{
+    if(sidebarEdgeAt(p))return i18n::text(session->language(),L"拖动调整侧栏宽度");
     auto view=session?session->find(at(p)):nullptr;if(view)return view->path.empty()?view->title:view->path;
     int language=session?session->language():0;
     if(PtInRect(&listRect,p))return i18n::text(language,session&&!session->settings.wrapTabs&&hasOverflow?L"文档列表\n在标签栏滚动鼠标滚轮，可查看其他文档标签。":L"文档列表");
@@ -292,13 +293,31 @@ unsigned long long Tabs::edgeAt(POINT p)const{
     for(auto& x:hit){RECT r{x.second.right-grip,x.second.top,x.second.right+grip,x.second.bottom};if(PtInRect(&r,p))return x.first;}
     return 0;
 }
+bool Tabs::sidebarEdgeAt(POINT p)const{
+    if(!hwnd||!session||!tablayout::sideDock(session->settings.position)||
+       (session->sidebarCollapsed&&!sidebarFlyout)||sidebarAnimationStart)return false;
+    RECT bounds{};
+    GetClientRect(hwnd,&bounds);
+    const int grip=MulDiv(sidebarEdgeDip,dpi(hwnd),96);
+    return PtInRect(&bounds,p)&&(session->settings.position==0?p.x>=bounds.right-grip:p.x<bounds.left+grip);
+}
 void Tabs::finishResize(bool cancel){
     auto id=resizing;resizing=0;
+    const bool sidebar=resizingSidebar;resizingSidebar=false;
+    if(sidebar&&session){
+        const int previewWidth=session->sidebarResizeWidth;
+        session->sidebarResizeWidth=0;
+        if(!cancel&&previewWidth&&previewWidth!=session->settings.sidebarWidth){
+            session->settings.sidebarWidth=previewWidth;
+            session->settings.save();
+        }
+        session->requestSidebarLayout();
+    }
     if(cancel&&session){auto v=session->find(id);if(v){if(v->mixedGroup&&session->mixed)session->mixed->setWidth(*session,id,resizeOriginalWidth);else v->manualTabWidth=resizeOriginalWidth;session->redraw();}}
     if(id&&!cancel&&session){auto view=session->find(id);if(view)session->persistView(*view);}
-    if(id&&hwnd&&GetCapture()==hwnd)ReleaseCapture();
-    if(id&&hwnd&&GetFocus()==hwnd&&IsWindow(resizePreviousFocus))SetFocus(resizePreviousFocus);
-    if(id)resizePreviousFocus=nullptr;
+    if((id||sidebar)&&hwnd&&GetCapture()==hwnd)ReleaseCapture();
+    if((id||sidebar)&&hwnd&&GetFocus()==hwnd&&IsWindow(resizePreviousFocus))SetFocus(resizePreviousFocus);
+    if(id||sidebar)resizePreviousFocus=nullptr;
 }
 static void fill(HDC d,RECT r,COLORREF c){HBRUSH b=CreateSolidBrush(c);FillRect(d,&r,b);DeleteObject(b);}
 static COLORREF underlineColor(Host host,bool dark){
@@ -393,6 +412,21 @@ void Tabs::paint(HDC target,RECT rc){
     }
     int panelInset=dark&&blended?0:MulDiv(side?4:8,scale,96),panelRadius=dark&&blended?0:MulDiv(16,scale,96);
     int outerY=dark&&blended?0:MulDiv(1,scale,96);RECT panel{panelInset,outerY,width-panelInset,height-outerY};
+    if(side&&!contrast){
+        const bool atLeft=session->settings.position==0;
+        const int shadowWidth=std::min(width/4,MulDiv(sidebarEdgeDip,scale,96));
+        if(atLeft)panel.right=width-shadowWidth;
+        else panel.left=shadowWidth;
+        const int inset=panelRadius/2;
+        if(shadowWidth>0&&panel.bottom-panel.top>2*inset){
+            using namespace Gdiplus;
+            const Rect shade(atLeft?width-shadowWidth:0,panel.top+inset,shadowWidth,panel.bottom-panel.top-2*inset);
+            const Color edge(dark?80:48,0,0,0),clear(0,0,0,0);
+            LinearGradientBrush gradient(shade,atLeft?edge:clear,atLeft?clear:edge,LinearGradientModeHorizontal);
+            Graphics graphics(d);
+            graphics.FillRectangle(&gradient,shade);
+        }
+    }
     if(!blended&&!grayPanel){
         RECT shadow=panel;shadow.top+=MulDiv(1,scale,96);shadow.bottom+=MulDiv(1,scale,96);
         rounded(d,shadow,panelRadius,dark?RGB(24,24,24):RGB(218,216,214),bg);
@@ -538,12 +572,32 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
         if(msg==WM_LBUTTONUP){auto was=pressed;pressed=0;if(id&&id==was)s->activate(id,hostWindow);return;}
         return;
     }
+    if(msg==WM_LBUTTONDOWN&&sidebarEdgeAt(p)){
+        windowlayout::PhysicalCoordinates coords;
+        RECT bounds{};POINT cursor{};
+        if(!GetWindowRect(hwnd,&bounds)||!GetCursorPos(&cursor))return;
+        resizingSidebar=true;resizeScreenX=cursor.x;
+        resizeStartWidth=MulDiv(bounds.right-bounds.left,96,dpi(hwnd));
+        pressed=0;dragging=false;resizePreviousFocus=GetFocus();
+        SetFocus(hwnd);SetCapture(hwnd);SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));
+        return;
+    }
+    if(msg==WM_MOUSEMOVE&&resizingSidebar){
+        windowlayout::PhysicalCoordinates coords;
+        POINT cursor{};
+        if(GetCursorPos(&cursor)){
+            const int delta=(cursor.x-resizeScreenX)*(s->settings.position==0?1:-1);
+            const int width=tablayout::resized(resizeStartWidth,delta,dpi(hwnd));
+            if(width!=s->currentSidebarWidth()){s->sidebarResizeWidth=width;s->requestSidebarLayout();}
+        }
+        return;
+    }
     if(msg==WM_MOUSEMOVE&&resizing){
         auto v=s->find(resizing);if(v){int width=tablayout::resized(resizeStartWidth,p.x-down.x,dpi(hwnd));if(v->mixedGroup&&s->mixed)s->mixed->setWidth(*s,resizing,width);else v->manualTabWidth=width;s->redraw();}else finishResize(false);
         SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));return;
     }
     if(msg==WM_LBUTTONDOWN){auto edge=edgeAt(p);if(edge){auto v=s->find(edge);if(v){resizing=edge;resizeOriginalWidth=v->manualTabWidth;for(auto& x:hit)if(x.first==edge)resizeStartWidth=std::max(1,MulDiv(x.second.right-x.second.left+MulDiv(3,dpi(hwnd),96),96,dpi(hwnd)));down=p;pressed=0;dragging=false;resizePreviousFocus=GetFocus();if(hwnd)SetFocus(hwnd);SetCapture(hwnd);SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));}return;}}
-    if(msg==WM_LBUTTONUP&&resizing){finishResize(false);if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);return;}
+    if(msg==WM_LBUTTONUP&&(resizing||resizingSidebar)){finishResize(false);if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);return;}
     if(msg==WM_MOUSEMOVE){
         if(hwnd&&!trackingMouse){TRACKMOUSEEVENT event{sizeof(event),TME_LEAVE,hwnd,0};trackingMouse=TrackMouseEvent(&event)!=FALSE;}
         int button=PtInRect(&listRect,p)?2:PtInRect(&addRect,p)?1:PtInRect(&settingsRect,p)?3:0;if(hover!=id||hoverButton!=button){hover=id;hoverButton=button;if(tooltip)SendMessageW(tooltip,TTM_UPDATE,0,0);if(hwnd)InvalidateRect(hwnd,nullptr,FALSE);}
@@ -556,7 +610,7 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
         else if(!was&&PtInRect(&settingsRect,p)){ClientToScreen(display,&p);s->options(display,p);}
         else if(!was&&PtInRect(&listRect,p)){HMENU m=CreatePopupMenu();UINT n=1;std::vector<unsigned long long> ids;for(auto& v:s->tabViews(hostWindow)){AppendMenuW(m,MF_STRING|(v->id==s->displayedTabId(hostWindow)?MF_CHECKED:0),n++,(v->title+(v->saved?L"":L" *")).c_str());ids.push_back(v->id);}ClientToScreen(display,&p);UINT choice=TrackPopupMenu(m,TPM_RETURNCMD|TPM_NONOTIFY,p.x,p.y,0,display,nullptr);DestroyMenu(m);if(choice&&choice<=ids.size())s->activate(ids[choice-1],hostWindow);}if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);return;}
     if(msg==WM_MBUTTONUP&&id){s->close(id);return;}
-    if(msg==WM_LBUTTONDBLCLK){if(edgeAt(p))return;if(id&&s->settings.doubleClose)s->close(id);else if(!id&&!PtInRect(&addRect,p)&&!PtInRect(&listRect,p)&&!PtInRect(&settingsRect,p))s->create(false,hostWindow);return;}
+    if(msg==WM_LBUTTONDBLCLK){if(edgeAt(p)||sidebarEdgeAt(p))return;if(id&&s->settings.doubleClose)s->close(id);else if(!id&&!PtInRect(&addRect,p)&&!PtInRect(&listRect,p)&&!PtInRect(&settingsRect,p))s->create(false,hostWindow);return;}
     if(msg==WM_RBUTTONUP){ClientToScreen(display,&p);if(id)s->menu(display,id,p);else s->options(display,p);}
 }
 LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
@@ -586,7 +640,7 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(m==WM_MOUSEMOVE||m==WM_MOUSELEAVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_MBUTTONUP||m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){self->click(m,a,b);return 0;}
         if(m==WM_SHOWWINDOW&&!a&&w==self->hwnd)self->click(WM_MOUSELEAVE,0,0);
         if(m==WM_KEYDOWN){MSG msg{w,m,a,b};if(self->TranslateAccelerator(&msg)==S_OK)return 0;}
-        if(m==WM_SETCURSOR&&LOWORD(b)==HTCLIENT){POINT p{};GetCursorPos(&p);ScreenToClient(w,&p);if(self->resizing||self->edgeAt(p)){SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));return TRUE;}}
+        if(m==WM_SETCURSOR&&LOWORD(b)==HTCLIENT){POINT p{};GetCursorPos(&p);ScreenToClient(w,&p);if(self->resizing||self->resizingSidebar||self->edgeAt(p)||self->sidebarEdgeAt(p)){SetCursor(LoadCursorW(nullptr,IDC_SIZEWE));return TRUE;}}
         if(m==WM_CAPTURECHANGED){self->finishResize(true);self->pressed=0;self->dragging=false;}
         if(m==WM_CANCELMODE){self->finishResize(true);self->pressed=0;self->dragging=false;if(GetCapture()==w)ReleaseCapture();return 0;}
         if(m==WM_NOTIFY&&((NMHDR*)b)->code==TTN_GETDISPINFOW){auto info=(NMTTDISPINFOW*)b;POINT p;GetCursorPos(&p);ScreenToClient(w,&p);self->hint=self->hintAt(p);info->lpszText=self->hint.data();return 0;}

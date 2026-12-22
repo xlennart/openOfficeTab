@@ -27,6 +27,8 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     POINT down{};
     bool dragging=false,pressedClose=false;
     unsigned long long resizing=0;
+    bool resizingSidebar=false;
+    LONG resizeScreenX=0;
     int resizeStartWidth=0,resizeOriginalWidth=0;
     HWND resizePreviousFocus=nullptr;
     int offset=0;
@@ -41,6 +43,7 @@ public:
     void destroy();void paint(HDC dc,RECT rc);void click(UINT msg,WPARAM wp,LPARAM lp);
     unsigned long long at(POINT p)const;
     unsigned long long edgeAt(POINT p)const;
+    bool sidebarEdgeAt(POINT p)const;
     bool closeAt(POINT p)const;
     std::wstring hintAt(POINT p)const;
     void finishResize(bool cancel);

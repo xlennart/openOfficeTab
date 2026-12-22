@@ -31,6 +31,10 @@ namespace OpenOfficeTab.Desktop {
     try{held=mutex.WaitOne(3000);}catch(AbandonedMutexException){held=true;}if(!held)throw new IOException("Settings busy.");
     var data=Read();Dictionary<string,string> native;if(data.TryGetValue("openOfficetab",out native)&&Number(native,"schemaVersion",1)!=1)throw new InvalidDataException("Unsupported settings schema.");
     if(!data.ContainsKey(section))data[section]=new Dictionary<string,string>(StringComparer.Ordinal);
+    if(section=="openOfficetab"&&changes.ContainsKey("tabWidth")&&!changes.ContainsKey("sidebarWidth")&&!data[section].ContainsKey("sidebarWidth")){
+     int previous=Number(data[section],"tabWidth",120);
+     data[section]["sidebarWidth"]=(previous>=80&&previous<=360?previous:120).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
     foreach(var item in changes){if(item.Key.IndexOfAny(new[]{'\r','\n','='})>=0||item.Value.IndexOfAny(new[]{'\r','\n'})>=0)throw new InvalidDataException("Invalid settings value.");data[section][item.Key]=item.Value;}
     if(section=="openOfficetab")data[section]["schemaVersion"]="1";
     var text=new StringBuilder();foreach(var group in data){text.Append('[').Append(group.Key).Append("]\r\n");foreach(var item in group.Value)text.Append(item.Key).Append('=').Append(item.Value).Append("\r\n");}

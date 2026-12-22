@@ -38,7 +38,7 @@ struct Settings {
     int themeMode=0,frameCloseAction=0,language=0; // Windows / Chinese / English / French
     int shortcutNext=0,shortcutPrevious=0,shortcutToggle=0,shortcutSidebar=0; // Encoded chords; 0 is disabled.
     int position=1; // msoCTPDockPositionTop
-    int tabWidth=120,widthMode=2; // DIP; fixed, title, shrink
+    int tabWidth=120,sidebarWidth=120,widthMode=2; // DIP; fixed, title, shrink
     bool wrapTabs=true;
     int maxTabRows=4; // Automatic wrapping is bounded to preserve the document area.
     int accentPosition=1,barStyle=1; // 0 bottom / 1 top / 2 none; 0 panel / 1 blended
@@ -68,6 +68,8 @@ public:
     bool sidebarCollapsed=false;
     HWND sidebarRevealRoot=nullptr,sidebarHoverRoot=nullptr;
     ULONGLONG sidebarHoverSince=0;
+    int sidebarResizeWidth=0;
+    bool sidebarLayoutPending=false;
     std::unique_ptr<mixedoffice::Client> mixed;
     unsigned long long nextId=1,activeId=0,groupActiveId=0;
     unsigned nextGroupId=2,newDocumentGroup=1;
@@ -145,6 +147,8 @@ public:
     void sortTabsByName(unsigned long long id,HWND owner=nullptr);
     void toggleGroup();void restore();void toggleVisible();void toggleSidebar();void changed();
     void updateSidebarHover();
+    int currentSidebarWidth()const{return sidebarResizeWidth?sidebarResizeWidth:settings.sidebarWidth;}
+    void requestSidebarLayout();
     void align(const std::shared_ptr<View>& target,const std::shared_ptr<View>& source);
     void updateTaskbar();void restoreView(View&);
     void syncWindowObservers();void detachWindowObservers();void rootLayoutChanged(HWND root);

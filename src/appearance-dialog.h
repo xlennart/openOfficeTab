@@ -53,15 +53,15 @@ struct Dialog {
         theme.place(dialog, IDCANCEL, 256, 278, 92, 34);
         theme.place(dialog, IDOK, 360, 278, 96, 34);
     }
-    void focusEdit(HWND dialog) const {
-        theme.center(dialog, width, height);
+    void focusEdit(HWND dialog,int dialogHeight=height) const {
+        theme.center(dialog, width, dialogHeight);
         theme.caption(dialog);
         SendMessageW(dialog, DM_SETDEFID, IDOK, 0);
         SetFocus(GetDlgItem(dialog, editId));
         SendDlgItemMessageW(dialog, editId, EM_SETSEL, 0, -1);
     }
-    void paint(HWND dialog, HDC dc, const RECT& fieldBounds) const {
-        theme.paintSurface(dialog, dc, footerTop);
+    void paint(HWND dialog, HDC dc, const RECT& fieldBounds,int footer=footerTop) const {
+        theme.paintSurface(dialog, dc, footer);
         bool focused = GetFocus() == GetDlgItem(dialog, editId);
         dialogui::rounded(dc, fieldBounds, theme.field, focused ? theme.accent : theme.border,
             theme.px(12), theme.px(focused ? 2 : 1));
@@ -99,6 +99,7 @@ struct WidthChoice {
     int width, mode;
     Dialog ui;
     bool wrap = true;
+    bool sidebar = false;
 };
 
 struct ColorChoice {
@@ -112,11 +113,17 @@ inline void resize(HWND dialog, const RECT& bounds) {
         bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-inline void widthLayout(HWND dialog, Dialog& ui) {
+inline void widthLayout(HWND dialog, Dialog& ui,bool sidebar=false) {
     ui.layout(dialog);
     auto& theme = ui.theme;
     theme.place(dialog, widthLabelId, 24, 86, 432, 22);
     theme.place(dialog, editId, 38, 121, 404, 24);
+    if(sidebar){
+        theme.place(dialog, IDCANCEL, 256, 181, 92, 34);
+        theme.place(dialog, IDOK, 360, 181, 96, 34);
+        InvalidateRect(dialog,nullptr,TRUE);
+        return;
+    }
     theme.place(dialog, modeLabelId, 24, 162, 432, 22);
     SendDlgItemMessageW(dialog, modeId, CB_SETITEMHEIGHT, (WPARAM)-1, theme.px(36));
     SendDlgItemMessageW(dialog, modeId, CB_SETITEMHEIGHT, 0, theme.px(28));
@@ -192,11 +199,17 @@ inline INT_PTR CALLBACK widthProc(HWND dialog, UINT message, WPARAM wp, LPARAM l
         choice = (WidthChoice*)lp;
         SetWindowLongPtrW(dialog, DWLP_USER, lp);
         auto& ui = choice->ui;
-        ui.heading(dialog, L"标签宽度");
+        ui.heading(dialog, choice->sidebar?L"侧栏宽度":L"标签宽度");
         ui.control(dialog, L"STATIC", ui.tr(L"默认宽度（80–360）"), SS_NOPREFIX, widthLabelId);
         HWND edit = ui.control(dialog, L"EDIT", std::to_wstring(choice->width).c_str(),
             WS_TABSTOP | ES_NUMBER | ES_AUTOHSCROLL, editId);
         SetWindowSubclass(edit, dialogui::controlProc, 1, 0);
+        if(choice->sidebar){
+            ui.footer(dialog);
+            widthLayout(dialog,ui,true);
+            ui.focusEdit(dialog,230);
+            return FALSE;
+        }
         ui.control(dialog, L"STATIC", ui.tr(L"宽度模式"), SS_NOPREFIX, modeLabelId);
         HWND combo = ui.control(dialog, L"COMBOBOX", L"", WS_TABSTOP | CBS_DROPDOWNLIST |
             CBS_OWNERDRAWFIXED | CBS_HASSTRINGS, modeId);
@@ -227,7 +240,7 @@ inline INT_PTR CALLBACK widthProc(HWND dialog, UINT message, WPARAM wp, LPARAM l
         PAINTSTRUCT paint{};
         HDC dc = message == WM_PAINT ? BeginPaint(dialog, &paint) : (HDC)wp;
         auto& theme = ui.theme;
-        ui.paint(dialog, dc, theme.rect(24, 111, 432, 44));
+        ui.paint(dialog, dc, theme.rect(24, 111, 432, 44),choice->sidebar?167:footerTop);
         dialogui::rounded(dc, theme.rect(34, 42, 20, 12), theme.footer, theme.accent, theme.px(4));
         for (int x : {39, 44, 49}) dialogui::fill(dc, theme.rect(x, 43, 1, 5), theme.accent);
         if (message == WM_PAINT) EndPaint(dialog, &paint);
@@ -235,20 +248,20 @@ inline INT_PTR CALLBACK widthProc(HWND dialog, UINT message, WPARAM wp, LPARAM l
     }
     if (message == WM_DPICHANGED) {
         resize(dialog, *(RECT*)lp);
-        widthLayout(dialog, ui);
+        widthLayout(dialog,ui,choice->sidebar);
         return TRUE;
     }
     if (message == WM_COMMAND && LOWORD(wp) == IDOK) {
         BOOL valid = FALSE;
         int value = (int)GetDlgItemInt(dialog, editId, &valid, FALSE);
-        int mode = (int)SendDlgItemMessageW(dialog, modeId, CB_GETCURSEL, 0, 0);
+        int mode = choice->sidebar?choice->mode:(int)SendDlgItemMessageW(dialog, modeId, CB_GETCURSEL, 0, 0);
         if (!valid || !tablayout::validWidth(value, mode)) {
-            MessageBoxW(dialog, ui.tr(L"请输入 80 到 360 之间的整数。"), ui.tr(L"标签宽度"), MB_OK | MB_ICONINFORMATION);
+            MessageBoxW(dialog, ui.tr(L"请输入 80 到 360 之间的整数。"), ui.tr(choice->sidebar?L"侧栏宽度":L"标签宽度"), MB_OK | MB_ICONINFORMATION);
             return TRUE;
         }
         choice->width = value;
         choice->mode = mode;
-        choice->wrap = SendDlgItemMessageW(dialog, wrapId, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        if(!choice->sidebar)choice->wrap = SendDlgItemMessageW(dialog, wrapId, BM_GETCHECK, 0, 0) == BST_CHECKED;
         EndDialog(dialog, IDOK);
         return TRUE;
     }

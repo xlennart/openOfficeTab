@@ -101,13 +101,15 @@ void Session::renameDialog(HWND owner,unsigned long long id){
 }
 void Session::widthDialog(HWND owner){
     auto keep = shared_from_this();
-    appearanceui::WidthChoice choice{settings.tabWidth, settings.widthMode, {language(), host, darkMode()}};
+    const bool sidebar=tablayout::sideDock(settings.position);
+    appearanceui::WidthChoice choice{sidebar?settings.sidebarWidth:settings.tabWidth, settings.widthMode, {language(), host, darkMode()}};
+    choice.sidebar=sidebar;
     choice.wrap = settings.wrapTabs;
     int initialWidth=choice.width,initialMode=choice.mode;bool initialWrap=choice.wrap;
     appearanceui::Template data;
     if (DialogBoxIndirectParamW(module, &data.dialog, owner, appearanceui::widthProc, (LPARAM)&choice) == IDOK) {
         settings.synchronize();
-        if(choice.width!=initialWidth)settings.tabWidth=choice.width;
+        if(choice.width!=initialWidth)(sidebar?settings.sidebarWidth:settings.tabWidth)=choice.width;
         if(choice.mode!=initialMode)settings.widthMode=choice.mode;
         if(choice.wrap!=initialWrap)settings.wrapTabs=choice.wrap;
         changed();

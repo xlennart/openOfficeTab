@@ -54,6 +54,7 @@
     <div class="o-inline-switches"><label class="o-toggle"><input type="checkbox" id="oot-visible">显示标签栏</label><label class="o-toggle"><input type="checkbox" id="oot-group">单任务栏模式</label><label class="o-toggle"><input type="checkbox" id="oot-auto-hide">单标签时自动隐藏</label><label class="o-toggle"><input type="checkbox" id="oot-double-close">双击标签关闭文档</label><label class="o-toggle"><input type="checkbox" id="oot-bold-active">加粗当前标签标题</label><label class="o-toggle"><input type="checkbox" id="oot-accent-hover">悬停时突出强调线</label><label class="o-toggle"><input type="checkbox" id="oot-sidebar-edge">在窗口边缘唤出已收起的侧栏</label></div>
     <div class="o-settings-grid">
      <div><label class="o-control-label" for="oot-position">标签栏位置</label><select class="o-field" id="oot-position"><option value="1">文档上方</option><option value="3">文档下方</option><option value="0">标签置于左侧</option><option value="2">标签置于右侧</option></select></div>
+     <div><div class="o-control-head"><label for="oot-sidebar-width">侧栏宽度</label><output class="o-number" id="oot-sidebar-width-value">120 DIP</output></div><input class="o-range" id="oot-sidebar-width" type="range" min="80" max="360" step="1" value="120"></div>
      <div><label class="o-control-label" for="oot-frame-close">关闭同应用组的窗口时</label><select class="o-field" id="oot-frame-close"><option value="0">每次询问</option><option value="1">只关闭当前文档</option><option value="2">关闭本组全部文档</option></select></div>
      <div><label class="o-control-label" for="oot-accent-position">强调线位置</label><select class="o-field" id="oot-accent-position"><option value="1">强调线：顶部</option><option value="0">强调线：底部</option><option value="2">强调线：无</option></select></div>
      <div><label class="o-control-label" for="oot-bar-color">标签栏颜色</label><div class="o-shortcut-field"><input class="o-field" type="color" id="oot-bar-color" value="#f0f0f0"><button class="o-btn" id="oot-reset-bar-color" type="button">恢复默认颜色</button></div></div>
@@ -111,7 +112,6 @@
         <label>标签栏位置<select data-guide-setting="position"><option value="1">文档上方</option><option value="3">文档下方</option><option value="0">标签置于左侧</option><option value="2">标签置于右侧</option></select></label>
         <label>标签过多时<select data-guide-setting="wrapTabs"><option value="1">自动多行</option><option value="0">单行滚动</option></select></label>
 <label>最多显示行数<select data-guide-setting="maxTabRows"><option value="2">2 行</option><option value="3">3 行</option><option value="4">4 行（推荐）</option><option value="5">5 行</option><option value="6">6 行</option></select></label>
-        <p class="o-small">标签栏位置会在下次打开 Office 时应用。</p>
        </div>
        <div data-guide-step="2" hidden>
         <label class="o-checkbox"><input type="checkbox" data-guide-setting="autoHide">单标签时自动隐藏</label>
