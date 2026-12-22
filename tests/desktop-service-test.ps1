@@ -103,6 +103,11 @@ foreach($json in @('{"changes":{"shortcutToggle":9}}','{"changes":{"shortcutNext
 }
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('更新清单签名无效。','en',-1) -match '^The update manifest signature is invalid') 'Localized signed update failure'
 Assert ([OpenOfficeTab.Desktop.Api]::LocalizedError('private-file-path','en',-1) -eq 'The operation could not be completed. Retry or export diagnostics and logs. (0xFFFFFFFF)') 'Unknown backend error is localized without exposing private paths'
+$sidebar=Invoke-OotDesktopAction appearance ('{"changes":{"shortcutSidebar":834}}'|ConvertFrom-Json)
+Assert ($sidebar.appearance.shortcutSidebar -eq 834 -and $sidebar.appearance.shortcutNext -eq 265) 'Setting the sidebar shortcut keeps the original three shortcuts'
+$duplicateSidebar=$false
+try{[void](Invoke-OotDesktopAction appearance ('{"changes":{"shortcutSidebar":265}}'|ConvertFrom-Json))}catch{$duplicateSidebar=$true}
+Assert $duplicateSidebar 'The sidebar shortcut cannot conflict with another tab command'
 $initialRoot=$script:DataRoot
 [void](Invoke-OotDesktopAction language ([pscustomobject]@{mode=2}))
 [void](Invoke-OotDesktopAction appearance ('{"changes":{"accentPosition":2,"barColor":"#DDEEFF","customBarColor":true,"position":0}}'|ConvertFrom-Json))
@@ -115,6 +120,7 @@ try{
     $imported=Invoke-OotDesktopAction import-settings ([pscustomobject]@{profile=($profile|ConvertFrom-Json)})
     Assert ($imported.language.mode -eq 2 -and $imported.language.locale -eq 'en' -and $imported.appearance.tabWidth -eq 184 -and $imported.appearance.shortcutNext -eq 265 -and $imported.appearance.position -eq 0) 'Language, appearance, side docking and shortcut preferences migrate together'
     Assert ($imported.preferences.updateChannel -eq 'stable' -and -not $imported.preferences.autoCheck) 'Import keeps the target update preferences'
+    Assert ($imported.appearance.shortcutSidebar -eq 834) 'The sidebar shortcut migrates to another profile'
     Assert ((Invoke-OotDesktopAction export-settings @{} | ConvertTo-Json -Depth 5) -eq $profile) 'Portable preferences round trip, including the custom color and underline position'
     $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
     foreach($invalid in @(

@@ -30,7 +30,7 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     unsigned long long lastSelected=0;
     diagnostic::Gate paintDiagnosticGate;
     unsigned long long diagnosticSelected=0,diagnosticGroup=0,diagnosticHover=0;
-    HWND tooltip=nullptr;
+    HWND tooltip=nullptr,sidebarButton=nullptr;
     std::wstring hint;
     ULONG_PTR graphicsToken=0;
 public:
@@ -55,6 +55,9 @@ public:
     bool STDMETHODCALLTYPE Mount(HWND)override;
     void STDMETHODCALLTYPE Unmount()override;
     void layout();
+    void layoutSidebarButton();
+    void drawSidebarButton(const DRAWITEMSTRUCT& item)const;
+    static LRESULT CALLBACK sidebarButtonProc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
     void layoutSeam();static LRESULT CALLBACK seamProc(HWND,UINT,WPARAM,LPARAM);
     HWND STDMETHODCALLTYPE SeamWindow()override{return seamWindow;}
     // IOleObject

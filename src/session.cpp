@@ -314,6 +314,7 @@ bool Session::refresh(){
 void Session::syncPanes(){
     if(!factory||stopped)return;
     const bool side=tablayout::sideDock(settings.position);
+    const int sidebarWidth=sidebarCollapsed?tablayout::collapsedSidebarWidth:settings.tabWidth;
     const wchar_t* extent=side?L"Width":L"Height";
     for(auto it=panes.begin();it!=panes.end();){
         const bool hasView=static_cast<bool>(find(it->viewId));
@@ -344,7 +345,7 @@ void Session::syncPanes(){
                 p.control->Bind(this,v->hwnd);put(p.office.get(),L"DockPosition",Var((long)settings.position));
                 p.dockPosition=settings.position;
                 put(p.office.get(),L"DockPositionRestrict",Var(1L));
-                p.requestedExtent=MulDiv(side?settings.tabWidth:tablayout::rowHeight,dpi(v->hwnd),96);
+                p.requestedExtent=MulDiv(side?sidebarWidth:tablayout::rowHeight,dpi(v->hwnd),96);
                 put(p.office.get(),extent,Var(p.requestedExtent));
                 panes.push_back(std::move(p));log(L"pane.created");it=panes.end()-1;
             }catch(const ComError& e){log(L"pane.create.failed",e.hr);continue;}
@@ -374,7 +375,7 @@ void Session::syncPanes(){
                 // Its transient width must not shrink the requested tab height.
                 RECT bounds{};
                 {windowlayout::PhysicalCoordinates physical;GetClientRect(v->hwnd,&bounds);}
-                long desired=MulDiv(side?settings.tabWidth:tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
+                long desired=MulDiv(side?sidebarWidth:tablayout::rowHeight*tabRows(v->hwnd,bounds.right-bounds.left),dpi(v->hwnd),96);
                 // Respect an Office minimum instead of repeatedly fighting it.
                 if(it->requestedExtent!=desired){put(it->office.get(),extent,Var(desired));it->requestedExtent=desired;}
             }
@@ -385,6 +386,12 @@ void Session::syncPanes(){
     }
 }
 void Session::redraw(){for(auto& p:panes)if(p.control){HWND h=p.control->NativeWindow();if(h)InvalidateRect(h,nullptr,FALSE);}}
+void Session::toggleSidebar(){
+    if(stopped||!tablayout::sideDock(settings.position))return;
+    sidebarCollapsed=!sidebarCollapsed;
+    syncPanes();
+    redraw();
+}
 void Session::report(const ComError& e){lastError=e.hr;lastOperation=L"command.failed."+e.where;log((L"command.rejected."+e.where).c_str(),e.hr);if(FAILED(e.detail))log(L"command.officeException",e.detail);defer();}
 void Session::align(const std::shared_ptr<View>& target,const std::shared_ptr<View>& source){
     if(!target||!source||target->independent||source->independent||target->groupId!=source->groupId||source->hwnd==target->hwnd||!valid(source->hwnd)||!valid(target->hwnd))return;
@@ -400,7 +407,8 @@ bool Session::excelEditing()const{
 }
 bool Session::queueTabShortcut(HWND root,int shortcut,bool repeated){
     if(stopped||executing||refreshing||frameDialogActive||windowFrameBusy()||!timer)return false;
-    if(!shortcut||(shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious&&shortcut!=settings.shortcutToggle))return false;
+    const bool sidebar=shortcut&&shortcut==settings.shortcutSidebar&&tablayout::sideDock(settings.position)&&showTabs(root);
+    if(!shortcut||(!sidebar&&shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious&&shortcut!=settings.shortcutToggle))return false;
     if(GetForegroundWindow()!=root||!IsWindowEnabled(root))return false;
     if(std::none_of(views.begin(),views.end(),[root](const auto& view){return !view->independent&&view->hwnd==root;}))return false;
     if(host==Host::Excel&&excelinput::mode(root)!=0)return false;
@@ -413,6 +421,7 @@ void Session::processTabShortcut(HWND root,int shortcut){
     auto selected=displayedTabId(root);
     if(!selected)return;
     if(shortcut==settings.shortcutToggle){toggleVisible();return;}
+    if(shortcut==settings.shortcutSidebar&&showTabs(root)){toggleSidebar();return;}
     if(!showTabs(root)||(shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious))return;
     auto tabs=tabViews(root);
     if(tabs.size()<2)return;

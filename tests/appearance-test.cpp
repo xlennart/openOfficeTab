@@ -179,8 +179,12 @@ int main(){
         session->settings.position=side;
         session->activeId=1;session->groupActives[1]=1;
         bounds={0,0,160,192};paint();
-        assert(tabs->at(POINT{52,24})==1&&tabs->at(POINT{52,56})==2);
-        assert(tabs->at(POINT{52,174})==0&&tabs->edgeAt(POINT{148,24})==0);
+        assert(tabs->at(POINT{52,24})==0&&tabs->at(POINT{52,56})==1&&tabs->at(POINT{52,88})==2);
+        assert(tabs->at(POINT{52,174})==0&&tabs->edgeAt(POINT{148,56})==0);
+        session->toggleSidebar();paint();
+        assert(session->sidebarCollapsed&&tabs->at(POINT{52,56})==0);
+        session->toggleSidebar();paint();
+        assert(!session->sidebarCollapsed&&tabs->at(POINT{52,56})==1);
         session->activeId=30;session->groupActives[1]=30;
         paint();
         assert(tabs->at(POINT{52,120})==30); // Activation scrolls the selected tab into view.
