@@ -56,6 +56,7 @@ constexpr UINT NATIVE_CLOSE=WM_APP+111;
 constexpr UINT FRAME_CLOSE=WM_APP+112;
 constexpr UINT NEW_DOCUMENT=WM_APP+113;
 constexpr UINT TAB_SHORTCUT=WM_APP+114;
+constexpr UINT SIDEBAR_LAYOUT=WM_APP+115;
 constexpr UINT_PTR SIDEBAR_HOVER_TIMER=7;
 LRESULT CALLBACK sessionProc(HWND w,UINT m,WPARAM a,LPARAM b){
     auto s=(Session*)GetWindowLongPtrW(w,GWLP_USERDATA);
@@ -72,6 +73,12 @@ LRESULT CALLBACK sessionProc(HWND w,UINT m,WPARAM a,LPARAM b){
     if(s&&m==WM_TIMER&&a==SIDEBAR_HOVER_TIMER){
         try{auto keep=s->shared_from_this();s->updateSidebarHover();}
         catch(...){log(L"session.sidebarHover.exception",E_FAIL);}
+        return 0;
+    }
+    if(s&&m==SIDEBAR_LAYOUT){
+        auto keep=s->shared_from_this();
+        if(s->refreshing||s->executing||s->windowFrameBusy())s->defer();
+        else try{s->syncPanes();s->redraw();}catch(...){s->defer();}
         return 0;
     }
     if(s&&(m==NEW_DOCUMENT||(m==WM_TIMER&&a==5))){try{auto keep=s->shared_from_this();s->processCreate();}catch(...){log(L"session.create.exception",E_FAIL);}return 0;}
@@ -323,7 +330,7 @@ void Session::syncPanes(){
     const bool side=tablayout::sideDock(settings.position);
     const bool collapsed=side&&sidebarCollapsed,autoReveal=collapsed&&settings.sidebarEdgeReveal;
     if(timer){
-        if(autoReveal)SetTimer(timer,SIDEBAR_HOVER_TIMER,60,nullptr);
+        if(autoReveal)SetTimer(timer,SIDEBAR_HOVER_TIMER,32,nullptr);
         else{KillTimer(timer,SIDEBAR_HOVER_TIMER);sidebarRevealRoot=sidebarHoverRoot=nullptr;sidebarHoverSince=0;}
     }
     const wchar_t* extent=side?L"Width":L"Height";
@@ -374,11 +381,10 @@ void Session::syncPanes(){
                 if(valid(root)){v->hwnd=root;GetWindowPlacement(root,&v->original);it->control->Bind(this,root);}
             }
             if(collapsed){
+                it->sidebarOpening=false;
                 const bool flyout=autoReveal&&sidebarRevealRoot==v->hwnd;
-                const bool ready=show&&(!autoReveal||flyout)&&it->control->MountSidebarOverlay(flyout);
-                const HWND display=it->control->NativeWindow();
-                if(display&&display!=it->control->OleWindow()&&((GetWindowLongPtrW(display,GWL_STYLE)&WS_VISIBLE)!=0)!=ready)
-                    diagnostic::show(display,ready?SW_SHOWNOACTIVATE:SW_HIDE);
+                if(!show||(autoReveal&&!flyout)||!it->control->MountSidebarOverlay(flyout,flyout))
+                    it->control->HideSidebarOverlay(show&&autoReveal&&!flyout);
                 continue;
             }
             // Height includes Office's title chrome, and is in pixels. Measure the actual
@@ -390,6 +396,7 @@ void Session::syncPanes(){
             // Retry briefly during initialization; do not wait for the idle timer.
             if(show&&!it->chrome&&it->initAttempts<50){it->initAttempts++;SetTimer(timer,2,20,nullptr);}
             else if(it->chrome)it->initAttempts=0;
+            if(!show||it->chrome||it->initAttempts>=50)it->sidebarOpening=false;
             if(show&&control){
                 // OLE may be parked in a 50x50 host during Office activation.
                 // Its transient width must not shrink the requested tab height.
@@ -400,7 +407,7 @@ void Session::syncPanes(){
                 if(it->requestedExtent!=desired){put(it->office.get(),extent,Var(desired));it->requestedExtent=desired;}
             }
             if(it->chrome)it->chrome->layout();
-            HWND display=it->control->NativeWindow();bool displayReady=show&&(display==it->control->OleWindow()||(it->chrome&&it->chrome->mounted()));
+            HWND display=it->control->NativeWindow();bool displayReady=show&&(display==it->control->OleWindow()||it->sidebarOpening||(it->chrome&&it->chrome->mounted()));
             if(display&&((GetWindowLongPtrW(display,GWL_STYLE)&WS_VISIBLE)!=0)!=displayReady)diagnostic::show(display,displayReady?SW_SHOWNOACTIVATE:SW_HIDE);
         }catch(...){}
     }
@@ -410,7 +417,22 @@ void Session::toggleSidebar(){
     if(stopped||!tablayout::sideDock(settings.position))return;
     sidebarCollapsed=!sidebarCollapsed;
     sidebarRevealRoot=sidebarHoverRoot=nullptr;sidebarHoverSince=0;
-    defer();
+    if(!sidebarCollapsed){
+        const auto foreground=GetForegroundWindow();
+        for(auto& pane:panes)if(pane.control){
+            const auto view=find(pane.viewId);
+            if(view&&view->hwnd==foreground&&showTabs(foreground)){
+                // Paint the sidebar in place while Office restores the reserved column.
+                pane.sidebarOpening=pane.control->MountSidebarOverlay(true,false);
+                if(pane.sidebarOpening){
+                    pane.initAttempts=0;
+                    RedrawWindow(pane.control->NativeWindow(),nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW|RDW_ALLCHILDREN);
+                }
+                break;
+            }
+        }
+    }
+    if(!timer||!PostMessageW(timer,SIDEBAR_LAYOUT,0,0))defer();
 }
 void Session::updateSidebarHover(){
     if(stopped||refreshing||executing||frameDialogActive||windowFrameBusy()||
@@ -424,12 +446,17 @@ void Session::updateSidebarHover(){
         GetGUIThreadInfo(GetCurrentThreadId(),&input);
         const bool interacting=input.hwndCapture||(input.flags&(GUI_INMENUMODE|GUI_INMOVESIZE|GUI_POPUPMENUMODE));
         const bool ownWindow=GetAncestor(WindowFromPoint(mouse),GA_ROOT)==foreground;
-        RECT area{};
-        if(windowlayout::sidebarWorkArea(foreground,MulDiv(96,dpi(foreground),96),area)){
-            MapWindowPoints(foreground,nullptr,(POINT*)&area,2);
-            const int edge=MulDiv(6,dpi(foreground),96);
-            const bool atEdge=PtInRect(&area,mouse)&&(settings.position==0?mouse.x<area.left+edge:mouse.x>=area.right-edge);
-            if(ownWindow&&atEdge&&!interacting&&!(GetAsyncKeyState(VK_LBUTTON)&0x8000)&&!excelEditing())wanted=foreground;
+        if(ownWindow&&!interacting&&!(GetAsyncKeyState(VK_LBUTTON)&0x8000)){
+            RECT bounds{};
+            if(GetClientRect(foreground,&bounds)){
+                MapWindowPoints(foreground,nullptr,(POINT*)&bounds,2);
+                const int scale=dpi(foreground),edge=MulDiv(6,scale,96);
+                const bool atEdge=PtInRect(&bounds,mouse)&&(settings.position==0?mouse.x<bounds.left+edge:mouse.x>=bounds.right-edge);
+                if(atEdge&&windowlayout::sidebarWorkArea(foreground,MulDiv(96,scale,96),bounds)){
+                    MapWindowPoints(foreground,nullptr,(POINT*)&bounds,2);
+                    if(PtInRect(&bounds,mouse)&&!excelEditing())wanted=foreground;
+                }
+            }
         }
         if(sidebarRevealRoot==foreground){
             for(const auto& pane:panes)if(pane.control){
@@ -443,9 +470,15 @@ void Session::updateSidebarHover(){
     if(wanted==sidebarRevealRoot){sidebarHoverRoot=wanted;sidebarHoverSince=0;return;}
     const auto now=GetTickCount64();
     if(wanted!=sidebarHoverRoot||!sidebarHoverSince){sidebarHoverRoot=wanted;sidebarHoverSince=now;}
-    if((sidebarRevealRoot&&sidebarRevealRoot!=foreground)||now-sidebarHoverSince>=(wanted?160:280)){
+    if((sidebarRevealRoot&&sidebarRevealRoot!=foreground)||now-sidebarHoverSince>=(wanted?95:170)){
+        const auto previous=sidebarRevealRoot;
         sidebarRevealRoot=wanted;sidebarHoverSince=0;
-        syncPanes();redraw();
+        for(auto& pane:panes)if(pane.control){
+            const auto view=find(pane.viewId);
+            if(!view)continue;
+            if(view->hwnd==previous)pane.control->HideSidebarOverlay(previous==foreground);
+            if(view->hwnd==wanted&&!pane.control->MountSidebarOverlay(true,true))sidebarRevealRoot=nullptr;
+        }
     }
 }
 void Session::report(const ComError& e){lastError=e.hr;lastOperation=L"command.failed."+e.where;log((L"command.rejected."+e.where).c_str(),e.hr);if(FAILED(e.detail))log(L"command.officeException",e.detail);defer();}

@@ -33,7 +33,7 @@ export function bindGuide(panel, applyAppearance, exit) {
     preview.dataset.style = draft.barStyle === 1 ? 'open' : 'panel';
     preview.dataset.grayPanel = String(draft.grayPanel);
     preview.dataset.officeGray = String(draft.themeMode===0&&Boolean(systemThemes.officeDarkGray));
-    preview.dataset.position = draft.position === 3 ? 'bottom' : 'top';
+    preview.dataset.position = ['left','top','right','bottom'][draft.position] || 'top';
     preview.dataset.wrap = String(draft.wrapTabs);
     preview.style.setProperty('--p-rows',draft.maxTabRows);
     preview.dataset.app = sample.app;

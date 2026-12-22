@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet('state','mixed-group','language','appearance','export-settings','import-settings','hosts','install','repair','diagnostics','preferences','check-update','probe-routes','download-update','apply-update','background-update','uninstall','finish-uninstall')][string]$Action='state',
+    [ValidateSet('state','mixed-group','language','appearance','document-settings','export-settings','import-settings','hosts','install','repair','diagnostics','preferences','check-update','probe-routes','download-update','apply-update','background-update','uninstall','finish-uninstall')][string]$Action='state',
     [switch]$Library,[string]$TestRoot,[int]$WaitForProcess,[string]$ParentStartTicks,[switch]$RemoveSettings,[string]$ResultFile,
     [ValidateSet('auto','zh-CN','en','fr-FR','ru-RU','de-DE','ja-JP','ko-KR','es-ES','zh-TW','pt-BR')][string]$Language='auto'
 )
@@ -33,7 +33,7 @@ function ConvertTo-OotShortcut([int]$Value) {
     if($key -in (0x41..0x5a) -or $key -in (0x30..0x39) -or $key -in (0x70..0x7b) -or $key -in (0x21..0x28) -or $key -eq 0x09){return $Value}
     return 0
 }
-function Get-OotState([switch]$IncludePortableAppearance) {
+function Get-OotState {
     $data=[OpenOfficeTab.Desktop.Api]::Read($script:DataRoot) | ConvertFrom-Json
     $native=$data.openOfficetab
     function Number($key,$fallback){$parsed=0;if([int]::TryParse([string]$native.$key,[ref]$parsed)){return $parsed};return $fallback}
@@ -59,9 +59,12 @@ function Get-OotState([switch]$IncludePortableAppearance) {
         systemThemes=[ordered]@{windowsDark=$windowsDark;officeDark=$officeDark;officeDarkGray=$officeTheme -eq 3}
         preferences=(Get-OotPreferences);language=([OpenOfficeTab.Desktop.Api]::Language($script:DataRoot)|ConvertFrom-Json)
     }
-    if($IncludePortableAppearance){
-        $state.portableAppearance=[ordered]@{accentPosition=(Number 'accentPosition' 1);barColor=$(if([string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'){'#'+([string]$native.barColor).TrimStart('#').ToUpperInvariant()}else{'#F0F0F0'});customBarColor=(($native.customBarColor -and $native.customBarColor -ne '0') -and [string]$native.barColor -match '^#?[0-9a-fA-F]{6}$');sidebarEdgeReveal=$native.sidebarEdgeReveal -eq '1'}
-    }
+    $validColor=[string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'
+    $state.appearance.visible=$native.visible -ne '0'
+    $state.appearance.sidebarEdgeReveal=$native.sidebarEdgeReveal -eq '1'
+    $state.appearance.accentPosition=Number 'accentPosition' 1
+    $state.appearance.barColor=if($validColor){'#'+([string]$native.barColor).TrimStart('#').ToUpperInvariant()}else{'#F0F0F0'}
+    $state.appearance.customBarColor=$validColor -and $native.customBarColor -and $native.customBarColor -ne '0'
     return $state
 }
 function Assert-OotSystemMutation {
@@ -81,7 +84,7 @@ function Get-OotAppearanceChanges($Appearance){
     $shortcutKeys=$existingShortcutKeys+@('shortcutSidebar')
     foreach($property in $Appearance.PSObject.Properties){
         $key=$property.Name;$value=$property.Value
-        if($key -in @('autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor','sidebarEdgeReveal')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
+        if($key -in @('visible','autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor','sidebarEdgeReveal')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
         if($key -eq 'barColor'){
             if($value -isnot [string] -or $value -notmatch '^#[0-9a-fA-F]{6}$'){throw 'Invalid appearance preference.'}
             $changes[$key]=$value.ToUpperInvariant()
@@ -120,6 +123,44 @@ function Invoke-OotDesktopAction([string]$Name,$Request){
     if($Request.language -is [string] -and [OpenOfficeTab.Desktop.Api]::SupportsLocale($Request.language)){$script:OotLocale=$Request.language}
     switch($Name){
         'state' {return Get-OotState}
+        'document-settings' {
+            Assert-OotSystemMutation
+            if($Request.host -cnotin @('Word','Excel','PowerPoint') -or
+               $Request.command -cnotin @('read','lock','independent','width','reset','reset-all')){throw 'Unsupported document setting.'}
+            $app=$addins=$addin=$api=$null
+            try{
+                try{
+                    $app=[Runtime.InteropServices.Marshal]::GetActiveObject($Request.host+'.Application')
+                    $addins=$app.COMAddIns
+                    $addin=$addins.Item('openOfficetab.Connect')
+                    $api=$addin.Object
+                    $officeState=$api.GetState()|ConvertFrom-Json
+                }catch{throw '请先打开所选 Office 应用的文档，并确认插件已加载。'}
+                $command=$Request.command
+                if($command -notin @('read','reset-all')){
+                    if($Request.id -isnot [int] -or ($Request.hwnd -isnot [int] -and $Request.hwnd -isnot [long])){throw 'Unsupported document setting.'}
+                    $doc=@($officeState.views|Where-Object {$_.id -eq $Request.id -and $_.hwnd -eq $Request.hwnd})
+                    if($doc.Count -ne 1){throw '文档窗口已变化，请重新读取。'}
+                    if($command -in @('lock','independent') -and $Request.value -isnot [bool]){throw 'Unsupported document setting.'}
+                    if($command -eq 'width' -and ($Request.value -isnot [int] -or ($Request.value -ne 0 -and ($Request.value -lt 80 -or $Request.value -gt 360)))){throw 'Unsupported document setting.'}
+                }
+                $ok=switch($command){
+                    'lock' { [void]$api.SetLocked($Request.id,$Request.value); $true }
+                    'independent' { $api.SetIndependent($Request.id,$Request.value) }
+                    'width' { $api.SetViewWidth($Request.id,$Request.value) }
+                    'reset' { $api.ResetFileSettings($Request.id) }
+                    'reset-all' { $api.ResetAllFileSettings() }
+                    'read' { $true }
+                }
+                if(!$ok){throw '无法应用文档标签设置。'}
+                if($command -ne 'read'){$officeState=$api.GetState()|ConvertFrom-Json}
+                return @{activeId=$officeState.activeId;documents=@($officeState.views | Select-Object id,hwnd,title,locked,independent,manualTabWidth)}
+            }finally{
+                foreach($reference in @($api,$addin,$addins,$app)){
+                    if($reference -and [Runtime.InteropServices.Marshal]::IsComObject($reference)){[void][Runtime.InteropServices.Marshal]::ReleaseComObject($reference)}
+                }
+            }
+        }
         'mixed-group' {
             Assert-OotSystemMutation
             if($Request.host -notin @('Word','Excel','PowerPoint')){throw 'Unsupported Office host.'}
@@ -161,10 +202,8 @@ public static class OotMixedForeground {
             return Get-OotState
         }
         'export-settings' {
-            $state=Get-OotState -IncludePortableAppearance
-            $appearance=$state.appearance
-            foreach($key in $state.portableAppearance.Keys){$appearance[$key]=$state.portableAppearance[$key]}
-            return [ordered]@{schemaVersion=1;language=$state.language.mode;appearance=$appearance}
+            $state=Get-OotState
+            return [ordered]@{schemaVersion=1;language=$state.language.mode;appearance=$state.appearance}
         }
         'import-settings' {
             $profile=$Request.profile

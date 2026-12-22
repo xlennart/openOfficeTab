@@ -7,7 +7,9 @@ const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,name==='service'?{...args,request:{...args.request,language:currentLocale()}}:name==='export_diagnostics'?{...args,language:currentLocale()}:args);
 const frame=window.__TAURI__.window.getCurrentWindow();
-const defaults={theme:'auto',style:'open',grayPanel:false,accentHover:false,width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0,shortcutSidebar:0};
+const sharedAppearance={visible:true,group:true,position:1,sidebarEdgeReveal:false,frameCloseAction:0,accentPosition:1,barColor:'#F0F0F0',customBarColor:false};
+const defaults={theme:'auto',style:'open',grayPanel:false,accentHover:false,width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0,shortcutSidebar:0,...sharedAppearance};
+const sharedControls=[['visible','oot-visible'],['group','oot-group'],['position','oot-position'],['sidebarEdgeReveal','oot-sidebar-edge'],['frameCloseAction','oot-frame-close'],['accentPosition','oot-accent-position']];
 const state={route:'installer',host:'Word',active:1,...defaults};
 const files={Word:['项目计划.docx','会议纪要.docx','调研笔记.docx'],Excel:['年度预算.xlsx','采购清单.xlsx','项目统计.xlsx'],PowerPoint:['项目汇报.pptx','研究展示.pptx','团队介绍.pptx']};
 const underlineColors={
@@ -16,6 +18,7 @@ const underlineColors={
  PowerPoint:{light:'#b13719',dark:'#e1966d'},
 };
 let snapshot=null,savedNative=null,savedAppearance={...defaults},busy=false,release=null,waitingUpdate=false,updateGeneration=0;
+let officeDocuments=null,selectedDocument=null;
 let languageOverride=null,toastState=null,updatePhase='checked',automaticCheckFailed=false,installedHosts=null;
 const translateStatic=bindStaticTranslations(root);
 addLanguageOptions($('oot-language'));
@@ -56,7 +59,7 @@ root.querySelectorAll('[data-brand]').forEach(image=>image.src='./assets/brand.p
 root.querySelectorAll('button,a,input,select,label').forEach(control=>control.classList.add('cursor-interaction'));
 function toast(message,error=false){toastState={message,error};renderToast();}
 function renderToast(){if(!toastState)return;root.querySelectorAll('[data-toast]').forEach(item=>{item.textContent=toastState.error?errorText(toastState.message):t(toastState.message);item.classList.toggle('is-error',toastState.error);});}
-function setBusy(value){busy=value;root.setAttribute('aria-busy',String(value));root.querySelectorAll('button,input,select').forEach(control=>{if(!control.closest('.o-window-tools'))control.disabled=value;});if(!value){$('oot-panel-color').disabled=state.style!=='panel';renderEnvironment();}}
+function setBusy(value){busy=value;root.setAttribute('aria-busy',String(value));root.querySelectorAll('button,input,select').forEach(control=>{if(!control.closest('.o-window-tools'))control.disabled=value;});if(!value){$('oot-panel-color').disabled=state.style!=='panel';$('oot-sidebar-edge').disabled=state.position===1||state.position===3;$('oot-reset-bar-color').disabled=!state.customBarColor;$('oot-document-choice').disabled=!officeDocuments?.length;$('oot-clear-documents').disabled=officeDocuments===null;renderEnvironment();}}
 async function operation(action,request={},message=t('正在处理…')){
  if(busy)return null;setBusy(true);toast(message);
  try{return await invoke('service',{action,request});}catch(error){toast(String(error),true);return null;}finally{setBusy(false);}
@@ -84,15 +87,23 @@ function renderPreview(){
  const dark=state.theme==='dark'||(state.theme==='system'&&system?.windowsDark)||(state.theme==='auto'&&system?.officeDark);
  const sample=$('oot-sample');sample.dataset.theme=dark?'dark':'light';sample.dataset.style=state.style;sample.dataset.grayPanel=String(state.grayPanel);sample.dataset.officeGray=String(state.theme==='auto'&&Boolean(system?.officeDarkGray));sample.dataset.wrap=String(state.wrapTabs);sample.dataset.bold=String(state.boldActiveTab);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',underlineColors[state.host][sample.dataset.theme]);sample.style.setProperty('--p-width',state.width+'px');
  sample.dataset.accentHover=String(state.accentHover);
+ sample.dataset.position=['left','top','right','bottom'][state.position];
+ sample.dataset.accentPosition=String(state.accentPosition);
+ sample.dataset.customColor=String(state.customBarColor);
+ sample.style.setProperty('--p-custom-bar',state.barColor);
  const names=files[state.host].map(name=>t(name));if(state.active>=names.length)state.active=0;
- const list=$('oot-file-tabs');list.hidden=state.autoHide&&names.length===1;list.replaceChildren();
- names.forEach((name,index)=>{const button=document.createElement('button');button.type='button';button.id='oot-doc-'+index;button.className='o-file-tab cursor-interaction';button.setAttribute('role','tab');button.setAttribute('aria-controls','oot-preview-content');button.setAttribute('aria-selected',String(state.active===index));button.setAttribute('aria-label',name);button.style.flexBasis=(state.widthMode==='title'?Math.max(96,Math.min(220,name.length*8+30)):state.width)+'px';button.textContent=name;button.addEventListener('click',()=>{state.active=index;renderPreview();});list.append(button);});
+ const list=$('oot-file-tabs');list.hidden=!state.visible||(state.autoHide&&names.length===1);list.replaceChildren();
+ names.forEach((name,index)=>{const button=document.createElement('button');button.type='button';button.id='oot-doc-'+index;button.className='o-file-tab cursor-interaction';button.setAttribute('role','tab');button.setAttribute('aria-controls','oot-preview-content');button.setAttribute('aria-selected',String(state.active===index));button.setAttribute('aria-label',name);if(state.position===1||state.position===3)button.style.flexBasis=(state.widthMode==='title'?Math.max(96,Math.min(220,name.length*8+30)):state.width)+'px';button.textContent=name;button.addEventListener('click',()=>{state.active=index;renderPreview();});list.append(button);});
  $('oot-preview-content').setAttribute('aria-labelledby','oot-doc-'+state.active);$('oot-sample-title').textContent=names[state.active];$('oot-width-value').textContent=state.width+' DIP';
  for(const [attribute,key] of [['preview-host','host'],['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.setAttribute('aria-pressed',String(button.getAttribute('data-'+attribute)===state[key])));
  $('oot-tab-width').value=state.width;$('oot-width-mode').value=state.widthMode;$('oot-overflow-mode').value=state.wrapTabs?'wrap':'scroll';$('oot-max-rows').value=state.maxTabRows;$('oot-max-rows').disabled=!state.wrapTabs;$('oot-auto-hide').checked=state.autoHide;$('oot-double-close').checked=state.doubleClose;
  $('oot-bold-active').checked=state.boldActiveTab;$('oot-center-theme').value=String(state.centerThemeMode);
  $('oot-accent-hover').checked=state.accentHover;
  $('oot-panel-color').value=state.grayPanel?'gray':'white';
+ for(const [key,id] of sharedControls){const control=$(id);if(control.type==='checkbox')control.checked=state[key];else control.value=String(state[key]);}
+ $('oot-sidebar-edge').disabled=state.position===1||state.position===3;
+ $('oot-bar-color').value=state.barColor;
+ $('oot-reset-bar-color').disabled=!state.customBarColor;
  $('oot-panel-color').disabled=busy||state.style!=='panel';
  renderShortcuts();
 }
@@ -103,8 +114,9 @@ function renderShortcuts(){
   button.setAttribute('aria-pressed',String(recording));
  }
 }
-function appearanceFromNative(value){return {...defaults,theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',grayPanel:value.grayPanel===true,accentHover:value.accentHover===true,width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose,boldActiveTab:value.boldActiveTab??false,centerThemeMode:value.centerThemeMode??0,shortcutNext:value.shortcutNext??0,shortcutPrevious:value.shortcutPrevious??0,shortcutToggle:value.shortcutToggle??0,shortcutSidebar:value.shortcutSidebar??0};}
-function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,grayPanel:state.grayPanel,accentHover:state.accentHover,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose,boldActiveTab:state.boldActiveTab,centerThemeMode:state.centerThemeMode,shortcutNext:state.shortcutNext,shortcutPrevious:state.shortcutPrevious,shortcutToggle:state.shortcutToggle,shortcutSidebar:state.shortcutSidebar};}
+const readSharedAppearance=source=>Object.fromEntries(Object.entries(sharedAppearance).map(([key,fallback])=>[key,source[key]??fallback]));
+function appearanceFromNative(value){return {...defaults,theme:['auto','light','dark','system'][value.themeMode]||'auto',style:value.barStyle===0?'panel':'open',grayPanel:value.grayPanel===true,accentHover:value.accentHover===true,width:value.tabWidth,widthMode:['fixed','title','shrink'][value.widthMode]||'shrink',wrapTabs:value.wrapTabs!==false,maxTabRows:value.maxTabRows??4,autoHide:value.autoHide,doubleClose:value.doubleClose,boldActiveTab:value.boldActiveTab??false,centerThemeMode:value.centerThemeMode??0,shortcutNext:value.shortcutNext??0,shortcutPrevious:value.shortcutPrevious??0,shortcutToggle:value.shortcutToggle??0,shortcutSidebar:value.shortcutSidebar??0,...readSharedAppearance(value)};}
+function nativeAppearance(){return {themeMode:['auto','light','dark','system'].indexOf(state.theme),barStyle:state.style==='panel'?0:1,grayPanel:state.grayPanel,accentHover:state.accentHover,tabWidth:state.width,widthMode:['fixed','title','shrink'].indexOf(state.widthMode),wrapTabs:state.wrapTabs,maxTabRows:state.maxTabRows,autoHide:state.autoHide,doubleClose:state.doubleClose,boldActiveTab:state.boldActiveTab,centerThemeMode:state.centerThemeMode,shortcutNext:state.shortcutNext,shortcutPrevious:state.shortcutPrevious,shortcutToggle:state.shortcutToggle,shortcutSidebar:state.shortcutSidebar,...readSharedAppearance(state)};}
 function applyCenterTheme(value){
  const themes=value.systemThemes;
  const mode=value.appearance?.centerThemeMode;
@@ -183,6 +195,39 @@ root.querySelectorAll('[data-preview-host]').forEach(button=>button.addEventList
 for(const [attribute,key] of [['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.addEventListener('click',()=>{state[key]=button.dataset[key];renderPreview();}));
 $('oot-tab-width').addEventListener('input',event=>{state.width=Number(event.target.value);renderPreview();});
 $('oot-width-mode').addEventListener('change',event=>{state.widthMode=event.target.value;renderPreview();});
+for(const [key,id] of sharedControls)$(id).addEventListener('change',({target})=>{state[key]=target.type==='checkbox'?target.checked:Number(target.value);renderPreview();});
+$('oot-bar-color').addEventListener('input',({target})=>{state.barColor=target.value.toUpperCase();state.customBarColor=true;renderPreview();});
+$('oot-reset-bar-color').addEventListener('click',()=>{state.barColor=defaults.barColor;state.customBarColor=false;renderPreview();});
+function renderDocumentSettings(){
+ const choice=$('oot-document-choice');
+ choice.replaceChildren(...(officeDocuments??[]).map(doc=>new Option(doc.title,String(doc.id))));
+ if(selectedDocument)choice.value=String(selectedDocument.id);
+ choice.disabled=!officeDocuments?.length;
+ $('oot-clear-documents').disabled=officeDocuments===null;
+ $('oot-document-options').hidden=!selectedDocument;
+ if(!selectedDocument)return;
+ $('oot-document-locked').checked=selectedDocument.locked;
+ $('oot-document-independent').checked=selectedDocument.independent;
+ $('oot-document-width').value=selectedDocument.manualTabWidth||'';
+}
+async function changeDocumentSetting(command,value){
+ const result=await operation('document-settings',{host:$('oot-document-host').value,command,id:selectedDocument?.id,hwnd:selectedDocument?.hwnd,value});
+ if(result){
+  officeDocuments=result.documents;
+  selectedDocument=officeDocuments.find(doc=>doc.id===selectedDocument?.id)??officeDocuments.find(doc=>doc.id===result.activeId)??officeDocuments[0];
+  if(command!=='read')toast(t('设置已保存，正在运行的加载项会自动同步。'));
+ }
+ renderDocumentSettings();
+}
+$('oot-load-documents').addEventListener('click',()=>changeDocumentSetting('read'));
+$('oot-document-host').addEventListener('change',()=>{officeDocuments=selectedDocument=null;renderDocumentSettings();});
+$('oot-document-choice').addEventListener('change',({target})=>{selectedDocument=officeDocuments.find(doc=>String(doc.id)===target.value);renderDocumentSettings();});
+$('oot-document-locked').addEventListener('change',({target})=>changeDocumentSetting('lock',target.checked));
+$('oot-document-independent').addEventListener('change',({target})=>changeDocumentSetting('independent',target.checked));
+$('oot-apply-document-width').addEventListener('click',()=>{const width=$('oot-document-width');if(width.value&&width.reportValidity())void changeDocumentSetting('width',Number(width.value));});
+$('oot-default-document-width').addEventListener('click',()=>changeDocumentSetting('width',0));
+$('oot-reset-document').addEventListener('click',()=>changeDocumentSetting('reset'));
+$('oot-clear-documents').addEventListener('click',()=>{if(window.confirm(t('清除所选应用已记住的文件设置？')))void changeDocumentSetting('reset-all');});
 $('oot-max-rows').addEventListener('change',event=>{state.maxTabRows=Number(event.target.value);renderPreview();});
 $('oot-overflow-mode').addEventListener('change',event=>{state.wrapTabs=event.target.value==='wrap';renderPreview();});
 $('oot-auto-hide').addEventListener('change',event=>{state.autoHide=event.target.checked;renderPreview();});
@@ -306,7 +351,14 @@ try{
 void initialize();
 window.addEventListener('focus',async()=>{if(!snapshot||busy)return;try{
  const value=await invoke('service',{action:'state',request:{}});
+ if(busy)return;
  const themeChanged=value.systemThemes?.officeDark!==snapshot.systemThemes?.officeDark||value.systemThemes?.windowsDark!==snapshot.systemThemes?.windowsDark||value.systemThemes?.officeDarkGray!==snapshot.systemThemes?.officeDarkGray;
- if(value.language.mode!==snapshot.language.mode||value.language.locale!==snapshot.language.locale||themeChanged||value.appearance?.centerThemeMode!==snapshot.appearance?.centerThemeMode){setSnapshot(value);if(themeChanged)renderPreview();}
+ const appearanceChanged=Object.entries(value.appearance).some(([key,saved])=>saved!==savedNative?.[key]);
+ if(appearanceChanged&&savedAppearance){
+  const refreshed=appearanceFromNative(value.appearance);
+  for(const [key,saved] of Object.entries(savedAppearance))if(state[key]===saved)state[key]=refreshed[key];
+  savedNative={...value.appearance};savedAppearance=refreshed;
+ }
+ if(value.language.mode!==snapshot.language.mode||value.language.locale!==snapshot.language.locale||themeChanged||appearanceChanged){setSnapshot(value);if(themeChanged||appearanceChanged)renderPreview();}
 }catch{}});
 setInterval(async()=>{if(!waitingUpdate||busy)return;try{const current=await invoke('service',{action:'state',request:{}});snapshot=current;if(!current.officeRunning)await installUpdate();}catch(error){toast(String(error),true);}},15000);

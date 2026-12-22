@@ -4,6 +4,8 @@
 #include "tab-color.h"
 #include <windowsx.h>
 
+namespace { constexpr UINT_PTR sidebarAnimationTimer=1; }
+
 HRESULT Tabs::QueryInterface(REFIID i,void** p){
     if(!p)return E_POINTER;*p=nullptr;
     if(i==IID_IUnknown||i==IID_IDispatch)*p=static_cast<IDispatch*>(this);
@@ -35,6 +37,7 @@ bool Tabs::Mount(HWND frame){
     // Keep rendering independent of Office's replaceable OLE/pane containers.
     // The root child survives a pane rebuild; CTP continues to reserve space.
     if(!ensureDisplayWindow())return false;
+    resetSidebarAnimation();
     compactFrame=frame;compactSide=side;sidebarFlyout=false;ShowWindow(oleHwnd,SW_HIDE);
     layout();ShowWindow(hwnd,session&&session->showTabs(hostWindow)?SW_SHOWNOACTIVATE:SW_HIDE);return true;
 }
@@ -50,12 +53,13 @@ bool Tabs::ensureDisplayWindow(){
     }
     return true;
 }
-bool Tabs::MountSidebarOverlay(bool flyout){
+bool Tabs::MountSidebarOverlay(bool flyout,bool animate){
     if(!session||!hostWindow||!ensureDisplayWindow())return false;
     auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));
     RECT area{};
     bool ready=windowlayout::sidebarWorkArea(hostWindow,sidebarTop,area);
     if(ready){
+        const bool wasFlyout=sidebarFlyout&&(GetWindowLongPtrW(hwnd,GWL_STYLE)&WS_VISIBLE);
         compactFrame=nullptr;compactSide=true;sidebarFlyout=flyout;
         const int scale=dpi(hostWindow),margin=flyout?0:MulDiv(4,scale,96);
         const LONG size=MulDiv(tablayout::sidebarButtonSize,scale,96);
@@ -69,6 +73,11 @@ bool Tabs::MountSidebarOverlay(bool flyout){
             if(!EqualRect(&current,&desired)||::GetWindow(hostWindow,GW_CHILD)!=hwnd)
                 SetWindowPos(hwnd,HWND_TOP,left,desired.top,width,height,SWP_NOACTIVATE);
             layoutSidebarButton();
+            if(flyout&&animate){
+                if(!wasFlyout){sidebarClip=sidebarClipTarget=0;sidebarAnimationStart=0;}
+                animateSidebar(1000);
+            }else resetSidebarAnimation();
+            ShowWindow(hwnd,SW_SHOWNOACTIVATE);
             InvalidateRect(hwnd,nullptr,FALSE);
         }
     }
@@ -79,6 +88,52 @@ bool Tabs::shadowTarget(int& top){
     if(!hwnd||!IsWindow(hwnd)||!IsWindowVisible(hwnd)||!session||session->settings.position!=1||!hostWindow||!IsWindow(hostWindow))return false;
     RECT bar{};if(!GetWindowRect(hwnd,&bar))return false;
     MapWindowPoints(nullptr,hostWindow,(POINT*)&bar,2);top=bar.top;return true;
+}
+void Tabs::HideSidebarOverlay(bool animate){
+    if(!hwnd)return;
+    if(animate&&sidebarFlyout&&(GetWindowLongPtrW(hwnd,GWL_STYLE)&WS_VISIBLE)){
+        animateSidebar(0);
+        return;
+    }
+    sidebarFlyout=false;
+    ShowWindow(hwnd,SW_HIDE);
+    resetSidebarAnimation();
+}
+void Tabs::resetSidebarAnimation(){
+    if(!hwnd)return;
+    KillTimer(hwnd,sidebarAnimationTimer);
+    if(sidebarAnimationStart||sidebarClip!=1000)SetWindowRgn(hwnd,nullptr,TRUE);
+    sidebarClip=sidebarClipStart=sidebarClipTarget=1000;sidebarAnimationStart=0;
+}
+void Tabs::animateSidebar(int target){
+    if(target==sidebarClipTarget)return;
+    BOOL enabled=TRUE;SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&enabled,0);
+    sidebarClipStart=enabled?sidebarClip:target;
+    sidebarClipTarget=target;
+    sidebarAnimationStart=GetTickCount64();
+    updateSidebarAnimation();
+    if(sidebarAnimationStart&&!SetTimer(hwnd,sidebarAnimationTimer,15,nullptr)){
+        sidebarClipStart=target;updateSidebarAnimation();
+    }
+}
+void Tabs::updateSidebarAnimation(){
+    if(!sidebarAnimationStart||!hwnd)return;
+    const auto elapsed=GetTickCount64()-sidebarAnimationStart;
+    const int duration=sidebarClipTarget?140:115;
+    const double progress=std::min(1.0,static_cast<double>(elapsed)/duration);
+    const double eased=1-(1-progress)*(1-progress);
+    sidebarClip=sidebarClipStart+static_cast<int>((sidebarClipTarget-sidebarClipStart)*eased);
+    if(progress>=1||sidebarClipStart==sidebarClipTarget){
+        if(!sidebarClipTarget){ShowWindow(hwnd,SW_HIDE);sidebarFlyout=false;}
+        resetSidebarAnimation();return;
+    }
+    RECT bounds{};
+    GetClientRect(hwnd,&bounds);
+    const int width=MulDiv(bounds.right,sidebarClip,1000);
+    if(session&&session->settings.position==2)bounds.left=bounds.right-width;
+    else bounds.right=width;
+    HRGN clip=CreateRectRgnIndirect(&bounds);
+    if(clip&&!SetWindowRgn(hwnd,clip,TRUE))DeleteObject(clip);
 }
 void Tabs::Unmount(){
     ribbonShadow.restore();
@@ -537,7 +592,12 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
         }
         if(m==WM_ERASEBKGND)return 1;
         if(m==WM_MOUSEACTIVATE&&self->session&&self->session->excelEditing())return MA_NOACTIVATE;
-        if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){self->lastSelected=0;if(self->session)self->session->defer();InvalidateRect(w,nullptr,FALSE);return 0;}
+        if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){
+            self->lastSelected=0;
+            if(self->session&&(m==WM_DPICHANGED_AFTERPARENT||!self->compactSide||self->compactFrame))self->session->defer();
+            InvalidateRect(w,nullptr,FALSE);return 0;
+        }
+        if(m==WM_TIMER&&a==sidebarAnimationTimer&&w==self->hwnd){self->updateSidebarAnimation();return 0;}
         if(m==WM_MOUSEWHEEL){self->offset=std::max(0,self->offset+(GET_WHEEL_DELTA_WPARAM(a)>0?-1:1));InvalidateRect(w,nullptr,FALSE);return 0;}
         if(m==WM_MOUSEMOVE||m==WM_MOUSELEAVE||m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_MBUTTONUP||m==WM_RBUTTONUP||m==WM_LBUTTONDBLCLK){self->click(m,a,b);return 0;}
         if(m==WM_SHOWWINDOW&&!a&&w==self->hwnd){self->click(WM_MOUSELEAVE,0,0);self->ribbonShadow.restore();}

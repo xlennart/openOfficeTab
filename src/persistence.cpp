@@ -38,9 +38,9 @@ void Session::pollPersistence(){
     // Read a small atomic snapshot, rather than relying only on filesystem
     // timestamp resolution. Two quick writes can have the same timestamp.
     if(settings.savePending||now-lastSettingsPoll>=250){
-        lastSettingsPoll=now;bool wasGrouped=settings.group;bool changed=settings.synchronize();
+        lastSettingsPoll=now;bool wasGrouped=settings.group,wasVisible=settings.visible;bool changed=settings.synchronize();
         if(!settings.savePending)settingsStamp=store.stamp(L"settings.ini");
-        if(changed){logEvent(L"settings.observed",{{"visible",settings.visible},{"grouped",settings.group},{"width",settings.tabWidth},{"theme",settings.themeMode},{"language",settings.language}});if(wasGrouped&&!settings.group)restore();updateTaskbar();redraw();}
+        if(changed){logEvent(L"settings.observed",{{"visible",settings.visible},{"grouped",settings.group},{"width",settings.tabWidth},{"theme",settings.themeMode},{"language",settings.language}});if((wasGrouped&&!settings.group)||(wasVisible&&!settings.visible))restore();updateTaskbar();redraw();}
     }
     refreshLanguage();
 }

@@ -4,7 +4,7 @@
 
 ## Transfer settings between computers
 
-Open **Appearance** in the management center and select **Export settings**. Install openOfficeTab on the other computer, then select **Import settings** on the same page and choose the JSON file. The file contains preferences such as interface language, tab appearance, and shortcuts. Importing applies the preferences from the file. The tab bar’s docking position takes effect when you reopen Office.
+Open **Appearance** in the management center and select **Export settings**. Install openOfficeTab on the other computer, then select **Import settings** on the same page and choose the JSON file. The file contains preferences such as interface language, tab appearance, and shortcuts. Imported docking and visibility preferences also apply to running add-ins that support live syncing.
 
 ## 0.3.2-beta.1
 
@@ -49,6 +49,7 @@ In the installer and center, use the language selector in the sidebar or setup c
 - In the tab bar’s “…” menu, open **Tab settings** and choose **Tabs at left** or **Tabs at right**. Side tabs use a single column. Scroll with the mouse wheel, switch tabs with Up and Down, and drag tabs to reorder them. Use **Default tab width…** to resize the column.
 - Use the arrow at the top of the side bar to collapse or expand it. In the management center, open **Appearance** to assign **Collapse or expand side tab bar**.
 - Enable **Reveal collapsed sidebar at window edge** in **Tab settings** to hide the expand button while collapsed. Hover at the docked edge to show the sidebar temporarily. Move away to collapse it again.
+- Use **Appearance** to manage docking, visibility, edge reveal, colors, accent lines, window closing, and shortcuts. Expand **Document tab settings** and load open documents from an Office app to adjust an individual tab’s width, lock, or separate window.
 - Drag a tab's right edge to resize it (80–360 DIP) when the tab bar is at the top or bottom.
 - Right-click to save, close other tabs, lock, or move to an independent window.
 - `+` creates a document; the down arrow lists documents; `…` opens settings.
