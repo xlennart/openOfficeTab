@@ -24,25 +24,48 @@ COLORREF sampleWordWorkspace(HWND root,bool dark){
     RECT region{};
     if(!IntersectRect(&region,&workspace.bounds,&frame)||!EqualRect(&region,&workspace.bounds)||
        region.right-region.left<8*outerInset||region.bottom-region.top<2*lower)return CLR_INVALID;
-    // Word can show page margins, navigation controls or floating UI in this
-    // part of the window. Only use a flat patch owned by the visible viewport.
-    POINT samples[]{{region.left+innerInset,region.top+upper},{region.left+outerInset,region.top+upper},
-                    {region.left+innerInset,region.top+lower},{region.left+outerInset,region.top+lower}};
-    for(POINT point:samples)if(WindowFromPoint(point)!=workspace.view)return CLR_INVALID;
+    const int left=region.left+innerInset,first=region.top+upper;
+    const int width=outerInset-innerInset+1;
+    const int last=std::min<int>(region.bottom-innerInset-1,region.top+lower+MulDiv(80,scale,96));
     HDC screen=GetDC(nullptr);
     if(!screen)return CLR_INVALID;
-    std::array<COLORREF,4> colors{};
-    for(size_t i=0;i<colors.size();++i)colors[i]=GetPixel(screen,samples[i].x,samples[i].y);
+    HDC patch=CreateCompatibleDC(screen);
+    HBITMAP pixels=patch?CreateCompatibleBitmap(screen,width,last-first+1):nullptr;
+    HGDIOBJ original=pixels?SelectObject(patch,pixels):nullptr;
+    const bool copied=original&&original!=HGDI_ERROR&&BitBlt(patch,0,0,width,last-first+1,screen,left,first,SRCCOPY);
     ReleaseDC(nullptr,screen);
-    return GetForegroundWindow()==root?tabcolor::workspaceColor(colors,dark):CLR_INVALID;
+    COLORREF color=CLR_INVALID;
+    // A control near the top of the viewport can interrupt an otherwise
+    // usable gutter. Try another patch along the same edge before giving up.
+    if(copied)for(int offsetDip:{0,40,80}){
+        const int offset=MulDiv(offsetDip,scale,96);
+        const int top=region.top+upper+offset,bottom=region.top+lower+offset;
+        if(bottom>last)break;
+        const POINT points[]{{region.left+innerInset,top},{region.left+outerInset,top},
+                             {region.left+innerInset,bottom},{region.left+outerInset,bottom}};
+        if(std::any_of(std::begin(points),std::end(points),[&](POINT point){return WindowFromPoint(point)!=workspace.view;}))
+            continue;
+        std::array<COLORREF,4> colors{};
+        for(size_t i=0;i<colors.size();++i)colors[i]=GetPixel(patch,points[i].x-left,points[i].y-first);
+        color=tabcolor::workspaceColor(colors,dark);
+        if(color!=CLR_INVALID)break;
+    }
+    if(original&&original!=HGDI_ERROR)SelectObject(patch,original);
+    if(pixels)DeleteObject(pixels);
+    if(patch)DeleteDC(patch);
+    return GetForegroundWindow()==root?color:CLR_INVALID;
+}
+bool matchesWorkspace(const Settings& settings){
+    return settings.themeMode==0&&(settings.barStyle==1||settings.grayPanel)&&!settings.customBarColor;
 }
 }
 
 bool Session::darkMode()const{return officetheme::dark(settings.themeMode,officeTheme,systemDark);}
 COLORREF Session::sampledWorkspaceColor(HWND root)const{
-    if(host==Host::Word&&settings.themeMode==0&&settings.barStyle==1&&!settings.customBarColor&&(!root||root==wordWorkspaceRoot))
-        return wordWorkspaceBackground;
-    return CLR_INVALID;
+    if(host!=Host::Word||!matchesWorkspace(settings))return CLR_INVALID;
+    const HMONITOR monitor=root?MonitorFromWindow(root,MONITOR_DEFAULTTONULL):activeWorkspaceMonitor;
+    const auto found=wordWorkspacePalettes.find(monitor);
+    return found!=wordWorkspacePalettes.end()&&found->second.matches(officeTheme,darkMode())?found->second.color:CLR_INVALID;
 }
 COLORREF Session::surroundColor(HWND root)const{
     if(auto sampled=sampledWorkspaceColor(root);sampled!=CLR_INVALID)return sampled;
@@ -57,21 +80,37 @@ COLORREF Session::barBackground(HWND root)const{
 }
 bool Session::pollTheme(bool force){
     auto now=GetTickCount64();if(!force&&now-lastThemePoll<500)return false;lastThemePoll=now;
-    auto previous=darkMode();auto surface=surroundColor();HWND before=wordWorkspaceRoot;
+    auto previous=darkMode();auto surface=surroundColor();
     officeTheme=officetheme::office();systemDark=officetheme::windowsDark();
-    auto view=host==Host::Word?find(activeId):nullptr;
-    HIGHCONTRASTW contrast{sizeof(contrast)};
-    if(view&&settings.themeMode==0&&settings.barStyle==1&&!settings.customBarColor&&settings.visible&&
-       SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0)&&!(contrast.dwFlags&HCF_HIGHCONTRASTON)){
-        wordWorkspaceRoot=view->hwnd;
-        if(before!=wordWorkspaceRoot||previous!=darkMode())wordWorkspaceBackground=CLR_INVALID;
-        if(wordWorkspaceRoot&&GetForegroundWindow()==wordWorkspaceRoot&&!windowFrameBusy())
-            wordWorkspaceBackground=sampleWordWorkspace(wordWorkspaceRoot,darkMode());
-    }else{
-        wordWorkspaceRoot=nullptr;wordWorkspaceBackground=CLR_INVALID;
-    }
-    bool changed=previous!=darkMode()||surface!=surroundColor()||before!=wordWorkspaceRoot;
+    if(host==Host::Word)
+        workspaceTransparency=officetheme::read(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"EnableTransparency",1)!=0;
+    bool changed=previous!=darkMode()||surface!=surroundColor();
     if(changed)redraw();return changed;
+}
+void Session::refreshWordWorkspace(){
+    if(host!=Host::Word||!matchesWorkspace(settings)||!settings.visible||windowFrameBusy()||GetCapture())return;
+    const auto view=find(activeId);
+    if(!view||!view->hwnd||GetForegroundWindow()!=view->hwnd)return;
+    const HMONITOR monitor=MonitorFromWindow(view->hwnd,MONITOR_DEFAULTTONULL);
+    if(!monitor)return;
+    activeWorkspaceMonitor=monitor;
+    const bool dark=darkMode();
+    auto& palette=wordWorkspacePalettes[monitor];
+    // A document switch exposes another viewport, but its surrounding material
+    // comes from the same Office theme and monitor. Keep its color across tabs.
+    if(palette.matches(officeTheme,dark)&&palette.transparency==workspaceTransparency)return;
+    const auto now=GetTickCount64();
+    if(palette.attemptedAt&&now-palette.attemptedAt<500)return;
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    if(!SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0)||(contrast.dwFlags&HCF_HIGHCONTRASTON))return;
+    palette.attemptedAt=now;
+    const auto color=sampleWordWorkspace(view->hwnd,dark);
+    // Occlusion and transient Word layout can invalidate a sample. Retain the
+    // last valid color until a fresh sample for the same theme succeeds.
+    if(color==CLR_INVALID)return;
+    const auto previous=surroundColor(view->hwnd);
+    palette={color,officeTheme,dark,workspaceTransparency,now};
+    if(color!=previous)redraw();
 }
 bool Session::setThemeMode(int mode){if(stopped||mode<0||mode>3)return false;settings.themeMode=mode;settings.dark=mode==2;pollTheme(true);settings.save();redraw();return true;}
 bool Session::setFrameCloseAction(int action){if(stopped||action<0||action>2)return false;settings.frameCloseAction=action;return settings.save();}

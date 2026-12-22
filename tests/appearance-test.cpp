@@ -85,6 +85,40 @@ int main(){
     assert(tabcolor::foreground(RGB(0,0,0))==RGB(245,245,245)&&tabcolor::foreground(RGB(255,255,255))==RGB(50,50,50));
     assert(tabcolor::workspaceColor({RGB(237,238,237),RGB(237,238,238),RGB(239,238,237),RGB(238,238,238)},false)==RGB(237,238,237));
     assert(tabcolor::workspaceColor({RGB(11,12,19),RGB(12,12,19),RGB(11,12,18),RGB(12,12,18)},true)==RGB(11,12,18));
+    for(const auto color:{RGB(240,240,240),RGB(229,229,234)})
+        assert(tabcolor::workspaceColor({color,color,color,color},false)==color);
+    for(const auto color:{RGB(10,10,10),RGB(11,12,19)})
+        assert(tabcolor::workspaceColor({color,color,color,color},true)==color);
+    const auto savedOfficeTheme=session->officeTheme;
+    session->host=Host::Word;
+    session->settings.themeMode=0;
+    session->settings.grayPanel=true;
+    const auto monitor=reinterpret_cast<HMONITOR>(1);
+    session->activeWorkspaceMonitor=monitor;
+    for(bool dark:{false,true}){
+        const auto expected=dark?RGB(10,10,10):RGB(240,240,240);
+        session->officeTheme=dark?4:0;
+        session->wordWorkspacePalettes[monitor]={expected,session->officeTheme,dark,false,0};
+        paint();
+        assert(GetPixel(dc,500,20)==expected&&GetPixel(dc,0,20)==expected);
+        assert(GetPixel(dc,80,25)==(dark?RGB(82,82,82):RGB(255,255,255)));
+        session->activeId=2;
+        paint();
+        assert(GetPixel(dc,500,20)==expected&&GetPixel(dc,0,20)==expected);
+        session->activeId=1;
+        session->activeWorkspaceMonitor=nullptr;
+        assert(session->sampledWorkspaceColor(nullptr)==CLR_INVALID);
+        session->activeWorkspaceMonitor=monitor;
+        session->officeTheme=dark?0:4;
+        assert(session->sampledWorkspaceColor(nullptr)==CLR_INVALID);
+    }
+    session->settings.grayPanel=false;
+    assert(session->sampledWorkspaceColor(nullptr)==CLR_INVALID);
+    session->settings.themeMode=1;
+    session->officeTheme=savedOfficeTheme;
+    session->host=Host::Excel;
+    session->wordWorkspacePalettes.clear();
+    session->activeWorkspaceMonitor=nullptr;
     assert(tabcolor::workspaceColor({RGB(237,238,237),RGB(237,238,237),RGB(255,255,255),RGB(237,238,237)},false)==CLR_INVALID);
     assert(tabcolor::workspaceColor({RGB(40,42,40),RGB(40,42,40),RGB(47,42,40),RGB(40,42,40)},true)==CLR_INVALID);
     assert(tabcolor::workspaceColor({CLR_INVALID,RGB(11,12,19),RGB(11,12,19),RGB(11,12,19)},true)==CLR_INVALID);
