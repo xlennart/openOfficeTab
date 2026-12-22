@@ -61,6 +61,8 @@ function Get-OotState {
     }
     $validColor=[string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'
     $state.appearance.visible=$native.visible -ne '0'
+    $sidebarWidth=Number 'sidebarWidth' $state.appearance.tabWidth
+    $state.appearance.sidebarWidth=if($sidebarWidth -ge 80 -and $sidebarWidth -le 360){$sidebarWidth}else{120}
     $state.appearance.sidebarEdgeReveal=$native.sidebarEdgeReveal -eq '1'
     $state.appearance.accentPosition=Number 'accentPosition' 1
     $state.appearance.barColor=if($validColor){'#'+([string]$native.barColor).TrimStart('#').ToUpperInvariant()}else{'#F0F0F0'}
@@ -90,7 +92,7 @@ function Get-OotAppearanceChanges($Appearance){
             $changes[$key]=$value.ToUpperInvariant()
             continue
         }
-        $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'accentPosition'{@(0,2)} 'tabWidth'{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(0,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in $shortcutKeys}{@(0,0x7ff)} default{throw 'Unknown appearance preference.'}}
+        $range=switch($key){'themeMode'{@(0,3)} 'barStyle'{@(0,1)} 'accentPosition'{@(0,2)} {$_ -in @('tabWidth','sidebarWidth')}{@(80,360)} 'widthMode'{@(0,2)} 'maxTabRows'{@(2,6)} 'position'{@(0,3)} 'frameCloseAction'{@(0,2)} 'centerThemeMode'{@(0,2)} {$_ -in $shortcutKeys}{@(0,0x7ff)} default{throw 'Unknown appearance preference.'}}
         if(($value -isnot [int] -and $value -isnot [long]) -or $value -lt $range[0] -or $value -gt $range[1]){throw 'Invalid appearance preference.'}
         if($key -in $shortcutKeys -and $value -ne 0){
             $value=ConvertTo-OotShortcut $value
@@ -214,6 +216,7 @@ public static class OotMixedForeground {
                     throw 'Invalid settings profile.'
                 }
                 $changes=Get-OotAppearanceChanges $profile.appearance
+                if($changes.ContainsKey('tabWidth') -and !$changes.ContainsKey('sidebarWidth')){$changes.sidebarWidth=$changes.tabWidth}
             }catch{throw '无法导入设置，请选择有效的 openOfficeTab 设置文件。'}
             $changes['language']=[string]$profile.language
             [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab',($changes|ConvertTo-Json -Compress))

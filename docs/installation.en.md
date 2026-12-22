@@ -46,7 +46,7 @@ In the installer and center, use the language selector in the sidebar or setup c
 ## Use
 
 - Click a tab to switch; drag to reorder; middle-click or use `×` to close.
-- In the tab bar’s “…” menu, open **Tab settings** and choose **Tabs at left** or **Tabs at right**. Side tabs use a single column. Scroll with the mouse wheel, switch tabs with Up and Down, and drag tabs to reorder them. Use **Default tab width…** to resize the column.
+- In the tab bar’s “…” menu, open **Tab settings** and choose **Tabs at left** or **Tabs at right**. Side tabs use a single column. Scroll with the mouse wheel, switch tabs with Up and Down, and drag tabs to reorder them. To resize the sidebar, drag its document-facing edge or set **Sidebar width** in the menu or management center. Vertical and horizontal widths are saved separately.
 - Use the arrow at the top of the side bar to collapse or expand it. In the management center, open **Appearance** to assign **Collapse or expand side tab bar**.
 - Enable **Reveal collapsed sidebar at window edge** in **Tab settings** to hide the expand button while collapsed. Hover at the docked edge to show the sidebar temporarily. Move away to collapse it again.
 - Use **Appearance** to manage docking, visibility, edge reveal, colors, accent lines, window closing, and shortcuts. Expand **Document tab settings** and load open documents from an Office app to adjust an individual tab’s width, lock, or separate window.

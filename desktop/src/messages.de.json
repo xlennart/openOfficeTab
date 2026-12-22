@@ -407,5 +407,6 @@
   "清除所选应用已记住的文件设置？": "Gespeicherte Dateieinstellungen für die gewählte App löschen?",
   "文档窗口已变化，请重新读取。": "Das Dokumentfenster hat sich geändert. Laden Sie die geöffneten Dokumente neu.",
   "无法应用文档标签设置。": "Die Dokumenttab-Einstellungen konnten nicht angewendet werden.",
-  "文档": "Dokument"
+  "文档": "Dokument",
+  "侧栏宽度": "Breite der Seitenleiste"
 }

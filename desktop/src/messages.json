@@ -407,5 +407,6 @@
   "清除所选应用已记住的文件设置？": "Clear remembered file settings for the selected app?",
   "文档窗口已变化，请重新读取。": "The document window changed. Reload the open documents.",
   "无法应用文档标签设置。": "Could not apply document tab settings.",
-  "文档": "Document"
+  "文档": "Document",
+  "侧栏宽度": "Sidebar width"
 }

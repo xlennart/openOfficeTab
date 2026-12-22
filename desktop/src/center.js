@@ -7,9 +7,9 @@ const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,name==='service'?{...args,request:{...args.request,language:currentLocale()}}:name==='export_diagnostics'?{...args,language:currentLocale()}:args);
 const frame=window.__TAURI__.window.getCurrentWindow();
-const sharedAppearance={visible:true,group:true,position:1,sidebarEdgeReveal:false,frameCloseAction:0,accentPosition:1,barColor:'#F0F0F0',customBarColor:false};
+const sharedAppearance={visible:true,group:true,position:1,sidebarEdgeReveal:false,sidebarWidth:120,frameCloseAction:0,accentPosition:1,barColor:'#F0F0F0',customBarColor:false};
 const defaults={theme:'auto',style:'open',grayPanel:false,accentHover:false,width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0,shortcutSidebar:0,...sharedAppearance};
-const sharedControls=[['visible','oot-visible'],['group','oot-group'],['position','oot-position'],['sidebarEdgeReveal','oot-sidebar-edge'],['frameCloseAction','oot-frame-close'],['accentPosition','oot-accent-position']];
+const sharedControls=[['visible','oot-visible'],['group','oot-group'],['position','oot-position'],['sidebarEdgeReveal','oot-sidebar-edge'],['sidebarWidth','oot-sidebar-width'],['frameCloseAction','oot-frame-close'],['accentPosition','oot-accent-position']];
 const state={route:'installer',host:'Word',active:1,...defaults};
 const files={Word:['项目计划.docx','会议纪要.docx','调研笔记.docx'],Excel:['年度预算.xlsx','采购清单.xlsx','项目统计.xlsx'],PowerPoint:['项目汇报.pptx','研究展示.pptx','团队介绍.pptx']};
 const underlineColors={
@@ -88,6 +88,7 @@ function renderPreview(){
  const sample=$('oot-sample');sample.dataset.theme=dark?'dark':'light';sample.dataset.style=state.style;sample.dataset.grayPanel=String(state.grayPanel);sample.dataset.officeGray=String(state.theme==='auto'&&Boolean(system?.officeDarkGray));sample.dataset.wrap=String(state.wrapTabs);sample.dataset.bold=String(state.boldActiveTab);sample.style.setProperty('--p-rows',state.maxTabRows);sample.style.setProperty('--p-accent',underlineColors[state.host][sample.dataset.theme]);sample.style.setProperty('--p-width',state.width+'px');
  sample.dataset.accentHover=String(state.accentHover);
  sample.dataset.position=['left','top','right','bottom'][state.position];
+ sample.style.setProperty('--p-sidebar-width',state.sidebarWidth+'px');
  sample.dataset.accentPosition=String(state.accentPosition);
  sample.dataset.customColor=String(state.customBarColor);
  sample.style.setProperty('--p-custom-bar',state.barColor);
@@ -101,6 +102,7 @@ function renderPreview(){
  $('oot-accent-hover').checked=state.accentHover;
  $('oot-panel-color').value=state.grayPanel?'gray':'white';
  for(const [key,id] of sharedControls){const control=$(id);if(control.type==='checkbox')control.checked=state[key];else control.value=String(state[key]);}
+ $('oot-sidebar-width-value').textContent=state.sidebarWidth+' DIP';
  $('oot-sidebar-edge').disabled=state.position===1||state.position===3;
  $('oot-bar-color').value=state.barColor;
  $('oot-reset-bar-color').disabled=!state.customBarColor;
@@ -195,7 +197,7 @@ root.querySelectorAll('[data-preview-host]').forEach(button=>button.addEventList
 for(const [attribute,key] of [['theme','theme'],['style','style']])root.querySelectorAll('button[data-'+attribute+']').forEach(button=>button.addEventListener('click',()=>{state[key]=button.dataset[key];renderPreview();}));
 $('oot-tab-width').addEventListener('input',event=>{state.width=Number(event.target.value);renderPreview();});
 $('oot-width-mode').addEventListener('change',event=>{state.widthMode=event.target.value;renderPreview();});
-for(const [key,id] of sharedControls)$(id).addEventListener('change',({target})=>{state[key]=target.type==='checkbox'?target.checked:Number(target.value);renderPreview();});
+for(const [key,id] of sharedControls){const control=$(id);control.addEventListener(control.type==='range'?'input':'change',({target})=>{state[key]=target.type==='checkbox'?target.checked:Number(target.value);renderPreview();});}
 $('oot-bar-color').addEventListener('input',({target})=>{state.barColor=target.value.toUpperCase();state.customBarColor=true;renderPreview();});
 $('oot-reset-bar-color').addEventListener('click',()=>{state.barColor=defaults.barColor;state.customBarColor=false;renderPreview();});
 function renderDocumentSettings(){
