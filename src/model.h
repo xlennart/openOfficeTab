@@ -36,7 +36,7 @@ struct Pane {unsigned long long viewId=0;Ptr<IDispatch> office;Ptr<ITabBinding> 
 struct Settings {
     bool visible=true,group=true,dark=false,autoHide=false,doubleClose=false,boldActiveTab=false;
     int themeMode=0,frameCloseAction=0,language=0; // Windows / Chinese / English / French
-    int shortcutNext=0,shortcutPrevious=0,shortcutToggle=0; // Encoded chords; 0 is disabled.
+    int shortcutNext=0,shortcutPrevious=0,shortcutToggle=0,shortcutSidebar=0; // Encoded chords; 0 is disabled.
     int position=1; // msoCTPDockPositionTop
     int tabWidth=120,widthMode=2; // DIP; fixed, title, shrink
     bool wrapTabs=true;
@@ -65,6 +65,7 @@ public:
     std::vector<std::wstring> pendingRecent;
     std::vector<std::shared_ptr<View>> views;
     std::vector<Pane> panes;
+    bool sidebarCollapsed=false;
     std::unique_ptr<mixedoffice::Client> mixed;
     unsigned long long nextId=1,activeId=0,groupActiveId=0;
     unsigned nextGroupId=2,newDocumentGroup=1;
@@ -148,7 +149,7 @@ public:
     void batchClose(std::vector<unsigned long long> ids,bool fromFrame=false);
     void saveAll(HWND owner=nullptr);void reorder(unsigned long long from,unsigned long long to);
     void sortTabsByName(unsigned long long id,HWND owner=nullptr);
-    void toggleGroup();void restore();void toggleVisible();void changed();
+    void toggleGroup();void restore();void toggleVisible();void toggleSidebar();void changed();
     void align(const std::shared_ptr<View>& target,const std::shared_ptr<View>& source);
     void updateTaskbar();void restoreView(View&);
     void syncWindowObservers();void detachWindowObservers();void rootLayoutChanged(HWND root);

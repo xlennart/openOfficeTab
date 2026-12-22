@@ -36,7 +36,7 @@ bool Tabs::Mount(HWND frame){
     // The root child survives a pane rebuild; CTP continues to reserve space.
     if(!hwnd){
         auto context=SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hostWindow));
-        hwnd=CreateWindowExW(0,L"openOfficetab.Tabs",i18n::text(session?session->language():0,L"文档标签"),WS_CHILD|WS_CLIPSIBLINGS|WS_TABSTOP,0,0,1,1,hostWindow,nullptr,module,this);
+        hwnd=CreateWindowExW(0,L"openOfficetab.Tabs",i18n::text(session?session->language():0,L"文档标签"),WS_CHILD|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|WS_TABSTOP,0,0,1,1,hostWindow,nullptr,module,this);
         if(context)SetThreadDpiAwarenessContext(context);
         if(!hwnd){log(L"chrome.displayCreate.failed",HRESULT_FROM_WIN32(GetLastError()));return false;}
         if(tooltip)DestroyWindow(tooltip);
@@ -56,7 +56,7 @@ void Tabs::Unmount(){
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide))ShowWindow(compactFrame,SW_SHOWNOACTIVATE);
     compactFrame=nullptr;
     if(seamWindow&&IsWindow(seamWindow)){SetWindowLongPtrW(seamWindow,GWLP_USERDATA,0);DestroyWindow(seamWindow);}seamWindow=nullptr;
-    if(tooltip)DestroyWindow(tooltip);tooltip=nullptr;if(hwnd&&IsWindow(hwnd))DestroyWindow(hwnd);hwnd=nullptr;
+    if(tooltip)DestroyWindow(tooltip);tooltip=nullptr;if(hwnd&&IsWindow(hwnd))DestroyWindow(hwnd);hwnd=nullptr;sidebarButton=nullptr;
 }
 void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
     if(!windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide)){ribbonShadow.restore();if(seamWindow)ShowWindow(seamWindow,SW_HIDE);ShowWindow(hwnd,SW_HIDE);return;}
@@ -68,12 +68,67 @@ void Tabs::layout(){if(hwnd&&compactFrame&&IsWindow(compactFrame)&&!layingOut){
         if(top!=hwnd&&top!=seamWindow)SetWindowPos(hwnd,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
     }
     if(windowlayout::reserveFrame(compactFrame,oleHwnd,hostWindow,true,compactSide)&&(GetWindowLongPtrW(compactFrame,GWL_STYLE)&WS_VISIBLE))ShowWindow(compactFrame,SW_HIDE);
+    layoutSidebarButton();
     layoutSeam();
     if(context)SetThreadDpiAwarenessContext(context);
     if(!ribbonShadow.target)ribbonShadow.target=[this](int& top){return shadowTarget(top);};
     ribbonShadow.apply(hostWindow,hwnd);
     layingOut=false;
 }}
+void Tabs::layoutSidebarButton(){
+    if(!compactSide||!session)return;
+    const auto label=i18n::text(session->language(),session->sidebarCollapsed?L"展开侧边标签栏":L"收起侧边标签栏");
+    if(!sidebarButton){
+        sidebarButton=CreateWindowExW(0,L"BUTTON",label,WS_CHILD|WS_TABSTOP|BS_OWNERDRAW,0,0,0,0,hwnd,nullptr,module,nullptr);
+        if(sidebarButton)SetWindowSubclass(sidebarButton,sidebarButtonProc,1,reinterpret_cast<DWORD_PTR>(this));
+    }
+    if(!sidebarButton)return;
+    wchar_t current[128]{};
+    GetWindowTextW(sidebarButton,current,_countof(current));
+    if(wcscmp(current,label))SetWindowTextW(sidebarButton,label);
+    RECT bounds{};
+    GetClientRect(hwnd,&bounds);
+    const int scale=dpi(hwnd),edge=MulDiv(4,scale,96),size=MulDiv(28,scale,96);
+    const int buttonWidth=std::max(0,std::min<int>(size,bounds.right-2*edge));
+    const int left=session->sidebarCollapsed?(bounds.right-buttonWidth)/2
+        :session->settings.position==0?edge:bounds.right-edge-buttonWidth;
+    SetWindowPos(sidebarButton,nullptr,left,edge,buttonWidth,size,SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+}
+LRESULT CALLBACK Tabs::sidebarButtonProc(HWND button,UINT message,WPARAM key,LPARAM value,UINT_PTR id,DWORD_PTR data){
+    const auto self=reinterpret_cast<Tabs*>(data);
+    if(message==WM_NCDESTROY){
+        RemoveWindowSubclass(button,sidebarButtonProc,id);
+        if(self->sidebarButton==button)self->sidebarButton=nullptr;
+    }else if(message==WM_LBUTTONDOWN&&self->session&&self->session->excelEditing()){
+        return 0;
+    }else if(message==WM_KEYDOWN&&key==VK_TAB){
+        SetFocus(self->hwnd);
+        return 0;
+    }
+    return DefSubclassProc(button,message,key,value);
+}
+void Tabs::drawSidebarButton(const DRAWITEMSTRUCT& item)const{
+    if(!session)return;
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    const bool system=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0)&&(contrast.dwFlags&HCF_HIGHCONTRASTON);
+    const bool dark=session->darkMode(),pressed=(item.itemState&ODS_SELECTED)!=0;
+    const auto background=system?GetSysColor(COLOR_BTNFACE):pressed?(dark?RGB(75,75,75):RGB(210,210,210)):session->barBackground(hostWindow);
+    const auto foreground=system?GetSysColor(COLOR_BTNTEXT):tabcolor::foreground(background);
+    HBRUSH brush=CreateSolidBrush(background);
+    FillRect(item.hDC,&item.rcItem,brush);
+    DeleteObject(brush);
+    const int scale=dpi(hwnd),half=std::max(1,MulDiv(4,scale,96));
+    const int x=(item.rcItem.left+item.rcItem.right)/2,y=(item.rcItem.top+item.rcItem.bottom)/2;
+    const int direction=((session->settings.position==0)!=session->sidebarCollapsed)?-1:1;
+    HPEN pen=CreatePen(PS_SOLID,std::max(1,MulDiv(2,scale,96)),foreground);
+    const auto old=SelectObject(item.hDC,pen);
+    MoveToEx(item.hDC,x-direction*half/2,y-half,nullptr);
+    LineTo(item.hDC,x+direction*half/2,y);
+    LineTo(item.hDC,x-direction*half/2,y+half);
+    SelectObject(item.hDC,old);
+    DeleteObject(pen);
+    if((item.itemState&ODS_FOCUS)&&!(item.itemState&ODS_NOFOCUSRECT))DrawFocusRect(item.hDC,&item.rcItem);
+}
 void Tabs::layoutSeam(){
     RECT r{};HIGHCONTRASTW contrast{sizeof(contrast)};SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0);
     bool show=session&&session->settings.barStyle==1&&session->settings.position==1&&session->showTabs(hostWindow)&&!(contrast.dwFlags&HCF_HIGHCONTRASTON)&&windowlayout::seamRect(compactFrame,oleHwnd,hostWindow,r);
@@ -135,6 +190,7 @@ HRESULT Tabs::InPlaceDeactivate(){UIDeactivate();if(oleHwnd)ShowWindow(oleHwnd,S
 HRESULT Tabs::TranslateAccelerator(LPMSG m){
     if(!m||!session||m->message!=WM_KEYDOWN)return S_FALSE;
     const bool side=tablayout::sideDock(session->settings.position);
+    if(side&&m->wParam==VK_TAB&&sidebarButton&&IsWindowVisible(sidebarButton)){SetFocus(sidebarButton);return S_OK;}
     const WPARAM nextKey=side?VK_DOWN:VK_RIGHT,previousKey=side?VK_UP:VK_LEFT;
     const bool next=m->wParam==nextKey;
     if(next||m->wParam==previousKey){auto v=session->tabViews(hostWindow);if(v.empty())return S_FALSE;size_t idx=0;for(size_t i=0;i<v.size();i++)if(v[i]->id==session->displayedTabId(hostWindow))idx=i;idx=next?(idx+1)%v.size():(idx+v.size()-1)%v.size();session->activate(v[idx]->id,hostWindow);return S_OK;}
@@ -252,6 +308,12 @@ void Tabs::paint(HDC target,RECT rc){
     if(contrast){bg=GetSysColor(COLOR_WINDOW);fg=GetSysColor(COLOR_WINDOWTEXT);selected=GetSysColor(COLOR_HIGHLIGHT);underline=accent=GetSysColor(COLOR_HIGHLIGHTTEXT);border=fg;}
     int scale=dpi(hwnd),pad=MulDiv(8,scale,96),button=MulDiv(30,scale,96),tabH=height;
     RECT local{0,0,width,height};fill(d,local,contrast?bg:(session?session->surroundColor(hostWindow):tabcolor::surround(dark)));SetBkMode(d,TRANSPARENT);
+    if(side&&session->sidebarCollapsed){
+        hit.clear();hasOverflow=false;addRect={};listRect={};settingsRect={};lastSelected=0;
+        BitBlt(target,rc.left,rc.top,width,height,d,0,0,SRCCOPY);
+        SelectObject(d,oldBmp);DeleteObject(bmp);DeleteDC(d);
+        return;
+    }
     int panelInset=dark&&blended?0:MulDiv(side?4:8,scale,96),panelRadius=dark&&blended?0:MulDiv(16,scale,96);
     int outerY=dark&&blended?0:MulDiv(1,scale,96);RECT panel{panelInset,outerY,width-panelInset,height-outerY};
     if(!blended&&!grayPanel){
@@ -275,6 +337,7 @@ void Tabs::paint(HDC target,RECT rc){
     hit.clear();hasOverflow=false;int nextButton=panelInset+pad;
     int contentLeft=panelInset+pad,contentRight=std::max<int>(contentLeft,panel.right-pad-(side?0:3*button));
     int available=contentRight-contentLeft;
+    const int contentTop=side?MulDiv(tablayout::rowHeight,scale,96)+pad:0;
     if(session){
         auto views=session->tabViews(hostWindow);auto selectedId=session->displayedTabId(hostWindow);
         int paintedActive=0,paintedHover=0;
@@ -282,7 +345,7 @@ void Tabs::paint(HDC target,RECT rc){
         std::vector<tablayout::Slot> slots;
         if(side){
             rowH=std::max(1,MulDiv(tablayout::rowHeight,scale,96));
-            const int capacity=std::max(0,(height-pad)/rowH-1);
+            const int capacity=std::max(0,(height-contentTop)/rowH-1);
             const int count=(int)views.size();
             hasOverflow=count>capacity;
             offset=std::clamp(offset,0,std::max(0,count-capacity));
@@ -313,7 +376,7 @@ void Tabs::paint(HDC target,RECT rc){
         int x=contentLeft,previousRow=0;
         for(int slot=0;slot<(int)slots.size();slot++){
             auto placement=slots[slot];if(placement.row!=previousRow){x=contentLeft;previousRow=placement.row;}
-            int tabW=placement.width,rowTop=placement.row*rowH+(side?pad:0);
+            int tabW=placement.width,rowTop=placement.row*rowH+contentTop;
             int rowBottom=!side&&placement.row==rows-1?tabH:rowTop+rowH;
             int rowRight=contentRight+(!side&&placement.row<rows-1?3*button:0);
             auto& v=views[offset+slot];RECT r{x,rowTop+MulDiv(3,scale,96),side?rowRight:std::min(rowRight,x+tabW-MulDiv(3,scale,96)),rowBottom-MulDiv(3,scale,96)};
@@ -431,6 +494,14 @@ LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
     Ptr<Tabs> alive(self);
     try{
         if(m==WM_PAINT){PAINTSTRUCT ps;HDC d=BeginPaint(w,&ps);if(!self->hwnd||w==self->hwnd){RECT rc;GetClientRect(w,&rc);self->paint(d,rc);}EndPaint(w,&ps);return 0;}
+        if(m==WM_DRAWITEM&&b){
+            const auto& item=*reinterpret_cast<const DRAWITEMSTRUCT*>(b);
+            if(item.hwndItem==self->sidebarButton){self->drawSidebarButton(item);return TRUE;}
+        }
+        if(m==WM_COMMAND&&b&&reinterpret_cast<HWND>(b)==self->sidebarButton&&HIWORD(a)==BN_CLICKED){
+            if(self->session&&!self->session->excelEditing())self->session->toggleSidebar();
+            return 0;
+        }
         if(m==WM_ERASEBKGND)return 1;
         if(m==WM_MOUSEACTIVATE&&self->session&&self->session->excelEditing())return MA_NOACTIVATE;
         if(m==WM_SIZE||m==WM_DPICHANGED_AFTERPARENT){self->lastSelected=0;if(self->session)self->session->defer();InvalidateRect(w,nullptr,FALSE);return 0;}
