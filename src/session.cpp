@@ -456,7 +456,8 @@ void Session::updateSidebarHover(){
             RECT bounds{};
             if(GetClientRect(foreground,&bounds)){
                 MapWindowPoints(foreground,nullptr,(POINT*)&bounds,2);
-                const int scale=dpi(foreground),edge=MulDiv(6,scale,96);
+                constexpr int revealEdgeDip=16;
+                const int scale=dpi(foreground),edge=MulDiv(revealEdgeDip,scale,96);
                 const bool atEdge=PtInRect(&bounds,mouse)&&(settings.position==0?mouse.x<bounds.left+edge:mouse.x>=bounds.right-edge);
                 if(atEdge&&windowlayout::sidebarWorkArea(foreground,MulDiv(96,scale,96),bounds)){
                     MapWindowPoints(foreground,nullptr,(POINT*)&bounds,2);
