@@ -1,5 +1,6 @@
 #include "model.h"
 #include <wincrypt.h>
+#include <set>
 
 namespace {
 // File identity at the module's loaded path, cached outside input callbacks.
@@ -22,6 +23,8 @@ const std::wstring& moduleSha256(){
 }
 #include "appearance-dialog.h"
 #include "rename-dialog.h"
+#include "tab-search.h"
+#include "excel-input.h"
 
 namespace {
 bool ownedWindow(HWND window){DWORD pid=0;GetWindowThreadProcessId(window,&pid);return window&&IsWindow(window)&&pid==GetCurrentProcessId();}
@@ -99,6 +102,32 @@ void Session::renameDialog(HWND owner,unsigned long long id){
         message=L"已切换到新文件，原文件仍保留在原路径。";
     MessageBoxW(messageOwner,tr(message),tr(L"重命名文件"),MB_OK|MB_ICONINFORMATION);
 }
+bool Session::searchTabs(HWND owner) {
+    if (stopped || executing || refreshing || frameDialogActive || !ownedWindow(owner) ||
+        !IsWindowEnabled(owner) || (host == Host::Excel && excelinput::mode(owner) != 0)) return false;
+    auto keep = shared_from_this();
+    tabsearch::Dialog choice{*this};
+    choice.initial = displayedTabId(owner);
+    auto group = tabViews(owner);
+    std::set<unsigned long long> seen;
+    auto append = [&](const std::shared_ptr<View>& view) {
+        if (!seen.insert(view->id).second) return;
+        const auto separator = view->path.find_last_of(L"\\/");
+        choice.entries.push_back({view->id, view->title, view->path.empty() ? view->title : documentrename::leaf(view->path),
+            separator == std::wstring::npos ? L"" : view->path.substr(0, separator + 1), view->saved});
+    };
+    for (const auto& view : group) append(view);
+    for (const auto& view : views) if (!view->independent) append(view);
+    if (choice.entries.empty()) return false;
+    tabsearch::markDuplicates(choice.entries);
+    INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
+    if (!InitCommonControlsEx(&controls)) return false;
+    appearanceui::Template data;
+    const auto result = DialogBoxIndirectParamW(module, &data.dialog, owner, tabsearch::dialogProc,
+        reinterpret_cast<LPARAM>(&choice));
+    if (result == IDOK && ownedWindow(owner)) activate(choice.selected, owner);
+    return result != -1;
+}
 void Session::widthDialog(HWND owner){
     auto keep = shared_from_this();
     const bool sidebar=tablayout::sideDock(settings.position);
@@ -155,10 +184,10 @@ std::wstring Session::diagnostics()const{
     size_t independent=0,mounted=0,visible=0;std::map<unsigned,int> groups;
     for(auto& v:views){if(v->independent)independent++;else groups[v->groupId]++;}
     for(auto& p:panes){HWND h=p.control?p.control->NativeWindow():nullptr;if(h&&IsWindow(h))mounted++;if(h&&IsWindowVisible(h))visible++;}
-    return L"{\"version\":\"0.3.2\",\"host\":"+json(hostLabel(host))+L",\"officeVersion\":"+json(version)+L",\"architecture\":\""+(sizeof(void*)==8?std::wstring(L"x64"):std::wstring(L"x86"))+L"\",\"connected\":"+(stopped?L"false":L"true")+L",\"loadBehavior\":"+std::to_wstring(registration)+L",\"registrationReadable\":"+(status==ERROR_SUCCESS?L"true":L"false")+L",\"eventsConnected\":"+(cookie?L"true":L"false")+L",\"paneFactoryAvailable\":"+(factory?L"true":L"false")+L",\"viewCount\":"+std::to_wstring(views.size())+L",\"groupCount\":"+std::to_wstring(groups.size())+L",\"independentCount\":"+std::to_wstring(independent)+L",\"paneCount\":"+std::to_wstring(panes.size())+L",\"mountedCount\":"+std::to_wstring(mounted)+L",\"visiblePaneCount\":"+std::to_wstring(visible)+L",\"visibleSetting\":"+(settings.visible?L"true":L"false")+L",\"autoHide\":"+(settings.autoHide?L"true":L"false")+L",\"tabWidth\":"+std::to_wstring(settings.tabWidth)+L",\"widthMode\":"+std::to_wstring(settings.widthMode)+L",\"accentPosition\":"+std::to_wstring(settings.accentPosition)+L",\"barStyle\":"+std::to_wstring(settings.barStyle)+L",\"barColor\":"+json(tabcolor::format(settings.barColor))+L",\"customBarColor\":"+(settings.customBarColor?L"true":L"false")+L",\"singleTaskbarSetting\":"+(settings.group?L"true":L"false")+L",\"languageSetting\":"+std::to_wstring(settings.language)+L",\"language\":"+json(i18n::locale(language()))+L",\"themeMode\":"+std::to_wstring(settings.themeMode)+L",\"frameCloseAction\":"+std::to_wstring(settings.frameCloseAction)+L",\"observedRootCount\":"+std::to_wstring(rootObservers.size())+L",\"windowCoordination\":true,\"dark\":"+(darkMode()?L"true":L"false")+L",\"barBackground\":"+json(tabcolor::format(barBackground()))+L",\"surroundBackground\":"+json(tabcolor::format(surroundColor()))+L",\"settingsLiveSync\":true,\"settingsWritePending\":"+(settings.savePending?L"true":L"false")+L",\"recentlyClosedCount\":"+std::to_wstring(recentlyClosed().size())+L",\"closePending\":"+(pendingCloseId?L"true":L"false")+L",\"refreshFailures\":"+std::to_wstring(failures)+L",\"lastOperation\":"+json(lastOperation)+L",\"lastError\":"+json(hex(lastError))+L",\"inputTraceAvailable\":"+(inputTraceAvailable()?L"true":L"false")+L",\"moduleSha256\":"+json(moduleSha256())+L",\"moduleHashReadable\":"+(!moduleSha256().empty()?L"true":L"false")+L",\"logSchema\":1,\"droppedLogRecords\":"+std::to_wstring(runtimelog::recorder().lost())+L",\"privacy\":\"No document names, paths, content, account names or legacy raw logs\"}";
+    return L"{\"version\":\"0.3.3\",\"host\":"+json(hostLabel(host))+L",\"officeVersion\":"+json(version)+L",\"architecture\":\""+(sizeof(void*)==8?std::wstring(L"x64"):std::wstring(L"x86"))+L"\",\"connected\":"+(stopped?L"false":L"true")+L",\"loadBehavior\":"+std::to_wstring(registration)+L",\"registrationReadable\":"+(status==ERROR_SUCCESS?L"true":L"false")+L",\"eventsConnected\":"+(cookie?L"true":L"false")+L",\"paneFactoryAvailable\":"+(factory?L"true":L"false")+L",\"viewCount\":"+std::to_wstring(views.size())+L",\"groupCount\":"+std::to_wstring(groups.size())+L",\"independentCount\":"+std::to_wstring(independent)+L",\"paneCount\":"+std::to_wstring(panes.size())+L",\"mountedCount\":"+std::to_wstring(mounted)+L",\"visiblePaneCount\":"+std::to_wstring(visible)+L",\"visibleSetting\":"+(settings.visible?L"true":L"false")+L",\"autoHide\":"+(settings.autoHide?L"true":L"false")+L",\"tabWidth\":"+std::to_wstring(settings.tabWidth)+L",\"widthMode\":"+std::to_wstring(settings.widthMode)+L",\"accentPosition\":"+std::to_wstring(settings.accentPosition)+L",\"barStyle\":"+std::to_wstring(settings.barStyle)+L",\"barColor\":"+json(tabcolor::format(settings.barColor))+L",\"customBarColor\":"+(settings.customBarColor?L"true":L"false")+L",\"singleTaskbarSetting\":"+(settings.group?L"true":L"false")+L",\"languageSetting\":"+std::to_wstring(settings.language)+L",\"language\":"+json(i18n::locale(language()))+L",\"themeMode\":"+std::to_wstring(settings.themeMode)+L",\"frameCloseAction\":"+std::to_wstring(settings.frameCloseAction)+L",\"observedRootCount\":"+std::to_wstring(rootObservers.size())+L",\"windowCoordination\":true,\"dark\":"+(darkMode()?L"true":L"false")+L",\"barBackground\":"+json(tabcolor::format(barBackground()))+L",\"surroundBackground\":"+json(tabcolor::format(surroundColor()))+L",\"settingsLiveSync\":true,\"settingsWritePending\":"+(settings.savePending?L"true":L"false")+L",\"recentlyClosedCount\":"+std::to_wstring(recentlyClosed().size())+L",\"closePending\":"+(pendingCloseId?L"true":L"false")+L",\"refreshFailures\":"+std::to_wstring(failures)+L",\"lastOperation\":"+json(lastOperation)+L",\"lastError\":"+json(hex(lastError))+L",\"inputTraceAvailable\":"+(inputTraceAvailable()?L"true":L"false")+L",\"moduleSha256\":"+json(moduleSha256())+L",\"moduleHashReadable\":"+(!moduleSha256().empty()?L"true":L"false")+L",\"logSchema\":1,\"droppedLogRecords\":"+std::to_wstring(runtimelog::recorder().lost())+L",\"privacy\":\"No document names, paths, content, account names or legacy raw logs\"}";
 }
 void Session::showDiagnostics(HWND owner){
-    auto keep=shared_from_this();std::wstring advice=L"openOfficeTab 0.3.2\n\n";
+    auto keep=shared_from_this();std::wstring advice=L"openOfficeTab 0.3.3\n\n";
     if(!factory)advice+=tr(L"Office 尚未提供标签窗格工厂。请保存后重开 Office，或在安装器中检查和修复注册。\n");
     if(!settings.visible)advice+=tr(L"标签栏当前被隐藏，可使用“恢复标签栏与窗口”。\n");
     if(settings.autoHide)advice+=tr(L"已启用单标签自动隐藏。\n");

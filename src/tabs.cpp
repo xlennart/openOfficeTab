@@ -465,8 +465,9 @@ void Tabs::paint(HDC target,RECT rc){
         bool shrink=session->settings.widthMode==2;
         std::vector<tablayout::Slot> slots;
         if(side){
-            rowH=std::max(1,MulDiv(tablayout::rowHeight,scale,96));
-            const int capacity=std::max(0,(height-contentTop)/rowH-1);
+            rowH=std::max(1,MulDiv(tablayout::sidebarRowHeight,scale,96));
+            const int footerHeight=MulDiv(tablayout::rowHeight,scale,96);
+            const int capacity=std::max(0,(height-contentTop-footerHeight)/rowH);
             const int count=(int)views.size();
             hasOverflow=count>capacity;
             offset=std::clamp(offset,0,std::max(0,count-capacity));
@@ -547,8 +548,9 @@ void Tabs::paint(HDC target,RECT rc){
     }
     if(side){button=std::min(button,available/3);nextButton=contentLeft+(available-3*button)/2;}
     else nextButton=std::min(nextButton,std::max(0,width-3*button));
-    int buttonTop=side?std::max(0,height-rowH):(rows-1)*rowH;
-    int buttonBottom=buttonTop+rowH-MulDiv(2,scale,96);
+    int buttonHeight=side?MulDiv(tablayout::rowHeight,scale,96):rowH;
+    int buttonTop=side?std::max(0,height-buttonHeight):(rows-1)*rowH;
+    int buttonBottom=buttonTop+buttonHeight-MulDiv(2,scale,96);
     addRect={nextButton,buttonTop,nextButton+button,buttonBottom};listRect={nextButton+button,buttonTop,nextButton+2*button,buttonBottom};settingsRect={nextButton+2*button,buttonTop,nextButton+3*button,buttonBottom};
     auto icon=[&](RECT r,int kind){
         POINT cursor{};GetCursorPos(&cursor);ScreenToClient(hwnd,&cursor);
@@ -623,7 +625,28 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
         else if(id&&id==was){if(closeHit)s->close(id);else s->activate(id,hostWindow);}
         else if(!was&&PtInRect(&addRect,p))s->create(false,hostWindow);
         else if(!was&&PtInRect(&settingsRect,p)){ClientToScreen(display,&p);s->options(display,p);}
-        else if(!was&&PtInRect(&listRect,p)){HMENU m=CreatePopupMenu();UINT n=1;std::vector<unsigned long long> ids;for(auto& v:s->tabViews(hostWindow)){AppendMenuW(m,MF_STRING|(v->id==s->displayedTabId(hostWindow)?MF_CHECKED:0),n++,(v->title+(v->saved?L"":L" *")).c_str());ids.push_back(v->id);}ClientToScreen(display,&p);UINT choice=TrackPopupMenu(m,TPM_RETURNCMD|TPM_NONOTIFY,p.x,p.y,0,display,nullptr);DestroyMenu(m);if(choice&&choice<=ids.size())s->activate(ids[choice-1],hostWindow);}if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);return;}
+        else if(!was&&PtInRect(&listRect,p)){
+            // Keep the native menu in Excel formula mode, where a search field would take focus from the formula.
+            if(!s->searchTabs(hostWindow)){
+                auto list=CreatePopupMenu();
+                if(list){
+                    std::vector<unsigned long long> ids;
+                    for(const auto& view:s->tabViews(hostWindow)){
+                        auto label=view->title+(view->saved?L"":L" *");
+                        ids.push_back(view->id);
+                        AppendMenuW(list,MF_STRING|(view->id==s->displayedTabId(hostWindow)?MF_CHECKED:0),
+                            static_cast<UINT>(ids.size()),label.c_str());
+                    }
+                    ClientToScreen(display,&p);
+                    auto choice=TrackPopupMenu(list,TPM_RETURNCMD|TPM_NONOTIFY,p.x,p.y,0,display,nullptr);
+                    DestroyMenu(list);
+                    if(choice>0&&static_cast<size_t>(choice)<=ids.size())s->activate(ids[choice-1],hostWindow);
+                }
+            }
+        }
+        if(IsWindow(display))InvalidateRect(display,nullptr,FALSE);
+        return;
+    }
     if(msg==WM_MBUTTONUP&&id){s->close(id);return;}
     if(msg==WM_LBUTTONDBLCLK){if(edgeAt(p)||sidebarEdgeAt(p))return;if(id&&s->settings.doubleClose)s->close(id);else if(!id&&!PtInRect(&addRect,p)&&!PtInRect(&listRect,p)&&!PtInRect(&settingsRect,p))s->create(false,hostWindow);return;}
     if(msg==WM_RBUTTONUP){ClientToScreen(display,&p);if(id)s->menu(display,id,p);else s->options(display,p);}

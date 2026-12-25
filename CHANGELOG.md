@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.3.3
+
+- 文档列表支持按文件名搜索和键盘切换，可在管理中心配置打开搜索的快捷键。 / Search tabs by file name, switch with the keyboard, and assign a search shortcut in the management center.
+- 增高侧栏标签，并加宽收起侧栏的边缘触发区。 / Taller sidebar tabs and a wider edge reveal area for collapsed sidebars.
+- [版本说明 / Release notes](docs/release-notes-v0.3.3.md)
+
 ## 0.3.2
 
 - 新增左右侧栏、拖动调宽、边缘唤出和收起快捷键。 / Added left and right tab bars, drag resizing, optional edge reveal, and a collapse shortcut.

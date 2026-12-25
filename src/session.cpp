@@ -504,7 +504,7 @@ bool Session::excelEditing()const{
 bool Session::queueTabShortcut(HWND root,int shortcut,bool repeated){
     if(stopped||executing||refreshing||frameDialogActive||windowFrameBusy()||!timer)return false;
     const bool sidebar=shortcut&&shortcut==settings.shortcutSidebar&&tablayout::sideDock(settings.position)&&showTabs(root);
-    if(!shortcut||(!sidebar&&shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious&&shortcut!=settings.shortcutToggle))return false;
+    if(!shortcut||(!sidebar&&shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious&&shortcut!=settings.shortcutToggle&&shortcut!=settings.shortcutSearch))return false;
     if(GetForegroundWindow()!=root||!IsWindowEnabled(root))return false;
     if(std::none_of(views.begin(),views.end(),[root](const auto& view){return !view->independent&&view->hwnd==root;}))return false;
     if(host==Host::Excel&&excelinput::mode(root)!=0)return false;
@@ -517,6 +517,7 @@ void Session::processTabShortcut(HWND root,int shortcut){
     auto selected=displayedTabId(root);
     if(!selected)return;
     if(shortcut==settings.shortcutToggle){toggleVisible();return;}
+    if(shortcut==settings.shortcutSearch){searchTabs(root);return;}
     if(shortcut==settings.shortcutSidebar&&showTabs(root)){toggleSidebar();return;}
     if(!showTabs(root)||(shortcut!=settings.shortcutNext&&shortcut!=settings.shortcutPrevious))return;
     auto tabs=tabViews(root);
@@ -1035,7 +1036,7 @@ bool Session::recover(){
     panes.clear();settings.save();bool ok=refresh();lastOperation=ok?L"recovery.completed":L"recovery.deferred";if(ok)lastError=S_OK;defer();return ok;
 }
 std::wstring Session::state()const{
-    std::wstring r=L"{\"version\":\"0.3.2\",\"host\":"+json(hostName(host))+L",\"style\":"+json(settings.barStyle==1?L"open":L"browser")+L",\"activeId\":"+std::to_wstring(activeId)+L",\"activeTabId\":"+std::to_wstring(activeTabId())+L",\"tabCount\":"+std::to_wstring(tabViews().size())+L",\"visible\":"+(settings.visible?L"true":L"false")+L",\"group\":"+(settings.group?L"true":L"false")+L",\"panes\":"+std::to_wstring(panes.size())+L",\"views\":[";
+    std::wstring r=L"{\"version\":\"0.3.3\",\"host\":"+json(hostName(host))+L",\"style\":"+json(settings.barStyle==1?L"open":L"browser")+L",\"activeId\":"+std::to_wstring(activeId)+L",\"activeTabId\":"+std::to_wstring(activeTabId())+L",\"tabCount\":"+std::to_wstring(tabViews().size())+L",\"visible\":"+(settings.visible?L"true":L"false")+L",\"group\":"+(settings.group?L"true":L"false")+L",\"panes\":"+std::to_wstring(panes.size())+L",\"views\":[";
     for(size_t i=0;i<views.size();i++){auto& v=views[i];if(i)r+=L",";r+=L"{\"id\":"+std::to_wstring(v->id)+L",\"hwnd\":"+std::to_wstring((UINT_PTR)v->hwnd)+L",\"title\":"+json(v->title)+L",\"groupId\":"+std::to_wstring(v->groupId)+L",\"saved\":"+(v->saved?L"true":L"false")+L",\"readOnly\":"+(v->readOnly?L"true":L"false")+L",\"locked\":"+(v->locked?L"true":L"false")+L",\"independent\":"+(v->independent?L"true":L"false")+L",\"taskbarRemoved\":"+(v->taskbarRemoved?L"true":L"false")+L",\"manualTabWidth\":"+std::to_wstring(v->manualTabWidth)+L",\"moved\":"+(v->moved?L"true":L"false")+L"}";}
     r+=L"],\"mixedTabs\":[";
     auto current=find(activeId);bool firstMixed=true;
@@ -1131,5 +1132,5 @@ void Session::options(HWND owner,POINT pt){
     if(cmd>=tabmenu::languageCommand&&cmd<=tabmenu::languageCommand+i18n::languageCount)
         setLanguage((int)(cmd-tabmenu::languageCommand));
     if(cmd==17)recentMenu(owner,pt);if(cmd==18)resetAllFilePreferences();
-    if(cmd==11)MessageBoxW(owner,tr(L"openOfficeTab 0.3.2\n永久免费 · MIT 开源\nWord / Excel / PowerPoint\n\n浏览器圆角标签 · 原生 Office 文档与保存流程\n拖动排序，中键关闭，右键更多操作。\n\n标签锁定仅防止标签栏误关，不替代 Office 文档保护。"),tr(L"关于 openOfficeTab"),MB_OK|MB_ICONINFORMATION);
+    if(cmd==11)MessageBoxW(owner,tr(L"openOfficeTab 0.3.3\n永久免费 · MIT 开源\nWord / Excel / PowerPoint\n\n浏览器圆角标签 · 原生 Office 文档与保存流程\n拖动排序，中键关闭，右键更多操作。\n\n标签锁定仅防止标签栏误关，不替代 Office 文档保护。"),tr(L"关于 openOfficeTab"),MB_OK|MB_ICONINFORMATION);
 }

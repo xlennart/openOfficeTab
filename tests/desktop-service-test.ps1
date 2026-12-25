@@ -110,6 +110,15 @@ Assert ($sidebar.appearance.shortcutSidebar -eq 834 -and $sidebar.appearance.sho
 $duplicateSidebar=$false
 try{[void](Invoke-OotDesktopAction appearance ('{"changes":{"shortcutSidebar":265}}'|ConvertFrom-Json))}catch{$duplicateSidebar=$true}
 Assert $duplicateSidebar 'The sidebar shortcut cannot conflict with another tab command'
+$search=Invoke-OotDesktopAction appearance ('{"changes":{"shortcutSearch":338}}'|ConvertFrom-Json)
+Assert ($search.appearance.shortcutSearch -eq 338 -and $search.appearance.shortcutSidebar -eq 834) 'The search shortcut persists without changing the sidebar shortcut'
+foreach($json in @('{"changes":{"shortcutSearch":834}}','{"changes":{"shortcutSidebar":338}}')){
+    $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
+    $rejected=$false
+    try{[void](Invoke-OotDesktopAction appearance ($json|ConvertFrom-Json))}catch{$rejected=$true}
+    Assert $rejected 'The search and sidebar shortcut cannot share a binding'
+    Assert ([OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini')) -eq $before) 'Rejecting a search shortcut conflict does not alter settings'
+}
 $initialRoot=$script:DataRoot
 [void](Invoke-OotDesktopAction language ([pscustomobject]@{mode=2}))
 [void](Invoke-OotDesktopAction appearance ('{"changes":{"accentPosition":2,"barColor":"#DDEEFF","customBarColor":true,"position":0}}'|ConvertFrom-Json))
@@ -123,6 +132,7 @@ try{
     Assert ($imported.language.mode -eq 2 -and $imported.language.locale -eq 'en' -and $imported.appearance.tabWidth -eq 184 -and $imported.appearance.shortcutNext -eq 265 -and $imported.appearance.position -eq 0) 'Language, appearance, side docking and shortcut preferences migrate together'
     Assert ($imported.preferences.updateChannel -eq 'stable' -and -not $imported.preferences.autoCheck) 'Import keeps the target update preferences'
     Assert ($imported.appearance.shortcutSidebar -eq 834) 'The sidebar shortcut migrates to another profile'
+    Assert ($imported.appearance.shortcutSearch -eq 338) 'The search shortcut migrates to another profile'
     Assert ((Invoke-OotDesktopAction export-settings @{} | ConvertTo-Json -Depth 5) -eq $profile) 'Portable preferences round trip, including the custom color and underline position'
     $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
     foreach($invalid in @(

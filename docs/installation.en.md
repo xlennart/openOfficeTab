@@ -2,6 +2,10 @@
 
 [简体中文](installation.md)
 
+## 0.3.3
+
+Select **⌄ Document list** on the tab bar to search by file name. Use Up and Down to select, Enter to switch, or Esc to dismiss the list. Assign a shortcut for **Search tabs** under **Appearance** in the management center. Left and right sidebars have taller tab rows and a wider hover area when collapsed.
+
 ## Transfer settings between computers
 
 Open **Appearance** in the management center and select **Export settings**. Install openOfficeTab on the other computer, then select **Import settings** on the same page and choose the JSON file. The file contains preferences such as interface language, tab appearance, and shortcuts. Imported docking and visibility preferences also apply to running add-ins that support live syncing.

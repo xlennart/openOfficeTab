@@ -1,6 +1,7 @@
 #include "../src/tabs.h"
 #include "../src/layout.h"
 #include "../src/tab-color.h"
+#include "../src/tab-search.h"
 #include <cassert>
 #include <iostream>
 #include <set>
@@ -19,6 +20,18 @@ public:
 };
 int main(){
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+    assert(tabsearch::matches(L"Quarterly Results.xlsx", L"results"));
+    assert(tabsearch::matches(L"月报第十期.xlsx", L"第十期"));
+    assert(!tabsearch::matches(L"Quarterly Results.xlsx", L"annual"));
+    std::vector<tabsearch::Entry> searchEntries{
+        {1,L"Report.xlsx",L"Report.xlsx",L"C:\\Team\\",true},
+        {2,L"report.xlsx",L"report.xlsx",L"D:\\Client\\",false},
+        {3,L"notes.docx",L"notes.docx",L"C:\\Team\\",true}
+    };
+    tabsearch::markDuplicates(searchEntries);
+    assert(searchEntries[0].label().find(L"C:\\Team\\")!=std::wstring::npos);
+    assert(searchEntries[1].label().find(L" *")!=std::wstring::npos);
+    assert(searchEntries[2].label()==L"notes.docx");
     Ptr<IDispatch> app(new FakeApplication(),false);
     auto session=std::make_shared<Session>(app.get());
     session->settings=Settings{};session->settings.widthMode=0;

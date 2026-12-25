@@ -37,6 +37,7 @@ struct Settings {
     bool visible=true,group=true,dark=false,autoHide=false,doubleClose=false,boldActiveTab=false,sidebarEdgeReveal=false;
     int themeMode=0,frameCloseAction=0,language=0; // Windows / Chinese / English / French
     int shortcutNext=0,shortcutPrevious=0,shortcutToggle=0,shortcutSidebar=0; // Encoded chords; 0 is disabled.
+    int shortcutSearch=0;
     int position=1; // msoCTPDockPositionTop
     int tabWidth=120,sidebarWidth=120,widthMode=2; // DIP; fixed, title, shrink
     bool wrapTabs=true;
@@ -182,6 +183,7 @@ public:
     void widthDialog(HWND owner);void showDiagnostics(HWND owner);void exportDiagnostics(HWND owner);
     void menu(HWND owner,unsigned long long id,POINT pt);
     void options(HWND owner,POINT pt);
+    bool searchTabs(HWND owner);
     bool openManagement(HWND owner,const wchar_t* page=L"overview");
     void report(const ComError& e);
     void persistView(const View& view);void initializePreference(View& view,bool isNew,const std::wstring& oldPath);

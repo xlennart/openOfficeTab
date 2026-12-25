@@ -23,6 +23,8 @@ public static class OotTestShortcut {
  [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left,Top,Right,Bottom; }
  delegate bool WindowVisitor(IntPtr window,IntPtr data);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window,uint command);
+ [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog,int id);
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int p);
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr w);
@@ -98,6 +100,28 @@ public static class OotTestShortcut {
   } finally {
    for(int i=modifiers.Length-1;i>=0;i--)keybd_event(modifiers[i],0,2,UIntPtr.Zero);
   }
+ }
+ public static long SearchDialog(long owner,int pid) {
+  for(int attempt=0;attempt<40;attempt++){
+   var dialog=GetForegroundWindow();
+   int actualPid;
+   if(GetWindowThreadProcessId(dialog,out actualPid)!=0&&actualPid==pid&&
+      GetWindow(dialog,4)==new IntPtr(owner)&&GetDlgItem(dialog,101)!=IntPtr.Zero&&GetDlgItem(dialog,102)!=IntPtr.Zero)
+    return dialog.ToInt64();
+   Thread.Sleep(50);
+  }
+  throw new InvalidOperationException("The fixture search dialog did not open.");
+ }
+ public static int Search(long handle,int pid,string query) {
+  var dialog=new IntPtr(handle);
+  int actualPid;
+  if(GetForegroundWindow()!=dialog||GetWindowThreadProcessId(dialog,out actualPid)==0||actualPid!=pid)
+   throw new InvalidOperationException("Search dialog ownership changed.");
+  UIntPtr result;
+  if(SendMessageTimeout(GetDlgItem(dialog,101),0x000c,IntPtr.Zero,query,2,1000,out result)==IntPtr.Zero||
+     SendMessageTimeout(GetDlgItem(dialog,102),0x1004,IntPtr.Zero,null,2,1000,out result)==IntPtr.Zero)
+   throw new InvalidOperationException("The native search controls did not respond.");
+  return (int)result.ToUInt64();
  }
  public static int[] CheckColors(long handle,int pid,Rectangle area,int panel,int selected,string png) {
   Focus(handle,pid);
@@ -274,7 +298,7 @@ try{
   visible=if($raw.openOfficetab.visible -eq '0'){'0'}else{'1'}
   customBarColor=if($raw.openOfficetab.customBarColor -eq '1'){'1'}else{'0'}
  }
- Set-Appearance @{themeMode=1;barStyle=0;grayPanel=$false;group=$true;tabWidth=120;widthMode=0;shortcutNext=295;shortcutPrevious=1317;shortcutToggle=7}
+ Set-Appearance @{themeMode=1;barStyle=0;grayPanel=$false;group=$true;tabWidth=120;widthMode=0;shortcutNext=295;shortcutPrevious=1317;shortcutToggle=7;shortcutSidebar=0;shortcutSearch=1354}
  [OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab','{"visible":"1","customBarColor":"0"}')
  if($WordOfficeTheme -eq 'black'){
   if($Architecture -ne 'x86' -or $HostName -ne 'Word' -or !$root.StartsWith('C:\OOT-QA\runs\',[StringComparison]::OrdinalIgnoreCase)){throw 'The temporary Office theme override is limited to the fixed Word test guest.'}
@@ -304,6 +328,25 @@ try{
  $state=Wait-State {param($s) $s.tabCount -eq 2 -and $s.visible -and $s.diagnostics.barBackground -eq '#FFFFFF' -and @(Get-VisiblePane $s).Count -eq 1} 'opening the white panel'
  if($state.diagnostics.moduleSha256 -ne $report.dllSha256){throw 'Loaded add-in hash mismatch.'}
  $report.officeVersion=$state.diagnostics.officeVersion
+ $source=$state.views|Where-Object id -eq $state.activeId
+ $target=$state.views|Where-Object id -ne $state.activeId
+ Press-Shortcut $state 0x4a @(0x11,0x10)
+ $search=[OotTestShortcut]::SearchDialog([long]$source.hwnd,$owned.Id)
+ try{
+  if([OotTestShortcut]::Search($search,$owned.Id,'') -ne 2){throw 'The search dialog omitted an open tab.'}
+  if([OotTestShortcut]::Search($search,$owned.Id,'openOfficeTab-no-matching-fixture') -ne 0){throw 'Search retained an unrelated tab.'}
+ }finally{[OotTestShortcut]::Press($search,$owned.Id,0x1b)}
+ $state=Wait-State {param($s) $s.activeId -eq $source.id} 'canceling tab search without switching'
+ Press-Shortcut $state 0x4a @(0x11,0x10)
+ $search=[OotTestShortcut]::SearchDialog([long]$source.hwnd,$owned.Id)
+ $accepted=$false
+ try{
+  if([OotTestShortcut]::Search($search,$owned.Id,[string]$target.title) -ne 1){throw 'The fixture title did not resolve to a unique search result.'}
+  [OotTestShortcut]::Press($search,$owned.Id,0x0d)
+  $accepted=$true
+ }finally{if(!$accepted){[OotTestShortcut]::Press($search,$owned.Id,0x1b)}}
+ $state=Wait-State {param($s) $s.activeId -eq $target.id} 'switching to the search result'
+ $report.checks+=@{name='tab-search-filter-cancel-and-activate'}
  Check-Panel $state 0xffffff 0xededed 'white'
  Set-Appearance @{grayPanel=$true}
  [void]$api.SyncSettings()
@@ -385,7 +428,7 @@ try{
  }
  if($original){
   try{
-   Set-Appearance @{themeMode=$original.themeMode;barStyle=$original.barStyle;grayPanel=$original.grayPanel;group=$original.group;tabWidth=$original.tabWidth;widthMode=$original.widthMode;shortcutNext=$original.shortcutNext;shortcutPrevious=$original.shortcutPrevious;shortcutToggle=$original.shortcutToggle}
+   Set-Appearance @{themeMode=$original.themeMode;barStyle=$original.barStyle;grayPanel=$original.grayPanel;group=$original.group;tabWidth=$original.tabWidth;widthMode=$original.widthMode;shortcutNext=$original.shortcutNext;shortcutPrevious=$original.shortcutPrevious;shortcutToggle=$original.shortcutToggle;shortcutSidebar=$original.shortcutSidebar;shortcutSearch=$original.shortcutSearch}
    if($originalNative){[OpenOfficeTab.Desktop.Api]::Merge($script:DataRoot,'openOfficetab',($originalNative|ConvertTo-Json -Compress))}
    $report.preferencesRestored=$true
   }catch{$report.restoreError=$_.Exception.Message}

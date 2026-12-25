@@ -48,11 +48,13 @@ function Get-OotState {
     $previous=ConvertTo-OotShortcut (Number 'shortcutPrevious' 0)
     $toggle=ConvertTo-OotShortcut (Number 'shortcutToggle' 0)
     $sidebar=ConvertTo-OotShortcut (Number 'shortcutSidebar' 0)
+    $search=ConvertTo-OotShortcut (Number 'shortcutSearch' 0)
     if($previous -eq $next){$previous=0}
     if($toggle -eq $next -or $toggle -eq $previous){$toggle=0}
     if($sidebar -in @($next,$previous,$toggle)){$sidebar=0}
+    if($search -in @($next,$previous,$toggle,$sidebar)){$search=0}
     $state=[ordered]@{
-        version='0.3.2';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
+        version='0.3.3';installed=@($hosts|Where-Object {$_.registered -and $_.dllExists}).Count -gt 0
         centerInstalled=[bool]($center -and (Test-Path -LiteralPath $center -PathType Leaf))
         architecture=$architecture;compatible=[Environment]::Is64BitOperatingSystem -and $architecture -in @('x64','x86');officeRunning=if($TestRoot){$false}else{[OpenOfficeTab.Desktop.Api]::OfficeRunning()};hosts=$hosts
         appearance=[ordered]@{themeMode=(Number 'themeMode' 0);barStyle=(Number 'barStyle' 1);grayPanel=(Number 'grayPanel' 0) -eq 1;accentHover=$native.accentHover -eq '1';tabWidth=(Number 'tabWidth' 120);widthMode=(Number 'widthMode' 2);wrapTabs=$native.wrapTabs -ne '0';maxTabRows=(Number 'maxTabRows' 4);autoHide=$native.autoHide -eq '1';doubleClose=$native.doubleClose -eq '1';group=$native.group -ne '0';position=(Number 'position' 1);frameCloseAction=(Number 'frameCloseAction' 0);boldActiveTab=$native.boldActiveTab -eq '1';centerThemeMode=(Number 'centerThemeMode' 0);shortcutNext=$next;shortcutPrevious=$previous;shortcutToggle=$toggle;shortcutSidebar=$sidebar}
@@ -61,6 +63,7 @@ function Get-OotState {
     }
     $validColor=[string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'
     $state.appearance.visible=$native.visible -ne '0'
+    $state.appearance.shortcutSearch=$search
     $sidebarWidth=Number 'sidebarWidth' $state.appearance.tabWidth
     $state.appearance.sidebarWidth=if($sidebarWidth -ge 80 -and $sidebarWidth -le 360){$sidebarWidth}else{120}
     $state.appearance.sidebarEdgeReveal=$native.sidebarEdgeReveal -eq '1'
@@ -83,7 +86,7 @@ function Get-OotSelectedHosts($Request,[bool]$AllowEmpty=$true){
 function Get-OotAppearanceChanges($Appearance){
     $changes=@{}
     $existingShortcutKeys=@('shortcutNext','shortcutPrevious','shortcutToggle')
-    $shortcutKeys=$existingShortcutKeys+@('shortcutSidebar')
+    $shortcutKeys=$existingShortcutKeys+@('shortcutSidebar','shortcutSearch')
     foreach($property in $Appearance.PSObject.Properties){
         $key=$property.Name;$value=$property.Value
         if($key -in @('visible','autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor','sidebarEdgeReveal')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
@@ -101,20 +104,30 @@ function Get-OotAppearanceChanges($Appearance){
         $changes[$key]=[string]$value
     }
     $submitted=@($existingShortcutKeys|Where-Object {$changes.ContainsKey($_)})
-    if($submitted.Count -or $changes.ContainsKey('shortcutSidebar')){
+    $optionalShortcuts=@('shortcutSidebar','shortcutSearch')
+    if($submitted.Count -or @($optionalShortcuts|Where-Object {$changes.ContainsKey($_)}).Count){
         if($submitted.Count -ne 0 -and $submitted.Count -ne $existingShortcutKeys.Count){throw 'Tab shortcuts must be distinct.'}
         $assigned=@($submitted|ForEach-Object {[int]$changes[$_]}|Where-Object {$_ -ne 0})
         if(@($assigned|Sort-Object -Unique).Count -ne $assigned.Count){throw 'Tab shortcuts must be distinct.'}
-        if(!$submitted.Count -or !$changes.ContainsKey('shortcutSidebar')){
+        if(!$submitted.Count -or @($optionalShortcuts|Where-Object {!$changes.ContainsKey($_)}).Count){
             $stored=([OpenOfficeTab.Desktop.Api]::Read($script:DataRoot)|ConvertFrom-Json).openOfficetab
         }
         if(!$submitted.Count){
             $assigned=@($existingShortcutKeys|ForEach-Object {ConvertTo-OotShortcut ([int]$stored.$_)}|Where-Object {$_ -ne 0})
         }
-        if($changes.ContainsKey('shortcutSidebar')){
-            if([int]$changes.shortcutSidebar -in $assigned){throw 'Tab shortcuts must be distinct.'}
-        }elseif((ConvertTo-OotShortcut ([int]$stored.shortcutSidebar)) -in $assigned){
-            $changes.shortcutSidebar='0'
+        foreach($key in $optionalShortcuts){
+            if($changes.ContainsKey($key)){
+                $value=[int]$changes[$key]
+                if($value -in $assigned){throw 'Tab shortcuts must be distinct.'}
+            }else{
+                $value=ConvertTo-OotShortcut ([int]$stored.$key)
+                if($value -in $assigned){
+                    if(!$submitted.Count -and $key -eq 'shortcutSearch'){throw 'Tab shortcuts must be distinct.'}
+                    if($submitted.Count){$changes[$key]='0'}
+                    $value=0
+                }
+            }
+            if($value){$assigned+=$value}
         }
     }
     return $changes
