@@ -573,6 +573,18 @@ void Tabs::paint(HDC target,RECT rc){
     }
     SelectObject(d,oldFont);if(boldFont)DeleteObject(boldFont);DeleteObject(font);RestoreDC(d,savedClip);BitBlt(target,rc.left,rc.top,width,height,d,0,0,SRCCOPY);SelectObject(d,oldBmp);DeleteObject(bmp);DeleteDC(d);
 }
+bool Tabs::DocumentListAnchor(RECT& button, RECT& bar){
+    const auto display=NativeWindow();
+    if(!display||!IsWindowVisible(display)||IsRectEmpty(&listRect))return false;
+    windowlayout::PhysicalCoordinates coordinates;
+    RECT displayBounds{};
+    if(!GetWindowRect(display,&displayBounds))return false;
+    RECT listBounds=listRect;
+    MapWindowPoints(display,nullptr,reinterpret_cast<POINT*>(&listBounds),2);
+    if(!IntersectRect(&button,&listBounds,&displayBounds))return false;
+    bar=displayBounds;
+    return true;
+}
 void Tabs::click(UINT msg,WPARAM,LPARAM lp){
     if(msg==WM_MOUSELEAVE){
         trackingMouse=false;

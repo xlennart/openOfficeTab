@@ -105,28 +105,61 @@ void Session::renameDialog(HWND owner,unsigned long long id){
 bool Session::searchTabs(HWND owner) {
     if (stopped || executing || refreshing || frameDialogActive || !ownedWindow(owner) ||
         !IsWindowEnabled(owner) || (host == Host::Excel && excelinput::mode(owner) != 0)) return false;
-    auto keep = shared_from_this();
-    tabsearch::Dialog choice{*this};
-    choice.initial = displayedTabId(owner);
+    if (tabSearch) {
+        const bool sameOwner = tabSearch->owner == owner;
+        closeTabSearch();
+        if (sameOwner) return true;
+    }
+    windowlayout::PhysicalCoordinates coordinates;
+    RECT button{}, bar{};
+    for (const auto& pane : panes) {
+        const auto view = find(pane.viewId);
+        if (view && view->hwnd == owner && pane.control && pane.control->DocumentListAnchor(button, bar)) break;
+    }
+    if (IsRectEmpty(&button)) {
+        if (!GetClientRect(owner, &bar)) return false;
+        MapWindowPoints(owner, nullptr, reinterpret_cast<POINT*>(&bar), 2);
+        const int inset = MulDiv(12, dpi(owner), 96);
+        const LONG x = settings.position == 2 ? bar.right - inset : bar.left + inset;
+        const LONG y = settings.position == 3 ? bar.bottom - inset : bar.top + inset;
+        button = {x, y, x + 1, y + 1};
+        bar = button;
+    }
+    auto choice = std::make_shared<tabsearch::Popup>(*this, owner, button, bar, settings.position);
+    choice->initial = displayedTabId(owner);
     auto group = tabViews(owner);
     std::set<unsigned long long> seen;
     auto append = [&](const std::shared_ptr<View>& view) {
         if (!seen.insert(view->id).second) return;
         const auto separator = view->path.find_last_of(L"\\/");
-        choice.entries.push_back({view->id, view->title, view->path.empty() ? view->title : documentrename::leaf(view->path),
+        choice->entries.push_back({view->id, view->title, view->path.empty() ? view->title : documentrename::leaf(view->path),
             separator == std::wstring::npos ? L"" : view->path.substr(0, separator + 1), view->saved});
     };
     for (const auto& view : group) append(view);
     for (const auto& view : views) if (!view->independent) append(view);
-    if (choice.entries.empty()) return false;
-    tabsearch::markDuplicates(choice.entries);
+    if (choice->entries.empty()) return false;
+    tabsearch::markDuplicates(choice->entries);
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
     if (!InitCommonControlsEx(&controls)) return false;
     appearanceui::Template data;
-    const auto result = DialogBoxIndirectParamW(module, &data.dialog, owner, tabsearch::dialogProc,
-        reinterpret_cast<LPARAM>(&choice));
-    if (result == IDOK && ownedWindow(owner)) activate(choice.selected, owner);
-    return result != -1;
+    data.dialog.style = WS_POPUP | WS_BORDER | WS_CLIPCHILDREN;
+    data.dialog.dwExtendedStyle = WS_EX_TOOLWINDOW;
+    tabSearch = choice;
+    const auto popup = CreateDialogIndirectParamW(module, &data.dialog, owner, tabsearch::dialogProc,
+        reinterpret_cast<LPARAM>(choice.get()));
+    if (!popup || choice->window != popup) {
+        if (tabSearch == choice) tabSearch.reset();
+        return false;
+    }
+    ShowWindow(popup, SW_SHOWNORMAL);
+    SetFocus(GetDlgItem(popup, tabsearch::queryId));
+    return true;
+}
+HWND Session::tabSearchWindow()const{
+    return tabSearch ? tabSearch->window : nullptr;
+}
+void Session::closeTabSearch(){
+    if (const auto window = tabSearchWindow()) DestroyWindow(window);
 }
 void Session::widthDialog(HWND owner){
     auto keep = shared_from_this();

@@ -30,6 +30,7 @@ class PaneChrome;
 class RootObserver;
 class WindowInputObserver;
 class WindowMask;
+namespace tabsearch { struct Popup; }
 struct GroupSlot {WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};RECT bounds{};bool minimized=false;};
 struct FrameCloseChoice {int action=0;bool remember=false;}; // 0 cancel, 1 current, 2 group
 struct Pane {unsigned long long viewId=0;Ptr<IDispatch> office;Ptr<ITabBinding> control;std::shared_ptr<PaneChrome> chrome;unsigned initAttempts=0;long requestedExtent=0;int dockPosition=-1;bool sidebarOpening=false;};
@@ -66,6 +67,7 @@ public:
     std::vector<std::wstring> pendingRecent;
     std::vector<std::shared_ptr<View>> views;
     std::vector<Pane> panes;
+    std::shared_ptr<tabsearch::Popup> tabSearch;
     bool sidebarCollapsed=false;
     HWND sidebarRevealRoot=nullptr,sidebarHoverRoot=nullptr;
     ULONGLONG sidebarHoverSince=0;
@@ -184,6 +186,8 @@ public:
     void menu(HWND owner,unsigned long long id,POINT pt);
     void options(HWND owner,POINT pt);
     bool searchTabs(HWND owner);
+    void closeTabSearch();
+    HWND tabSearchWindow()const;
     bool openManagement(HWND owner,const wchar_t* page=L"overview");
     void report(const ComError& e);
     void persistView(const View& view);void initializePreference(View& view,bool isNew,const std::wstring& oldPath);

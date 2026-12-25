@@ -1,8 +1,13 @@
 #pragma once
 #include "dialog-theme.h"
+#include "layout.h"
+#include "window-layout.h"
+#include <oleacc.h>
 
 namespace tabsearch {
-constexpr int queryId = 101, resultsId = 102, emptyId = 103, queryLabelId = 104;
+constexpr int queryId = 101, resultsId = 102, emptyId = 103;
+// The SDK declares PROPID_ACC_NAME but does not provide it in uuid.lib.
+inline constexpr GUID accessibleNameProperty{0x608d3df8,0x8128,0x4aa7,{0xa4,0x28,0xf5,0x5e,0x49,0x26,0x72,0x91}};
 
 struct Entry {
     unsigned long long id;
@@ -31,13 +36,37 @@ inline void markDuplicates(std::vector<Entry>& entries) {
     for (auto& entry : entries) entry.duplicate = counts[entry.fileName] > 1;
 }
 
-struct Dialog {
+struct Popup {
     Session& session;
+    HWND owner;
+    RECT button, bar;
+    int dock;
+    HWND window = nullptr;
     std::vector<Entry> entries{};
     dialogui::Theme theme{};
-    unsigned long long initial = 0, selected = 0;
+    Ptr<IAccPropServices> accessibility{};
+    unsigned long long initial = 0;
     bool composing = false;
+
+    Popup(Session& session, HWND owner, RECT button, RECT bar, int dock)
+        : session(session), owner(owner), button(button), bar(bar), dock(dock) {}
 };
+
+inline RECT popupBounds(RECT button, RECT bar, RECT work, int dock, LONG width, LONG height) {
+    LONG x = button.left;
+    LONG y = button.bottom;
+    if (tablayout::sideDock(dock)) {
+        x = dock == 0 ? bar.right : bar.left - width;
+        if (dock == 0 && x + width > work.right) x = bar.left - width;
+        if (dock == 2 && x < work.left) x = bar.right;
+        y = button.bottom - height;
+    } else if ((dock == 3 && button.top - height >= work.top) || button.bottom + height > work.bottom) {
+        y = button.top - height;
+    }
+    x = std::clamp(x, work.left, std::max(work.left, work.right - width));
+    y = std::clamp(y, work.top, std::max(work.top, work.bottom - height));
+    return {x, y, x + width, y + height};
+}
 
 inline void selectRow(HWND list, int row) {
     if (row < 0 || row >= ListView_GetItemCount(list)) return;
@@ -45,7 +74,7 @@ inline void selectRow(HWND list, int row) {
     ListView_EnsureVisible(list, row, FALSE);
 }
 
-inline void refreshResults(HWND window, Dialog& state) {
+inline void refreshResults(HWND window, Popup& state) {
     auto list = GetDlgItem(window, resultsId);
     wchar_t text[256]{};
     GetDlgItemTextW(window, queryId, text, ARRAYSIZE(text));
@@ -75,71 +104,80 @@ inline void refreshResults(HWND window, Dialog& state) {
     InvalidateRect(list, nullptr, TRUE);
 }
 
-inline void accept(HWND window, Dialog& state, int row) {
+inline void accept(HWND window, Popup& state, int row) {
     LVITEMW item{};
     item.mask = LVIF_PARAM;
     item.iItem = row;
     if (row < 0 || !ListView_GetItem(GetDlgItem(window, resultsId), &item)) return;
     const auto index = static_cast<size_t>(item.lParam);
     if (index >= state.entries.size()) return;
-    state.selected = state.entries[index].id;
-    EndDialog(window, IDOK);
+    const auto id = state.entries[index].id;
+    const auto owner = state.owner;
+    auto session = state.session.shared_from_this();
+    DestroyWindow(window);
+    if (IsWindow(owner)) session->activate(id, owner);
 }
 
-inline LRESULT CALLBACK queryProc(HWND edit, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
-    auto& state = *reinterpret_cast<Dialog*>(data);
+inline LRESULT CALLBACK keyProc(HWND child, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
+    auto& state = *reinterpret_cast<Popup*>(data);
     if (msg == WM_IME_STARTCOMPOSITION) state.composing = true;
     if (msg == WM_IME_ENDCOMPOSITION || msg == WM_KILLFOCUS) state.composing = false;
-    if (msg == WM_NCDESTROY) RemoveWindowSubclass(edit, queryProc, 1);
-    const bool navigation = wp == VK_UP || wp == VK_DOWN;
-    if (msg == WM_GETDLGCODE && lp) {
-        const auto key = reinterpret_cast<const MSG*>(lp)->wParam;
-        if (key == VK_RETURN || (state.composing && key == VK_ESCAPE) || key == VK_UP || key == VK_DOWN)
-            return DefSubclassProc(edit, msg, wp, lp) | DLGC_WANTMESSAGE;
-    }
-    if (msg == WM_KEYDOWN && wp == VK_RETURN && !state.composing) {
-        auto window = GetParent(edit);
-        auto list = GetDlgItem(window, resultsId);
-        accept(window, state, ListView_GetNextItem(list, -1, LVNI_SELECTED));
+    if (msg == WM_NCDESTROY) RemoveWindowSubclass(child, keyProc, 1);
+    if (msg == WM_CHAR && !state.composing && (wp == VK_ESCAPE || wp == VK_RETURN || wp == VK_TAB)) return 0;
+    if (msg != WM_KEYDOWN || state.composing) return DefSubclassProc(child, msg, wp, lp);
+    const auto window = GetParent(child);
+    const auto edit = GetDlgItem(window, queryId);
+    const auto list = GetDlgItem(window, resultsId);
+    if (wp == VK_ESCAPE) {
+        PostMessageW(window, WM_CLOSE, 0, 0);
         return 0;
     }
-    if (msg == WM_KEYDOWN && navigation && !state.composing) {
-        auto list = GetDlgItem(GetParent(edit), resultsId);
+    if (wp == VK_TAB && IsWindowVisible(list)) {
+        SetFocus(child == edit ? list : edit);
+        return 0;
+    }
+    const int row = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    if (wp == VK_RETURN) {
+        accept(window, state, row);
+        return 0;
+    }
+    if (child == edit && (wp == VK_UP || wp == VK_DOWN)) {
         const int count = ListView_GetItemCount(list);
-        if (count > 0) {
-            const int row = ListView_GetNextItem(list, -1, LVNI_SELECTED);
-            selectRow(list, std::clamp(row + (wp == VK_UP ? -1 : 1), 0, count - 1));
-        }
+        if (count > 0) selectRow(list, std::clamp(row + (wp == VK_UP ? -1 : 1), 0, count - 1));
         return 0;
     }
-    return DefSubclassProc(edit, msg, wp, lp);
+    return DefSubclassProc(child, msg, wp, lp);
 }
 
-inline void layout(HWND window, Dialog& state) {
+inline void layout(HWND window, Popup& state) {
+    windowlayout::PhysicalCoordinates coordinates;
     auto& theme = state.theme;
     theme.initialize(window, state.session.host, state.session.darkMode(), state.session.language());
     MONITORINFO monitor{sizeof(monitor)};
-    GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
-    const int width = std::clamp(MulDiv(monitor.rcWork.right - monitor.rcWork.left, 96, theme.scale) - 28, 240, 550);
-    const int height = std::clamp(MulDiv(monitor.rcWork.bottom - monitor.rcWork.top, 96, theme.scale) - 64, 150, 310);
-    theme.place(window, queryLabelId, 12, 10, width - 24, 20);
-    theme.place(window, queryId, 12, 32, width - 24, 28);
-    theme.place(window, resultsId, 12, 68, width - 24, height - 80);
-    theme.place(window, emptyId, 14, 73, width - 28, height - 85);
+    if (!GetMonitorInfoW(MonitorFromRect(&state.button, MONITOR_DEFAULTTONEAREST), &monitor)) return;
     auto list = GetDlgItem(window, resultsId);
-    ListView_SetColumnWidth(list, 0, theme.px(width - 48));
+    theme.applyFonts(window, -1);
+    const int width = std::max(1, std::min(380, MulDiv(monitor.rcWork.right - monitor.rcWork.left, 96, theme.scale) - 4));
+    const int rows = static_cast<int>(std::min<size_t>(9, std::max<size_t>(2, state.entries.size())));
+    const int height = std::max(1, std::min(42 + rows * 24, MulDiv(monitor.rcWork.bottom - monitor.rcWork.top, 96, theme.scale) - 4));
+    theme.place(window, queryId, 6, 6, std::max(1, width - 12), 27);
+    theme.place(window, resultsId, 4, 38, std::max(1, width - 8), std::max(1, height - 42));
+    theme.place(window, emptyId, 8, 44, std::max(1, width - 16), std::max(1, height - 48));
+    ListView_SetColumnWidth(list, 0, theme.px(std::max(1, width - 29)));
     ListView_SetBkColor(list, theme.field);
     ListView_SetTextBkColor(list, CLR_NONE);
     ListView_SetTextColor(list, theme.foreground);
-    theme.applyFonts(window, -1);
-    theme.center(window, width, height);
-    theme.caption(window);
+    RECT frame = theme.rect(0, 0, width, height);
+    AdjustWindowRectExForDpi(&frame, WS_POPUP | WS_BORDER, FALSE, WS_EX_TOOLWINDOW, theme.scale);
+    const auto bounds = popupBounds(state.button, state.bar, monitor.rcWork, state.dock, frame.right - frame.left, frame.bottom - frame.top);
+    SetWindowPos(window, HWND_TOP, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, SWP_NOACTIVATE);
 }
 
 inline INT_PTR CALLBACK dialogProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
-    auto state = reinterpret_cast<Dialog*>(GetWindowLongPtrW(window, DWLP_USER));
+    auto state = reinterpret_cast<Popup*>(GetWindowLongPtrW(window, DWLP_USER));
     if (msg == WM_INITDIALOG) {
-        state = reinterpret_cast<Dialog*>(lp);
+        state = reinterpret_cast<Popup*>(lp);
+        state->window = window;
         SetWindowLongPtrW(window, DWLP_USER, lp);
         auto& session = state->session;
         SetWindowTextW(window, session.tr(L"搜索标签"));
@@ -147,13 +185,12 @@ inline INT_PTR CALLBACK dialogProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) 
             return CreateWindowExW(exStyle, cls, name, WS_CHILD | style, 0, 0, 0, 0, window,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), module, nullptr);
         };
-        control(L"STATIC", session.tr(L"按文件名搜索"), WS_VISIBLE | SS_NOPREFIX, 0, queryLabelId);
         auto edit = control(L"EDIT", L"", WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE, queryId);
         auto list = control(WC_LISTVIEWW, session.tr(L"文档列表"),
-            WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS, WS_EX_CLIENTEDGE, resultsId);
+            WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS, 0, resultsId);
         auto empty = control(L"STATIC", session.tr(L"没有匹配的标签"), SS_NOPREFIX, 0, emptyId);
         if (!edit || !list || !empty) {
-            EndDialog(window, IDCANCEL);
+            DestroyWindow(window);
             return TRUE;
         }
         ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP);
@@ -161,14 +198,28 @@ inline INT_PTR CALLBACK dialogProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) 
         column.mask = LVCF_WIDTH;
         ListView_InsertColumn(list, 0, &column);
         SendMessageW(edit, EM_SETLIMITTEXT, 255, 0);
-        SetWindowSubclass(edit, queryProc, 1, reinterpret_cast<DWORD_PTR>(state));
+        const auto searchLabel = session.tr(L"按文件名搜索");
+        SendMessageW(edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(searchLabel));
+        if (SUCCEEDED(CoCreateInstance(__uuidof(CAccPropServices), nullptr, CLSCTX_INPROC_SERVER,
+            __uuidof(IAccPropServices), reinterpret_cast<void**>(state->accessibility.out()))))
+            state->accessibility->SetHwndPropStr(edit, static_cast<DWORD>(OBJID_CLIENT), CHILDID_SELF, accessibleNameProperty, searchLabel);
+        SetWindowSubclass(edit, keyProc, 1, reinterpret_cast<DWORD_PTR>(state));
+        SetWindowSubclass(list, keyProc, 1, reinterpret_cast<DWORD_PTR>(state));
         layout(window, *state);
         refreshResults(window, *state);
-        SetFocus(edit);
         return FALSE;
     }
     if (!state) return FALSE;
     switch (msg) {
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) {
+            windowlayout::PhysicalCoordinates coordinates;
+            POINT point{};
+            // A second click on the same chevron is handled by its normal click action.
+            if (reinterpret_cast<HWND>(lp) != state->owner || GetKeyState(VK_LBUTTON) >= 0 ||
+                !GetCursorPos(&point) || !PtInRect(&state->button, point)) PostMessageW(window, WM_CLOSE, 0, 0);
+        }
+        return FALSE;
     case WM_DPICHANGED:
         layout(window, *state);
         return TRUE;
@@ -212,8 +263,17 @@ inline INT_PTR CALLBACK dialogProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) 
         if (LOWORD(wp) != IDCANCEL) break;
         [[fallthrough]];
     case WM_CLOSE:
-        EndDialog(window, IDCANCEL);
+        DestroyWindow(window);
         return TRUE;
+    case WM_DESTROY:
+        if (state->accessibility)
+            state->accessibility->ClearHwndProps(GetDlgItem(window, queryId), static_cast<DWORD>(OBJID_CLIENT), CHILDID_SELF, &accessibleNameProperty, 1);
+        return FALSE;
+    case WM_NCDESTROY:
+        SetWindowLongPtrW(window, DWLP_USER, 0);
+        state->window = nullptr;
+        if (state->session.tabSearch.get() == state) state->session.tabSearch.reset();
+        return FALSE;
     }
     return FALSE;
 }

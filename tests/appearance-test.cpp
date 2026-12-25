@@ -32,6 +32,16 @@ int main(){
     assert(searchEntries[0].label().find(L"C:\\Team\\")!=std::wstring::npos);
     assert(searchEntries[1].label().find(L" *")!=std::wstring::npos);
     assert(searchEntries[2].label()==L"notes.docx");
+    const RECT work{0,0,900,700}, arrow{160,116,190,144}, leftBar{0,100,198,600};
+    auto popup=tabsearch::popupBounds(arrow,leftBar,work,1,300,190);
+    assert(popup.left==arrow.left&&popup.top==arrow.bottom);
+    popup=tabsearch::popupBounds(arrow,leftBar,work,0,300,190);
+    assert(popup.left==leftBar.right&&popup.top==work.top);
+    const RECT rightArrow{762,590,792,620}, rightBar{748,100,900,622};
+    popup=tabsearch::popupBounds(rightArrow,rightBar,work,2,300,190);
+    assert(popup.right==rightBar.left&&popup.bottom==rightArrow.bottom);
+    popup=tabsearch::popupBounds(rightArrow,rightBar,work,3,300,190);
+    assert(popup.right==work.right&&popup.bottom==rightArrow.top);
     Ptr<IDispatch> app(new FakeApplication(),false);
     auto session=std::make_shared<Session>(app.get());
     session->settings=Settings{};session->settings.widthMode=0;

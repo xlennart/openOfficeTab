@@ -25,6 +25,8 @@ public static class OotTestShortcut {
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window,uint command);
  [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog,int id);
+ [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+ [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr window,int index);
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int p);
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr w);
@@ -106,8 +108,11 @@ public static class OotTestShortcut {
    var dialog=GetForegroundWindow();
    int actualPid;
    if(GetWindowThreadProcessId(dialog,out actualPid)!=0&&actualPid==pid&&
-      GetWindow(dialog,4)==new IntPtr(owner)&&GetDlgItem(dialog,101)!=IntPtr.Zero&&GetDlgItem(dialog,102)!=IntPtr.Zero)
+      GetWindow(dialog,4)==new IntPtr(owner)&&GetDlgItem(dialog,101)!=IntPtr.Zero&&GetDlgItem(dialog,102)!=IntPtr.Zero){
+    if(!IsWindowEnabled(new IntPtr(owner)) || (GetWindowLongW(dialog,-16)&0x00c00000)==0x00c00000)
+     throw new InvalidOperationException("Tab search unexpectedly used a modal or titled window.");
     return dialog.ToInt64();
+   }
    Thread.Sleep(50);
   }
   throw new InvalidOperationException("The fixture search dialog did not open.");

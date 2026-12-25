@@ -117,7 +117,7 @@ void Session::start(){
     SetTimer(timer,1,750,nullptr);defer();log(L"session.started");runtimelog::recorder().flush();
 }
 void Session::stop(){
-    if(stopped)return;stopped=true;if(mixed)mixed->stop(*this);detachWindowObservers();
+    if(stopped)return;stopped=true;closeTabSearch();if(mixed)mixed->stop(*this);detachWindowObservers();
     try{flushPersistence(200);}catch(...){log(L"state.shutdown.flushFailed",E_FAIL);}
     queuedNewDocument=false;
     if(timer){KillTimer(timer,1);KillTimer(timer,2);KillTimer(timer,5);KillTimer(timer,6);DestroyWindow(timer);timer=nullptr;}
@@ -445,6 +445,7 @@ void Session::updateSidebarHover(){
        !sidebarCollapsed||!settings.sidebarEdgeReveal||!tablayout::sideDock(settings.position))return;
     windowlayout::PhysicalCoordinates coordinates;
     const auto foreground=GetForegroundWindow();
+    if(foreground&&foreground==tabSearchWindow()&&GetWindow(foreground,GW_OWNER)==sidebarRevealRoot)return;
     HWND wanted=nullptr;
     POINT mouse{};
     if(foreground&&IsWindowEnabled(foreground)&&showTabs(foreground)&&GetCursorPos(&mouse)){

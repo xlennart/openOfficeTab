@@ -4,7 +4,7 @@
 
 ## 0.3.3
 
-Select **⌄ Document list** on the tab bar to search by file name. Use Up and Down to select, Enter to switch, or Esc to dismiss the list. Assign a shortcut for **Search tabs** under **Appearance** in the management center. Left and right sidebars have taller tab rows and a wider hover area when collapsed.
+Select **⌄ Document list** on the tab bar and search by file name at the top of the drop-down. Use Up and Down to select, Enter to switch, or Esc to dismiss the list. Assign a shortcut for **Search tabs** under **Appearance** in the management center. Left and right sidebars have taller tab rows and a wider hover area when collapsed.
 
 ## Transfer settings between computers
 

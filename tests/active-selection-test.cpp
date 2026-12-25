@@ -51,6 +51,7 @@ public:
     void STDMETHODCALLTYPE HideSidebarOverlay(bool)override{}
     void STDMETHODCALLTYPE Unmount()override{}
     HWND STDMETHODCALLTYPE SeamWindow()override{return nullptr;}
+    bool STDMETHODCALLTYPE DocumentListAnchor(RECT&,RECT&)override{return false;}
 };
 Ptr<Dispatch> dispatch(){return Ptr<Dispatch>(new Dispatch(),false);}
 std::shared_ptr<View> view(unsigned long long id,HWND root,IDispatch* window,IDispatch* document){

@@ -73,6 +73,7 @@ public:
     static LRESULT CALLBACK sidebarButtonProc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
     void layoutSeam();static LRESULT CALLBACK seamProc(HWND,UINT,WPARAM,LPARAM);bool shadowTarget(int& top);ribbonshadow::Controller ribbonShadow;
     HWND STDMETHODCALLTYPE SeamWindow()override{return seamWindow;}
+    bool STDMETHODCALLTYPE DocumentListAnchor(RECT& button, RECT& bar)override;
     // IOleObject
     HRESULT STDMETHODCALLTYPE SetClientSite(IOleClientSite* s)override{site=Ptr<IOleClientSite>(s);return S_OK;}
     HRESULT STDMETHODCALLTYPE GetClientSite(IOleClientSite** s)override{if(!s)return E_POINTER;*s=site.get();if(*s)(*s)->AddRef();return S_OK;}
