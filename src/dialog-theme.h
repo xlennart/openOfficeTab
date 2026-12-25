@@ -20,6 +20,12 @@ inline void rounded(HDC dc, RECT bounds, COLORREF fillColor, COLORREF line, int 
     DeleteObject(brush);
 }
 
+inline COLORREF blend(COLORREF base, COLORREF tint, int percent) {
+    const auto channel = [percent](int from, int to) { return (from * (100 - percent) + to * percent) / 100; };
+    return RGB(channel(GetRValue(base), GetRValue(tint)), channel(GetGValue(base), GetGValue(tint)),
+        channel(GetBValue(base), GetBValue(tint)));
+}
+
 inline LRESULT CALLBACK controlProc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     if (message == WM_SETFOCUS || message == WM_KILLFOCUS) {
         InvalidateRect(GetParent(window), nullptr, FALSE);
@@ -52,7 +58,7 @@ struct Theme {
         return {px(x), px(y), px(x + width), px(y + height)};
     }
 
-    void initialize(HWND dialog, Host host, bool darkMode, int language) {
+    void initialize(HWND dialog, Host host, bool darkMode, int language, int bodySize = 14) {
         clear();
         scale = dpi(dialog);
         HIGHCONTRASTW highContrast{sizeof(highContrast)};
@@ -80,7 +86,7 @@ struct Theme {
             return CreateFontW(-px(size), 0, 0, 0, weight, FALSE, FALSE, FALSE,
                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
         };
-        body = font(14, FW_NORMAL);
+        body = font(bodySize, FW_NORMAL);
         title = font(21, FW_SEMIBOLD);
         backgroundBrush = CreateSolidBrush(background);
         fieldBrush = CreateSolidBrush(field);

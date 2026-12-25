@@ -140,10 +140,8 @@ bool Session::searchTabs(HWND owner) {
     if (choice->entries.empty()) return false;
     tabsearch::markDuplicates(choice->entries);
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
-    if (!InitCommonControlsEx(&controls)) return false;
-    appearanceui::Template data;
-    data.dialog.style = WS_POPUP | WS_BORDER | WS_CLIPCHILDREN;
-    data.dialog.dwExtendedStyle = WS_EX_TOOLWINDOW;
+    if (!InitCommonControlsEx(&controls) || !tabsearch::registerWindowClass()) return false;
+    tabsearch::Template data;
     tabSearch = choice;
     const auto popup = CreateDialogIndirectParamW(module, &data.dialog, owner, tabsearch::dialogProc,
         reinterpret_cast<LPARAM>(choice.get()));

@@ -1,9 +1,166 @@
 #pragma once
 #include "dialog-theme.h"
+#include <dwmapi.h>
 #include <gdiplus.h>
 
 namespace tabmenu {
-enum class Glyph { none, save, saveAs, rename, folder, external, move, lock, close, stack, more, check, file, history, trash, sliders, info };
+constexpr int panelCorner = 14;
+constexpr int controlCorner = 8;
+
+inline void continuousShape(Gdiplus::GraphicsPath& path, float l, float t, float r, float b, float radius) {
+    const float c = std::min(radius, std::min(r - l, b - t) / 2.0f);
+    // Two mirrored cubics keep the curvature continuous at the midpoint.
+    // Their outer control points lie on the straight edges, where curvature reaches zero.
+    const auto corner = [&](float x, float y, float fromX, float fromY, float toX, float toY) {
+        const auto point = [&](float from, float to) {
+            return Gdiplus::PointF(x + c * (from * fromX + to * toX), y + c * (from * fromY + to * toY));
+        };
+        path.AddBezier(point(1, 0), point(0.65f, 0), point(0.44f, 0), point(0.22f, 0.22f));
+        path.AddBezier(point(0.22f, 0.22f), point(0, 0.44f), point(0, 0.65f), point(0, 1));
+    };
+    path.StartFigure();
+    corner(r, t, -1, 0, 0, 1);
+    corner(r, b, 0, -1, -1, 0);
+    corner(l, b, 1, 0, 0, -1);
+    corner(l, t, 0, 1, 1, 0);
+    path.CloseFigure();
+}
+
+inline HRGN panelRegion(int width, int height, int radius, int inset = 0) {
+    Gdiplus::GraphicsPath path;
+    continuousShape(path, static_cast<float>(inset), static_cast<float>(inset), static_cast<float>(width - inset),
+        static_cast<float>(height - inset), static_cast<float>(std::max(0, radius - inset)));
+    auto dc = CreateCompatibleDC(nullptr);
+    if (!dc) return nullptr;
+    HRGN result = nullptr;
+    {
+        Gdiplus::Graphics graphics(dc);
+        Gdiplus::Region region(&path);
+        result = region.GetHRGN(&graphics);
+    }
+    DeleteDC(dc);
+    return result;
+}
+
+inline void drawSurface(HDC dc, const RECT& bounds, int corner, COLORREF fill, COLORREF border) {
+    if (IsRectEmpty(&bounds)) return;
+    if (!corner) {
+        dialogui::rounded(dc, bounds, fill, border, 0);
+        return;
+    }
+    Gdiplus::Graphics graphics(dc);
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    Gdiplus::GraphicsPath path;
+    continuousShape(path, bounds.left + 0.5f, bounds.top + 0.5f, bounds.right - 0.5f, bounds.bottom - 0.5f,
+        static_cast<float>(corner));
+    Gdiplus::SolidBrush brush(Gdiplus::Color(255, GetRValue(fill), GetGValue(fill), GetBValue(fill)));
+    graphics.FillPath(&brush, &path);
+    if (border != fill) {
+        Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(border), GetGValue(border), GetBValue(border)));
+        graphics.DrawPath(&pen, &path);
+    }
+}
+
+inline COLORREF surfaceBorder(const dialogui::Theme& theme) {
+    return theme.contrast ? theme.border : dialogui::blend(theme.background, theme.foreground, theme.dark ? 28 : 16);
+}
+
+inline void nativeShadow(HWND window, bool enabled) {
+    auto library = LoadLibraryW(L"dwmapi.dll");
+    if (!library) return;
+    using SetAttribute = HRESULT (WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    auto set = reinterpret_cast<SetAttribute>(GetProcAddress(library, "DwmSetWindowAttribute"));
+    const auto policy = enabled ? DWMNCRP_USEWINDOWSTYLE : DWMNCRP_DISABLED;
+    if (set) set(window, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy));
+    FreeLibrary(library);
+}
+
+// Keep the native window for interaction. A transparent, non-activating
+// surface beneath it supplies the alpha-blended corners and the matching shadow.
+class Surface {
+    HWND layer = nullptr;
+    int padding = 0;
+
+public:
+    Surface() = default;
+    ~Surface() { reset(); }
+    Surface(const Surface&) = delete;
+    Surface& operator=(const Surface&) = delete;
+
+    void reset() {
+        if (layer) DestroyWindow(layer);
+        layer = nullptr;
+    }
+
+    bool visible() const { return layer && IsWindowVisible(layer); }
+
+    void hide() {
+        if (layer) ShowWindow(layer, SW_HIDE);
+    }
+
+    void place(HWND popup, const RECT& bounds) {
+        if (layer) SetWindowPos(layer, popup, bounds.left - padding, bounds.top - padding, 0, 0,
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    }
+
+    bool show(HWND popup, const RECT& bounds, const dialogui::Theme& theme) {
+        using namespace Gdiplus;
+        hide();
+        const auto scale = dpi(popup);
+        const auto px = [scale](int value) { return MulDiv(value, scale, 96); };
+        padding = px(14);
+        const int width = bounds.right - bounds.left + 2 * padding;
+        const int height = bounds.bottom - bounds.top + 2 * padding;
+        if (width <= 0 || height <= 0 || width > 8192 || height > 8192) return false;
+        if (!layer) {
+            DWORD style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+            if (GetWindowLongPtrW(popup, GWL_EXSTYLE) & WS_EX_TOPMOST) style |= WS_EX_TOPMOST;
+            layer = CreateWindowExW(style, L"STATIC", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, module, nullptr);
+            if (!layer) return false;
+        }
+        auto dc = CreateCompatibleDC(nullptr);
+        if (!dc) return false;
+        BITMAPINFO info{};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB};
+        void* pixels = nullptr;
+        auto dib = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &pixels, nullptr, 0);
+        if (!dib) { DeleteDC(dc); return false; }
+        auto old = SelectObject(dc, dib);
+        {
+            Bitmap image(width, height, width * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(pixels));
+            Graphics graphics(&image);
+            graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+            graphics.Clear(Color(0, 0, 0, 0));
+            const float l = static_cast<float>(padding), t = l;
+            const float r = static_cast<float>(width - padding), b = static_cast<float>(height - padding);
+            const float radius = static_cast<float>(px(panelCorner)), offset = static_cast<float>(px(2));
+            const BYTE density = theme.dark ? 12 : 8;
+            for (int dip = 9; dip > 0; --dip) {
+                const float spread = static_cast<float>(px(dip));
+                GraphicsPath shadow;
+                continuousShape(shadow, l - spread, t - spread + offset, r + spread, b + spread + offset, radius + spread);
+                SolidBrush shade(Color(static_cast<BYTE>(2 + (9 - dip) * density / 9), 0, 0, 0));
+                graphics.FillPath(&shade, &shadow);
+            }
+            GraphicsPath panel;
+            continuousShape(panel, l, t, r, b, radius);
+            SolidBrush fill(Color(255, GetRValue(theme.background), GetGValue(theme.background), GetBValue(theme.background)));
+            graphics.FillPath(&fill, &panel);
+        }
+        SIZE size{width, height};
+        POINT source{}, position{bounds.left - padding, bounds.top - padding};
+        BLENDFUNCTION alpha{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        const bool ready = UpdateLayeredWindow(layer, nullptr, &position, &size, dc, &source, 0, &alpha, ULW_ALPHA) != FALSE;
+        SelectObject(dc, old);
+        DeleteObject(dib);
+        DeleteDC(dc);
+        if (ready) place(popup, bounds);
+        return ready;
+    }
+};
+
+enum class Glyph { none, save, saveAs, rename, folder, external, move, lock, close, stack, more, check, file, history,
+    trash, sliders, info, search, dashboard, restore, sort };
 
 inline void drawGlyph(HDC dc, Glyph glyph, int x, int y, const dialogui::Theme& theme, COLORREF color) {
     if (glyph == Glyph::none) return;
@@ -50,7 +207,7 @@ inline void drawGlyph(HDC dc, Glyph glyph, int x, int y, const dialogui::Theme& 
         break;
     case Glyph::stack:
         line({{2,5},{8,2},{14,5},{8,8},{2,5}});
-        line({{2,8},{8,11},{14,8}}); line({{2,11},{8,14},{14,11}});
+        line({{2,9},{8,12},{14,9}});
         break;
     case Glyph::more:
         line({{3,8},{5,8}}); line({{7,8},{9,8}}); line({{11,8},{13,8}});
@@ -64,8 +221,10 @@ inline void drawGlyph(HDC dc, Glyph glyph, int x, int y, const dialogui::Theme& 
         line({{5,8},{11,8}}); line({{5,11},{11,11}});
         break;
     case Glyph::history:
-        line({{2,7},{4,3},{9,2},{13,4},{15,8},{13,12},{9,14},{4,12}});
-        line({{2,3},{2,7},{6,7}}); line({{8,5},{8,9},{11,10}});
+        graphics.DrawArc(&pen,(Gdiplus::REAL)(x+theme.px(2)),(Gdiplus::REAL)(y+theme.px(2)),
+            (Gdiplus::REAL)theme.px(12),(Gdiplus::REAL)theme.px(12),210.0f,290.0f);
+        line({{1,3},{1,7},{5,7}});
+        line({{8,5},{8,8},{11,10}});
         break;
     case Glyph::trash:
         line({{2,4},{14,4}}); line({{6,4},{6,2},{10,2},{10,4}});
@@ -73,13 +232,32 @@ inline void drawGlyph(HDC dc, Glyph glyph, int x, int y, const dialogui::Theme& 
         line({{7,6},{7,12}}); line({{9,6},{9,12}});
         break;
     case Glyph::sliders:
-        line({{2,4},{14,4}}); line({{6,2},{6,6}});
-        line({{2,8},{14,8}}); line({{10,6},{10,10}});
-        line({{2,12},{14,12}}); line({{5,10},{5,14}});
+        line({{2,5},{5,5}}); line({{8,5},{14,5}});
+        line({{2,11},{9,11}}); line({{12,11},{14,11}});
+        line({{6,3},{6,7}}); line({{10,9},{10,13}});
         break;
     case Glyph::info:
         line({{6,2},{10,2},{14,6},{14,10},{10,14},{6,14},{2,10},{2,6},{6,2}});
         line({{8,4},{8,6}}); line({{8,7},{8,12}});
+        break;
+    case Glyph::search:
+        graphics.DrawEllipse(&pen,(Gdiplus::REAL)(x+theme.px(2)),(Gdiplus::REAL)(y+theme.px(2)),
+            (Gdiplus::REAL)theme.px(9),(Gdiplus::REAL)theme.px(9));
+        line({{10,10},{14,14}});
+        break;
+    case Glyph::dashboard:
+        line({{3,2},{13,2},{14,3},{14,13},{13,14},{3,14},{2,13},{2,3},{3,2}});
+        line({{2,6},{14,6}});
+        line({{7,6},{7,14}});
+        break;
+    case Glyph::restore:
+        line({{7,3},{13,3},{14,4},{14,12},{13,13},{3,13},{2,12},{2,9}});
+        line({{5,2},{2,5},{5,8}});
+        line({{2,5},{9,5}});
+        break;
+    case Glyph::sort:
+        line({{2,4},{8,4}}); line({{2,8},{7,8}}); line({{2,12},{5,12}});
+        line({{12,3},{12,13}}); line({{9,10},{12,13},{15,10}});
         break;
     case Glyph::none:
         break;
@@ -93,37 +271,38 @@ struct Item {
     bool dangerIcon = false;
     bool dangerText = false;
     std::wstring detail;
+    bool groupStart = false;
 };
+
+constexpr int groupSpacing = 7;
 
 inline void drawItem(const DRAWITEMSTRUCT& draw, const Item& item, const dialogui::Theme& theme, HFONT detailFont) {
     HDC dc = draw.hDC;
     int saved = SaveDC(dc);
     if (!saved) return;
-    const RECT& row = draw.rcItem;
+    RECT row = draw.rcItem;
     IntersectClipRect(dc, row.left, row.top, row.right, row.bottom);
     dialogui::fill(dc, row, theme.background);
+    if (item.groupStart) row.top += theme.px(groupSpacing);
     bool disabled = (draw.itemState & (ODS_DISABLED | ODS_GRAYED)) != 0;
     bool highlighted = (draw.itemState & ODS_SELECTED) && !disabled;
     if (highlighted) {
-        auto tint = [](int base, int accent) { return (base * 86 + accent * 14) / 100; };
-        COLORREF highlight = RGB(tint(GetRValue(theme.background), GetRValue(theme.accent)),
-            tint(GetGValue(theme.background), GetGValue(theme.accent)),
-            tint(GetBValue(theme.background), GetBValue(theme.accent)));
+        COLORREF highlight = dialogui::blend(theme.background, theme.accent, 14);
         RECT inset = row;
         InflateRect(&inset, -theme.px(4), -theme.px(1));
-        dialogui::rounded(dc, inset, highlight, highlight, theme.px(12));
+        drawSurface(dc, inset, theme.px(controlCorner), highlight, highlight);
     }
     COLORREF danger = theme.dark ? RGB(244,151,156) : RGB(173,60,68);
     COLORREF icon = disabled ? theme.muted : item.dangerIcon ? danger : highlighted ? theme.accent : theme.muted;
     Glyph glyph = (draw.itemState & ODS_CHECKED) ? Glyph::check : item.glyph;
-    drawGlyph(dc, glyph, row.left + theme.px(12), row.top + (row.bottom - row.top - theme.px(16)) / 2, theme, icon);
+    drawGlyph(dc, glyph, row.left + theme.px(11), row.top + (row.bottom - row.top - theme.px(16)) / 2, theme, icon);
 
     SelectObject(dc, theme.body);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, disabled ? theme.muted : item.dangerText ? danger : highlighted ? theme.accent : theme.foreground);
     RECT text = row;
-    text.left += theme.px(38);
-    text.right -= theme.px(20);
+    text.left += theme.px(34);
+    text.right -= theme.px(16);
     if (!item.detail.empty()) {
         text.top += theme.px(4);
         text.bottom = row.top + theme.px(24);
@@ -139,6 +318,142 @@ inline void drawItem(const DRAWITEMSTRUCT& draw, const Item& item, const dialogu
     RestoreDC(dc, saved);
 }
 
+// USER32 still owns menus, tracking, commands and cascades. Style only the
+// popup frames created on this thread while our menu is being tracked.
+class MenuFrames {
+    inline static thread_local MenuFrames* current = nullptr;
+    struct Frame { RECT bounds{}; HRGN original = nullptr; Surface surface; bool shadowDisabled = false; };
+    MenuFrames* previous = nullptr;
+    const dialogui::Theme& theme;
+    HHOOK hook = nullptr;
+    UINT_PTR timer = 0;
+    bool updating = false;
+    std::map<HWND,Frame> windows;
+
+    void paintFrame(HWND window) const {
+        const auto frame = windows.find(window);
+        if (frame == windows.end() || IsRectEmpty(&frame->second.bounds)) return;
+        RECT bounds{}, client{};
+        if (!GetWindowRect(window, &bounds) || !GetClientRect(window, &client)) return;
+        MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&client), 2);
+        OffsetRect(&client, -bounds.left, -bounds.top);
+        const SIZE size{bounds.right - bounds.left, bounds.bottom - bounds.top};
+        if (auto dc = GetWindowDC(window)) {
+            auto shape = panelRegion(size.cx, size.cy, MulDiv(panelCorner, dpi(window), 96));
+            if (shape) {
+                ExtSelectClipRgn(dc, shape, RGN_AND);
+                ExcludeClipRect(dc, client.left, client.top, client.right, client.bottom);
+                dialogui::fill(dc, {0, 0, size.cx, size.cy}, theme.background);
+                DeleteObject(shape);
+            }
+            ReleaseDC(window, dc);
+        }
+    }
+
+    static LRESULT CALLBACK frameProc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
+        auto& menu = *reinterpret_cast<MenuFrames*>(data);
+        if (message == WM_NCPAINT) {
+            const auto frame = menu.windows.find(window);
+            if (frame != menu.windows.end() && !IsRectEmpty(&frame->second.bounds)) {
+                menu.paintFrame(window);
+                return 0;
+            }
+        }
+        const auto result = DefSubclassProc(window, message, wp, lp);
+        if (message == WM_NCACTIVATE || message == WM_ERASEBKGND) menu.paintFrame(window);
+        if (message == WM_SHOWWINDOW && !wp) {
+            if (auto frame = menu.windows.find(window); frame != menu.windows.end()) frame->second.surface.hide();
+        }
+        if (message == WM_NCDESTROY) {
+            RemoveWindowSubclass(window, frameProc, id);
+            const auto frame = menu.windows.find(window);
+            if (frame != menu.windows.end()) {
+                if (frame->second.original) DeleteObject(frame->second.original);
+                menu.windows.erase(frame);
+            }
+        }
+        return result;
+    }
+
+    void shape(HWND window) {
+        if (updating || !IsWindowVisible(window)) return;
+        wchar_t name[12]{};
+        if (!GetClassNameW(window, name, ARRAYSIZE(name)) || wcscmp(name, L"#32768")) return;
+        RECT bounds{};
+        if (!GetWindowRect(window, &bounds) || IsRectEmpty(&bounds)) return;
+        const SIZE size{bounds.right-bounds.left, bounds.bottom-bounds.top};
+        auto known = windows.find(window);
+        if (known == windows.end()) {
+            SetWindowSubclass(window, frameProc, reinterpret_cast<UINT_PTR>(this), reinterpret_cast<DWORD_PTR>(this));
+            auto region = CreateRectRgn(0, 0, 0, 0);
+            if (region && GetWindowRgn(window, region) == ERROR) { DeleteObject(region); region = nullptr; }
+            known = windows.try_emplace(window).first;
+            known->second.original = region;
+        }
+        auto& frame = known->second;
+        if (EqualRect(&bounds, &frame.bounds) && frame.surface.visible()) return;
+        const auto scale = dpi(window);
+        updating = true;
+        const bool surfaceReady = frame.surface.show(window, bounds, theme);
+        auto rounded = panelRegion(size.cx, size.cy, MulDiv(panelCorner, scale, 96), surfaceReady ? MulDiv(2, scale, 96) : 0);
+        if (rounded) {
+            frame.bounds = bounds;
+            if (SetWindowRgn(window, rounded, TRUE)) {
+                if (surfaceReady && !frame.shadowDisabled) {
+                    nativeShadow(window, false);
+                    frame.shadowDisabled = true;
+                }
+                paintFrame(window);
+            } else {
+                frame.bounds = {};
+                frame.surface.hide();
+                DeleteObject(rounded);
+            }
+        } else {
+            frame.surface.hide();
+        }
+        updating = false;
+    }
+
+    static LRESULT CALLBACK callProc(int code, WPARAM wp, LPARAM lp) {
+        if (code == HC_ACTION && current) {
+            const auto message = reinterpret_cast<const CWPRETSTRUCT*>(lp);
+            if (message->message == WM_WINDOWPOSCHANGED || message->message == WM_SHOWWINDOW) current->shape(message->hwnd);
+            if (message->message == WM_ENTERIDLE && message->wParam == MSGF_MENU)
+                current->shape(reinterpret_cast<HWND>(message->lParam));
+        }
+        return CallNextHookEx(nullptr, code, wp, lp);
+    }
+    static BOOL CALLBACK shapeVisibleFrame(HWND window, LPARAM state) {
+        reinterpret_cast<MenuFrames*>(state)->shape(window);
+        return TRUE;
+    }
+    static void CALLBACK onTimer(HWND, UINT, UINT_PTR id, DWORD) {
+        if (current && current->timer == id)
+            EnumThreadWindows(GetCurrentThreadId(), shapeVisibleFrame, reinterpret_cast<LPARAM>(current));
+    }
+public:
+    explicit MenuFrames(const dialogui::Theme& palette) : theme(palette) {
+        previous = current;
+        current = this;
+        hook = SetWindowsHookExW(WH_CALLWNDPROCRET, callProc, nullptr, GetCurrentThreadId());
+        // Native menus can finish their first layout after the show notification.
+        timer = SetTimer(nullptr, 0, 20, onTimer);
+    }
+    ~MenuFrames() {
+        if (timer) KillTimer(nullptr, timer);
+        if (hook) UnhookWindowsHookEx(hook);
+        current = previous;
+        for (const auto& [window, frame] : windows) {
+            RemoveWindowSubclass(window, frameProc, reinterpret_cast<UINT_PTR>(this));
+            if (frame.shadowDisabled) nativeShadow(window, true);
+            if (!SetWindowRgn(window, frame.original, FALSE) && frame.original) DeleteObject(frame.original);
+        }
+    }
+    MenuFrames(const MenuFrames&) = delete;
+    MenuFrames& operator=(const MenuFrames&) = delete;
+};
+
 class Menu {
     HWND owner;
     HMENU root;
@@ -148,6 +463,7 @@ class Menu {
     bool themed = false;
     ULONG_PTR graphicsToken=0;
     std::vector<std::unique_ptr<Item>> items;
+    std::set<HMENU> groupBreaks;
 
     Item* findItem(ULONG_PTR data) const {
         for (const auto& item : items) {
@@ -178,6 +494,7 @@ class Menu {
                     measure.itemWidth = item->detail.empty() ? std::max(menu.theme.px(218), width)
                         : std::clamp(width, menu.theme.px(290), menu.theme.px(420));
                     measure.itemHeight = menu.theme.px(item->detail.empty() ? menu.rowHeight : 48);
+                    if (item->groupStart) measure.itemHeight += menu.theme.px(groupSpacing);
                     return TRUE;
                 }
             }
@@ -226,7 +543,7 @@ class Menu {
             info.hSubMenu = branch;
         }
         if (themed) {
-            items.push_back(std::make_unique<Item>(Item{label, glyph, dangerIcon, dangerText, detail}));
+            items.push_back(std::make_unique<Item>(Item{label, glyph, dangerIcon, dangerText, detail, groupBreaks.erase(popup) != 0}));
             info.fMask |= MIIM_DATA;
             info.dwItemData = (ULONG_PTR)items.back().get();
         }
@@ -234,10 +551,10 @@ class Menu {
     }
 
 public:
-    Menu(HWND ownerWindow, Host host, bool dark, int language, int itemHeight = 33)
+    Menu(HWND ownerWindow, Host host, bool dark, int language, int itemHeight = 30)
         : owner(ownerWindow), root(CreatePopupMenu()), rowHeight(itemHeight) {
         Gdiplus::GdiplusStartupInput input;Gdiplus::GdiplusStartup(&graphicsToken,&input,nullptr);
-        theme.initialize(owner, host, dark, language);
+        theme.initialize(owner, host, dark, language, 13);
         // High contrast and hosts that reject subclassing use system drawing.
         themed = root && !theme.contrast && SetWindowSubclass(owner, ownerProc, (UINT_PTR)this, (DWORD_PTR)this);
         setBackground(root);
@@ -269,8 +586,12 @@ public:
         auto folder = slash == std::wstring::npos ? L"" : file.substr(0, slash == 2 && file[1] == L':' ? 3 : slash);
         insert(root, id, name.c_str(), Glyph::file, true, false, false, false, nullptr, folder.c_str());
     }
-    void separator(HMENU popup) const { if (popup) AppendMenuW(popup, MF_SEPARATOR, 0, nullptr); }
-    void separator() const { separator(root); }
+    void separator(HMENU popup) {
+        if (!popup) return;
+        if (themed) groupBreaks.insert(popup);
+        else AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
+    }
+    void separator() { separator(root); }
     HMENU submenu(HMENU parent, UINT id, const wchar_t* label, Glyph glyph, bool dangerIcon = false) {
         if (!parent) return nullptr;
         HMENU branch = CreatePopupMenu();
@@ -284,9 +605,9 @@ public:
     }
     UINT track(POINT screen) const {
         if (!root) return 0;
-        UINT flags = TPM_RETURNCMD;
-        if (!themed) flags |= TPM_NONOTIFY;
-        return TrackPopupMenu(root, flags, screen.x, screen.y, 0, owner, nullptr);
+        if (!themed) return TrackPopupMenu(root, TPM_RETURNCMD | TPM_NONOTIFY, screen.x, screen.y, 0, owner, nullptr);
+        MenuFrames frames(theme);
+        return TrackPopupMenu(root, TPM_RETURNCMD, screen.x, screen.y, 0, owner, nullptr);
     }
 };
 
@@ -306,7 +627,7 @@ inline void populate(Menu& menu, const View& view, int language, bool canSortGro
     menu.add(move, 14, tr(L"移动到标签组…"));
     menu.add(move, 15, tr(L"新建为独立窗口"));
     menu.add(root, 10, tr(L"锁定标签"), Glyph::lock, true, view.locked);
-    menu.add(root, sortGroupByNameId, tr(L"本组按文件名排序"), Glyph::none, canSortGroup);
+    menu.add(root, sortGroupByNameId, tr(L"本组按文件名排序"), Glyph::sort, canSortGroup);
     menu.separator();
     menu.add(root, 5, tr(L"关闭当前标签"), Glyph::close, !view.locked, false, true);
     HMENU close = menu.submenu(root, 101, tr(L"批量关闭"), Glyph::stack, true);
@@ -320,7 +641,7 @@ inline void populate(Menu& menu, const View& view, int language, bool canSortGro
     menu.add(more, 4, tr(L"保存本组全部标签"));
     menu.add(more, 17, tr(L"最近关闭…"), Glyph::history);
     menu.add(more, 18, tr(L"重置此文件的标签设置"), Glyph::none, storage::localFile(view.path));
-    menu.add(more, 19, tr(L"管理中心"));
+    menu.add(more, 19, tr(L"管理中心"), Glyph::dashboard);
 }
 
 constexpr int optionsRowHeight = 29;
@@ -350,7 +671,7 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
         menu.add(popup, id, tr(label), glyph, true, checked);
     };
     HMENU root = menu.handle();
-    add(root, managementCommand, L"管理中心", Glyph::sliders);
+    add(root, managementCommand, L"管理中心", Glyph::dashboard);
     add(root, mixedGroupCommand, L"混合 Office 标签组（实验）…", Glyph::stack);
     add(root, 17, L"最近关闭…", Glyph::history);
     menu.separator();
@@ -394,7 +715,7 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
     add(settingsMenu, 8, L"恢复窗口排列与任务栏", Glyph::stack);
     add(settingsMenu, 12, settings.position==0||settings.position==2?L"侧栏宽度…":L"默认标签宽度…", Glyph::sliders);
     menu.add(settingsMenu, 18, tr(L"清除本应用已记住的文件设置"), Glyph::trash, true, false, true);
-    add(root, 15, L"恢复标签栏与窗口", Glyph::move);
+    add(root, 15, L"恢复标签栏与窗口", Glyph::restore);
 }
 constexpr UINT clearRecentId = 100;
 

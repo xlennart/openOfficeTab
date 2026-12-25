@@ -288,6 +288,7 @@ HRESULT Tabs::TranslateAccelerator(LPMSG m){
 }
 unsigned long long Tabs::at(POINT p)const{for(auto& x:hit)if(PtInRect(&x.second,p))return x.first;return 0;}
 std::wstring Tabs::hintAt(POINT p)const{
+    if(session&&session->tabSearchWindow())return {};
     if(sidebarEdgeAt(p))return i18n::text(session->language(),L"拖动调整侧栏宽度");
     auto view=session?session->find(at(p)):nullptr;if(view)return view->path.empty()?view->title:view->path;
     int language=session?session->language():0;
@@ -582,6 +583,7 @@ bool Tabs::DocumentListAnchor(RECT& button, RECT& bar){
     RECT listBounds=listRect;
     MapWindowPoints(display,nullptr,reinterpret_cast<POINT*>(&listBounds),2);
     if(!IntersectRect(&button,&listBounds,&displayBounds))return false;
+    if(tooltip)SendMessageW(tooltip,TTM_POP,0,0);
     bar=displayBounds;
     return true;
 }
@@ -636,7 +638,7 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
         if(moved&&was){if(id){if(id!=was)s->reorder(was,id);}else{RECT client{};GetClientRect(display,&client);if(!PtInRect(&client,p)){POINT screen=p;ClientToScreen(display,&screen);s->drop(was,screen);}}}
         else if(id&&id==was){if(closeHit)s->close(id);else s->activate(id,hostWindow);}
         else if(!was&&PtInRect(&addRect,p))s->create(false,hostWindow);
-        else if(!was&&PtInRect(&settingsRect,p)){ClientToScreen(display,&p);s->options(display,p);}
+        else if(!was&&PtInRect(&settingsRect,p)){if(tooltip)SendMessageW(tooltip,TTM_POP,0,0);ClientToScreen(display,&p);s->options(display,p);}
         else if(!was&&PtInRect(&listRect,p)){
             // Keep the native menu in Excel formula mode, where a search field would take focus from the formula.
             if(!s->searchTabs(hostWindow)){
@@ -661,7 +663,7 @@ void Tabs::click(UINT msg,WPARAM,LPARAM lp){
     }
     if(msg==WM_MBUTTONUP&&id){s->close(id);return;}
     if(msg==WM_LBUTTONDBLCLK){if(edgeAt(p)||sidebarEdgeAt(p))return;if(id&&s->settings.doubleClose)s->close(id);else if(!id&&!PtInRect(&addRect,p)&&!PtInRect(&listRect,p)&&!PtInRect(&settingsRect,p))s->create(false,hostWindow);return;}
-    if(msg==WM_RBUTTONUP){ClientToScreen(display,&p);if(id)s->menu(display,id,p);else s->options(display,p);}
+    if(msg==WM_RBUTTONUP){if(tooltip)SendMessageW(tooltip,TTM_POP,0,0);ClientToScreen(display,&p);if(id)s->menu(display,id,p);else s->options(display,p);}
 }
 LRESULT CALLBACK Tabs::proc(HWND w,UINT m,WPARAM a,LPARAM b){
     auto self=(Tabs*)GetWindowLongPtrW(w,GWLP_USERDATA);
