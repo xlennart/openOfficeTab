@@ -8,7 +8,7 @@ Kostenlos und quelloffen (MIT). Für 32- und 64-Bit-Desktop-Office unter 64-Bit-
 
 [Download v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [Versionshinweise](docs/release-notes-v0.3.2.md)
 
-https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
+In 0.3.2 lässt sich die Tab-Leiste links oder rechts andocken, in der Breite anpassen und einklappen. Auf Wunsch blendet sie sich am Fensterrand vorübergehend ein. Im Verwaltungscenter lassen sich die Tab-Optionen zentral verwalten und Einstellungen als JSON exportieren und importieren. In Word passt sich die Farbe der Tab-Leiste in unterstützten Darstellungen an den Arbeitsbereich an.
 
 ## Installation und Updates
 

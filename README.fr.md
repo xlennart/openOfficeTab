@@ -15,7 +15,7 @@ Gratuit · Open source · C++ natif · Office de bureau pour Windows
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **Français** · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**Version stable [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2).** Dix langues d’interface, raccourcis personnalisables et deux palettes pour la barre d’onglets séparée. [Notes de version](docs/release-notes-v0.3.2.md)
+**Version stable [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2).** Barres latérales redimensionnables, réglages des onglets centralisés et transfert des paramètres entre ordinateurs. [Notes de version](docs/release-notes-v0.3.2.md)
 
 [Télécharger](https://github.com/xlennart/openOfficeTab/releases/latest) · [Guide utilisateur](#guide-utilisateur) · [Historique des versions](#historique-des-versions) · [Signaler un problème](https://github.com/xlennart/openOfficeTab/issues) · [Développement](docs/development.md)
 
@@ -23,15 +23,13 @@ Gratuit · Open source · C++ natif · Office de bureau pour Windows
 
 Les captures d’écran et la vidéo montrent l’interface anglaise. Les documents techniques sont principalement en chinois ou en anglais.
 
-https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
-
 ---
 
 openOfficeTab ajoute une barre d’onglets de documents sous le ruban d’Office. Passez d’un document à l’autre d’un clic, faites glisser les onglets pour les réorganiser, gérez vos fichiers depuis le menu contextuel ou déplacez un document dans une fenêtre indépendante. Les documents et les invites d’enregistrement d’Office restent inchangés, sans aucune conversion de fichier.
 
 Le complément, le programme d’installation, le centre de gestion et la fenêtre de mise à jour partagent la langue choisie. Vous pouvez aussi suivre la langue d’affichage de Windows. [Instructions d’installation en anglais](docs/installation.en.md)
 
-[GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [Miroir CNB](https://cnb.cool/xlennart/openofficetab/-/releases) · [Sauvegarde OSS](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.3.1/openOfficetab-0.3.1-setup-x64.exe)
+[GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/latest) · [Miroir CNB](https://cnb.cool/xlennart/openofficetab/-/releases) · [Sauvegarde OSS](https://openofficetab-xlennart.oss-cn-chengdu.aliyuncs.com/releases/v0.3.2/openOfficetab-0.3.2-setup-x64.exe)
 
 Le programme d’installation et le centre de gestion restent en x64 ; les DLL pour Office 32 bits et 64 bits sont toutes deux incluses. Consultez les [notes d’architecture et de test](docs/office-x86.en.md) (en anglais).
 
@@ -98,6 +96,8 @@ La version 0.2.3 intègre les modifications de la bêta de diagnostic. Le probl�
 | Fermés récemment | Réouvrez jusqu’à 20 fichiers enregistrés par application ; un fichier déjà ouvert est activé au lieu d’être dupliqué. La liste peut être effacée à tout moment. |
 | Préférences par fichier | Mémorise, d’un redémarrage à l’autre, la largeur d’onglet manuelle et la préférence de fenêtre indépendante de chaque fichier enregistré, avec des options de réinitialisation. |
 | Langue de l’interface | Dix langues disponibles, avec un choix automatique selon la langue d’affichage de Windows. |
+| Barre d’onglets latérale | Ancrez-la à gauche ou à droite et redimensionnez-la en faisant glisser son bord. La flèche ou un raccourci permet de la replier. Une option permet de l’afficher temporairement au survol du bord de la fenêtre. |
+| Transfert des paramètres | Le centre de gestion permet d’exporter et d’importer les préférences de langue, d’apparence et de raccourcis dans un fichier JSON. |
 | Synchronisation des paramètres | Synchronise la langue, le mode barre des tâches unique, le thème, la préférence de fermeture de fenêtre, l’apparence, la couleur et la largeur par défaut entre les instances d’Office en cours d’exécution. |
 | Diagnostics et récupération | Inspectez le chargement, exportez des diagnostics nettoyés et récupérez onglets et fenêtres. Le programme d’installation peut inspecter et réparer l’enregistrement. |
 | Verrouillage d’onglet | Empêche la fermeture accidentelle depuis la barre d’onglets. |
@@ -269,12 +269,13 @@ Dans `%LOCALAPPDATA%\openOfficetab`. `settings.ini` contient les paramètres glo
 
 **Pourquoi une autre fenêtre n’a-t-elle pas pris en compte mes paramètres ?**
 
-La langue, l’apparence, la couleur, la largeur par défaut, le mode barre des tâches unique, le thème et les préférences de fermeture depuis la barre de titre se synchronisent normalement en moins d’une seconde. Les applications occupées et les boîtes de dialogue natives peuvent retarder les mises à jour. Les largeurs propres à un fichier priment sur la valeur par défaut. La visibilité et la position d’ancrage ne sont pas synchronisées en direct. Une nouvelle DLL nécessite toujours d’enregistrer puis de redémarrer Office.
+La langue, l’apparence, la couleur, la largeur par défaut, le mode barre des tâches unique, le thème et les préférences de fermeture depuis la barre de titre se synchronisent normalement en moins d’une seconde. Depuis la version 0.3.2, la position d’ancrage et la visibilité se synchronisent aussi entre les compléments compatibles en cours d’exécution. Les applications occupées et les boîtes de dialogue natives peuvent retarder les mises à jour. Les largeurs propres à un fichier priment sur la valeur par défaut. Enregistrez vos documents et redémarrez Office pour charger une nouvelle DLL.
 
 ## Historique des versions
 
 | Version | Date | Points marquants |
 | :--- | :--- | :--- |
+| [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) | 2026-12-22 | Barres latérales redimensionnables et repliables, affichage au bord de la fenêtre, réglages centralisés, transfert JSON et meilleure harmonisation des couleurs dans Word. |
 | [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | Dix langues, tri par nom de fichier, raccourcis et palettes de la barre d’onglets. |
 | [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0) | 2026-12-03 | Onglets denses multilignes, assistant de configuration, groupes mixtes dans une même fenêtre (expérimental), menus simplifiés et mises à jour de compatibilité du ruban. |
 | [0.2.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.3) | 2026-11-12 | Menus et boîtes de dialogue natifs thématisés, renommage sûr des fichiers locaux, diagnostics bêta intégrés, soutien via Afdian et solution de secours OSS finale. |

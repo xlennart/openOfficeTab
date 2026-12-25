@@ -8,7 +8,7 @@
 
 [다운로드 v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [릴리스 정보](docs/release-notes-v0.3.2.md)
 
-https://github.com/user-attachments/assets/5a6046b9-22a3-4b65-98cd-315de12ebf4d
+0.3.2에서는 탭 표시줄을 왼쪽이나 오른쪽에 배치하고, 너비를 조절하거나 접을 수 있습니다. 설정을 켜면 창 가장자리에 마우스를 올렸을 때 잠시 펼쳐집니다. 관리 센터에서 탭 옵션을 한곳에서 관리하고 설정을 JSON으로 내보내거나 가져올 수 있습니다. Word의 지원되는 표시 모드에서는 탭 표시줄 색상이 작업 영역 배경과 어울리도록 조정됩니다.
 
 ## 설치 및 업데이트
 

@@ -8,7 +8,7 @@ Software gratuito y de código abierto (MIT). Compatible con Office de escritori
 
 [Descargar v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [Notas de la versión](docs/release-notes-v0.3.2.md)
 
-https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
+En 0.3.2, la barra de pestañas puede colocarse a la izquierda o a la derecha, cambiar de ancho y contraerse. Opcionalmente, aparece de forma temporal al acercar el ratón al borde de la ventana. El centro de administración reúne las opciones de pestañas y permite exportar e importar la configuración en JSON. En Word, el color de la barra se adapta al área de trabajo en los modos compatibles.
 
 ## Instalación y actualizaciones
 

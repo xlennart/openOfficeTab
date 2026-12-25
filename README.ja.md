@@ -8,7 +8,7 @@
 
 [ダウンロード v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [リリースノート](docs/release-notes-v0.3.2.md)
 
-https://github.com/user-attachments/assets/5a6046b9-22a3-4b65-98cd-315de12ebf4d
+0.3.2 では、タブバーを左右に配置でき、幅の調整や折りたたみに対応しました。設定を有効にすると、ウィンドウの端にマウスを移動したときに一時的に表示されます。管理センターでタブの設定をまとめて変更し、JSON でエクスポートやインポートができます。Word の対応する表示モードでは、タブバーの背景色が作業領域に合うように調整されます。
 
 ## インストールと更新
 

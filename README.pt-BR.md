@@ -8,7 +8,7 @@ Gratuito e de código aberto (MIT). Funciona no Office para desktop de 32 ou 64 
 
 [Baixar v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [Notas da versão](docs/release-notes-v0.3.2.md)
 
-https://github.com/user-attachments/assets/e5c93ae6-1309-462a-84ee-f1548964e799
+Na versão 0.3.2, a barra de abas pode ser encaixada à esquerda ou à direita, redimensionada e recolhida. Se a opção estiver ativa, ela aparece temporariamente ao passar o mouse pela borda da janela. A central de gerenciamento reúne as opções de abas e permite exportar e importar configurações em JSON. No Word, a cor da barra acompanha o fundo da área de trabalho nos modos compatíveis.
 
 ## Instalação e atualização
 

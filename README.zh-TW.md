@@ -8,7 +8,7 @@
 
 [下載 v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [發行說明](docs/release-notes-v0.3.2.md)
 
-https://github.com/user-attachments/assets/5a6046b9-22a3-4b65-98cd-315de12ebf4d
+0.3.2 支援將標籤列停駐在左側或右側，可拖曳調整寬度並收合。啟用邊緣喚出後，將滑鼠移到視窗邊緣可暫時展開側欄。管理中心可集中管理標籤選項，也能透過 JSON 匯出及匯入設定。在支援的 Word 顯示模式下，標籤列會配合工作區底色。
 
 ## 安裝與更新
 

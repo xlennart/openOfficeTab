@@ -98,6 +98,8 @@ Version 0.2.3 incorporates the diagnostic Beta changes. Intermittent issue #5 st
 | Recently closed | Reopen up to 20 saved files per application; an already-open file is activated instead of duplicated. Clear the list at any time. |
 | File preferences | Remember each saved file's manual tab width and independent-window preference across restarts, with reset options. |
 | Interface language | Ten interface languages or automatic selection from the Windows display language. |
+| Side tab bar | Dock left or right, drag to resize, and collapse with the arrow or a configurable shortcut. Optional edge reveal shows a collapsed sidebar without moving the document area. |
+| Settings transfer | In the management center, open **Appearance** to export and import language, appearance, and shortcut preferences as JSON. |
 | Settings sync | Sync language, single-taskbar mode, theme, window-close preference, appearance, color, and default width across running Office instances. |
 | Diagnostics and recovery | Inspect loading, export sanitized diagnostics, and recover tabs and windows. The installer can inspect and repair registration. |
 | Tab locking | Prevent accidental closing from the tab bar. |
@@ -268,12 +270,13 @@ Under `%LOCALAPPDATA%\openOfficetab`. `settings.ini` stores global settings; `do
 
 **Why did another window not pick up my settings?**
 
-Language, appearance, color, default width, single-taskbar mode, theme, and title-bar closing preferences normally sync within a second. Busy applications and native dialogs can delay updates. Per-file widths override the default. Visibility and docking position are not live-synced. A new DLL still requires saving and restarting Office.
+Language, appearance, color, default width, single-taskbar mode, theme, and title-bar closing preferences normally sync within a second. Version 0.3.2 also syncs docking and visibility changes across running add-ins that support them. Busy applications and native dialogs can delay updates. Per-file widths override the default. Save and restart Office to load a new DLL.
 
 ## Release history
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) | 2026-12-22 | Resizable left and right sidebars, collapse and edge reveal, consolidated tab settings, JSON settings transfer, and refined workspace color matching in Word. |
 | [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | Ten interface languages, configurable tab shortcuts, separate-panel palettes, management center theme and bold active tabs. |
 | [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0) | 2026-12-03 | Multirow dense tabs, setup guide, in-window mixed groups (experimental), streamlined menus and Ribbon compatibility updates. |
 | [0.2.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.2.3) | 2026-11-12 | Themed native menus/dialogs, safe local-file renaming, integrated Beta diagnostics, Afdian support and final OSS fallback. |
