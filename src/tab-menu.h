@@ -272,6 +272,7 @@ struct Item {
     bool dangerText = false;
     std::wstring detail;
     bool groupStart = false;
+    bool submenu = false;
 };
 
 constexpr int groupSpacing = 7;
@@ -283,13 +284,19 @@ inline void drawItem(const DRAWITEMSTRUCT& draw, const Item& item, const dialogu
     RECT row = draw.rcItem;
     IntersectClipRect(dc, row.left, row.top, row.right, row.bottom);
     dialogui::fill(dc, row, theme.background);
-    if (item.groupStart) row.top += theme.px(groupSpacing);
+    if (item.groupStart) {
+        const int padding = theme.px(groupSpacing);
+        row.top += padding / 2;
+        row.bottom -= padding - padding / 2;
+    }
+    // The native cascade glyph sits about 1.5 DIP above the item midpoint.
+    if (item.submenu) OffsetRect(&row, 0, -MulDiv(3, theme.scale, 192));
     bool disabled = (draw.itemState & (ODS_DISABLED | ODS_GRAYED)) != 0;
     bool highlighted = (draw.itemState & ODS_SELECTED) && !disabled;
     if (highlighted) {
         COLORREF highlight = dialogui::blend(theme.background, theme.accent, 14);
         RECT inset = row;
-        InflateRect(&inset, -theme.px(4), -theme.px(1));
+        InflateRect(&inset, -theme.px(4), -theme.px(item.submenu ? 2 : 1));
         drawSurface(dc, inset, theme.px(controlCorner), highlight, highlight);
     }
     COLORREF danger = theme.dark ? RGB(244,151,156) : RGB(173,60,68);
@@ -543,7 +550,8 @@ class Menu {
             info.hSubMenu = branch;
         }
         if (themed) {
-            items.push_back(std::make_unique<Item>(Item{label, glyph, dangerIcon, dangerText, detail, groupBreaks.erase(popup) != 0}));
+            items.push_back(std::make_unique<Item>(Item{label, glyph, dangerIcon, dangerText, detail,
+                groupBreaks.erase(popup) != 0, branch != nullptr}));
             info.fMask |= MIIM_DATA;
             info.dwItemData = (ULONG_PTR)items.back().get();
         }

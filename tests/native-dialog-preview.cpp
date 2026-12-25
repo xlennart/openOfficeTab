@@ -101,6 +101,17 @@ void previewColor(Host host, bool dark, int language, const wchar_t* path) {
     DestroyWindow(dialog);
 }
 
+MENUITEMINFOW menuItem(HMENU menu, UINT item, BOOL byPosition = FALSE) {
+    MENUITEMINFOW info{sizeof(info)};
+    info.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STATE | MIIM_DATA | MIIM_SUBMENU;
+    assert(GetMenuItemInfoW(menu, item, byPosition, &info));
+    return info;
+}
+
+bool ownerDrawnMenu(HMENU menu) {
+    return (menuItem(menu, 0, TRUE).fType & MFT_OWNERDRAW) != 0;
+}
+
 void checkTabMenu() {
     HWND owner = CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1,
         nullptr, nullptr, module, nullptr);
@@ -112,13 +123,13 @@ void checkTabMenu() {
         tabmenu::Menu menu(owner, Host::Word, false, 2);
         tabmenu::populate(menu, view, 2);
         HMENU root = menu.handle();
-        assert(GetMenuItemCount(root) == 13);
+        assert(GetMenuItemCount(root) == (ownerDrawnMenu(root) ? 11 : 14));
         assert(GetMenuState(root, 2, MF_BYCOMMAND) & MF_DISABLED);
         assert(GetMenuState(root, 20, MF_BYCOMMAND) & MF_DISABLED);
         assert(GetMenuState(root, 5, MF_BYCOMMAND) & MF_DISABLED);
         assert(GetMenuState(root, 10, MF_BYCOMMAND) & MF_CHECKED);
         assert(!(GetMenuState(root, 11, MF_BYCOMMAND) & MF_DISABLED));
-        HMENU move = GetSubMenu(root, 6), close = GetSubMenu(root, 10), more = GetSubMenu(root, 12);
+        HMENU move = menuItem(root, 100).hSubMenu, close = menuItem(root, 101).hSubMenu, more = menuItem(root, 102).hSubMenu;
         assert(move && close && more);
         assert(GetMenuItemCount(move) == 3 && GetMenuItemCount(close) == 4 && GetMenuItemCount(more) == 5);
         assert(GetMenuItemID(move, 0) == 13 && GetMenuItemID(move, 2) == 15);
@@ -190,7 +201,7 @@ void captureMenu(HWND owner, HMENU popup, const dialogui::Theme& theme, UINT sel
             assert(SendMessageW(owner, WM_DRAWITEM, 0, (LPARAM)&draw));
             // The popup window supplies its submenu arrows after WM_DRAWITEM.
             if (info.hSubMenu) {
-                int x = (int)width - theme.px(14), y = top + (int)row.height / 2;
+                int x = (int)width - theme.px(14), y = top + (int)row.height / 2 - MulDiv(3, theme.scale, 192);
                 auto pen = CreatePen(PS_SOLID, theme.px(1), info.wID == selected ? theme.accent : theme.muted);
                 auto previous = SelectObject(dc, pen);
                 MoveToEx(dc, x, y - theme.px(3), nullptr);
@@ -213,7 +224,7 @@ void previewRecentMenu(HWND owner, bool dark, const wchar_t* path) {
     {
         tabmenu::Menu empty(owner, Host::Word, dark, 1);
         tabmenu::populateRecent(empty, {}, 1);
-        assert(GetMenuItemCount(empty.handle()) == 3);
+        assert(GetMenuItemCount(empty.handle()) == (ownerDrawnMenu(empty.handle()) ? 2 : 3));
         assert(GetMenuState(empty.handle(), tabmenu::clearRecentId, MF_BYCOMMAND) & MF_DISABLED);
     }
     tabmenu::Menu menu(owner, Host::Word, dark, 1);
@@ -222,7 +233,8 @@ void previewRecentMenu(HWND owner, bool dark, const wchar_t* path) {
         L"C:\\方案归档\\项目资料\\已提交的版本\\季度汇报\\会议用材料\\年度计划.docx"};
     tabmenu::populateRecent(menu, files, 1);
     HMENU root = menu.handle();
-    assert(GetMenuItemCount(root) == (int)files.size() + 2);
+    const bool themed = ownerDrawnMenu(root);
+    assert(GetMenuItemCount(root) == (int)files.size() + (themed ? 1 : 2));
     assert(!(GetMenuState(root, tabmenu::clearRecentId, MF_BYCOMMAND) & MF_DISABLED));
 
     dialogui::Theme theme;
@@ -234,7 +246,7 @@ void previewRecentMenu(HWND owner, bool dark, const wchar_t* path) {
         info.dwTypeData = label;
         info.cch = (UINT)std::size(label);
         assert(GetMenuItemInfoW(root, index, TRUE, &info));
-        if (index == (int)files.size()) {
+        if (!themed && index == (int)files.size()) {
             assert(info.fType & MFT_SEPARATOR);
             continue;
         }
@@ -243,7 +255,8 @@ void previewRecentMenu(HWND owner, bool dark, const wchar_t* path) {
         if (info.fType & MFT_OWNERDRAW) {
             MEASUREITEMSTRUCT measure{ODT_MENU, 0, info.wID, 0, 0, info.dwItemData};
             assert(SendMessageW(owner, WM_MEASUREITEM, 0, (LPARAM)&measure));
-            assert(measure.itemHeight == (UINT)theme.px(index < (int)files.size() ? 48 : 33));
+            const int expectedHeight = index < (int)files.size() ? theme.px(48) : theme.px(30) + theme.px(tabmenu::groupSpacing);
+            assert(measure.itemHeight == (UINT)expectedHeight);
             assert(measure.itemWidth <= (UINT)theme.px(420));
         }
     }
@@ -261,29 +274,39 @@ void previewOptionsMenu(HWND owner, bool dark, const wchar_t* path) {
     tabmenu::populateOptions(menu, settings, settings.language);
 
     HMENU root = menu.handle();
-    const UINT order[] = {60, 61, 17, 0, 104, 0, 15};
-    assert(GetMenuItemCount(root) == (int)std::size(order));
-    for (int index = 0; index < GetMenuItemCount(root); ++index) {
-        MENUITEMINFOW item{sizeof(item)};
-        item.fMask = MIIM_ID | MIIM_FTYPE;
-        assert(GetMenuItemInfoW(root, index, TRUE, &item));
-        if (order[index]) assert(item.wID == order[index]);
+    const bool themed = ownerDrawnMenu(root);
+    const std::vector<UINT> order = themed ? std::vector<UINT>{60, 61, 17, 104, 15}
+        : std::vector<UINT>{60, 61, 17, 0, 104, 0, 15};
+    assert(GetMenuItemCount(root) == (int)order.size());
+    for (UINT index = 0; index < order.size(); ++index) {
+        const auto item = menuItem(root, index, TRUE);
+        if (order[index]) assert(item.wID == order[index] && !(item.fType & MFT_SEPARATOR));
         else assert(item.fType & MFT_SEPARATOR);
     }
-    HMENU settingsMenu=GetSubMenu(root,4);assert(settingsMenu);
+    const auto settingsItem = menuItem(root, tabmenu::tabSettingsMenu);
+    HMENU settingsMenu = settingsItem.hSubMenu;
+    assert(settingsMenu);
+    if (themed) {
+        MEASUREITEMSTRUCT measure{ODT_MENU, 0, settingsItem.wID, 0, 0, settingsItem.dwItemData};
+        assert(SendMessageW(owner, WM_MEASUREITEM, 0, (LPARAM)&measure));
+        assert(measure.itemHeight == (UINT)(MulDiv(tabmenu::optionsRowHeight, dpi(owner), 96)
+            + MulDiv(tabmenu::groupSpacing, dpi(owner), 96)));
+    }
     for (UINT id : {1U, 2U, 4U, 7U}) assert(GetMenuState(settingsMenu, id, MF_BYCOMMAND) & MF_CHECKED);
     for (UINT id : {5U, 6U}) assert(!(GetMenuState(settingsMenu, id, MF_BYCOMMAND) & MF_CHECKED));
 
-    HMENU closing = GetSubMenu(settingsMenu, 3), appearance = GetSubMenu(settingsMenu, 4), languages = GetSubMenu(settingsMenu, 5);
+    HMENU closing = menuItem(settingsMenu, 100).hSubMenu, appearance = menuItem(settingsMenu, 101).hSubMenu;
+    HMENU languages = menuItem(settingsMenu, 102).hSubMenu;
     assert(closing && appearance && languages);
-    assert(GetMenuItemCount(closing) == 3 && GetMenuItemCount(appearance) == 11 && GetMenuItemCount(languages) == 3);
-    HMENU themeMenu = GetSubMenu(appearance, 10);
+    assert(GetMenuItemCount(closing) == 3 && GetMenuItemCount(appearance) == (themed ? 9 : 12)
+        && GetMenuItemCount(languages) == i18n::languageCount + 1);
+    HMENU themeMenu = menuItem(appearance, 103).hSubMenu;
     assert(themeMenu && GetMenuItemCount(themeMenu) == 4);
     assert(GetMenuItemID(themeMenu, 0) == 30 && GetMenuItemID(themeMenu, 3) == 33);
     assert(GetMenuState(closing, 42, MF_BYCOMMAND) & MF_CHECKED);
     assert(GetMenuState(appearance, 23, MF_BYCOMMAND) & MF_CHECKED);
     assert(GetMenuState(appearance, 21, MF_BYCOMMAND) & MF_CHECKED);
-    assert(GetMenuState(languages, 51, MF_BYCOMMAND) & MF_CHECKED);
+    assert(GetMenuState(languages, tabmenu::languageCommand + (UINT)settings.language, MF_BYCOMMAND) & MF_CHECKED);
     assert(GetMenuState(themeMenu, 30 + settings.themeMode, MF_BYCOMMAND) & MF_CHECKED);
 
     dialogui::Theme theme;
