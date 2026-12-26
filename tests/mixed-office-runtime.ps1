@@ -71,6 +71,23 @@ $view=if($Architecture -eq 'x86'){[Microsoft.Win32.RegistryView]::Registry32}els
 $hkcu=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser,$view)
 function Read-State($api){$api.Refresh()|Out-Null;return $api.GetState()|ConvertFrom-Json}
 function Assert-True($value,[string]$message){if(-not $value){throw $message}}
+function Focus-ExposedFixture {
+ $foreground=[MixedProbe]::GetForegroundWindow().ToInt64()
+ $frames=@(for($index=0;$index -lt $apis.Count;$index++){
+  $frame=Read-State $apis[$index]
+  $handle=[long]$frame.views[0].hwnd
+  if(!$handle -or [MixedProbe]::Concealed($handle)){continue}
+  @{handle=$handle;pid=[int]$pids[$index].Pid}
+ })
+ if($foreground -in @($frames.handle)){return}
+ Assert-True ($frames.Count -gt 0) 'Driver blocked: no exposed fixture frame'
+ $fixture=$frames[0]
+ [MixedProbe]::Front($fixture.handle,$fixture.pid);Start-Sleep -Milliseconds 300
+ if([MixedProbe]::GetForegroundWindow().ToInt64() -ne $fixture.handle){
+  [MixedProbe]::EstablishForeground($fixture.handle,$fixture.pid);Start-Sleep -Milliseconds 300
+ }
+ Assert-True ([MixedProbe]::GetForegroundWindow().ToInt64() -eq $fixture.handle) 'Driver blocked: fixture foreground unavailable'
+}
 $dataRoot=Join-Path $env:LOCALAPPDATA 'openOfficetab'
 $original=[OpenOfficeTab.Desktop.Api]::Read($dataRoot)|ConvertFrom-Json
 $originalAutomatic=if($original.openOfficetab.autoMixedGroup -eq '1'){'1'}else{'0'}
@@ -103,6 +120,7 @@ try{
  }
  Start-Sleep -Milliseconds 400
  if($Automatic){
+  Focus-ExposedFixture
   $until=[DateTime]::UtcNow.AddSeconds(8)
   do{
    $counts=@(foreach($api in $apis){(Read-State $api).mixedTabs.Count})
@@ -135,13 +153,7 @@ try{
  $results+=@{name='cross-host per-tab width synchronization';status='passed'}
  # Establish one owned foreground fixture once; subsequent switches are made
  # only through the production mixed-tab command and verified independently.
- $initialIndex=@(foreach($j in 0,1,2){$frame=Read-State $apis[$j];if(-not [MixedProbe]::Concealed([long]$frame.views[0].hwnd)){$j}})[0]
- $initial=Read-State $apis[$initialIndex]
- [MixedProbe]::Front([long]$initial.views[0].hwnd,[int]$pids[$initialIndex].Pid);Start-Sleep -Milliseconds 300
- if([MixedProbe]::GetForegroundWindow().ToInt64() -ne [long]$initial.views[0].hwnd){
-  [MixedProbe]::EstablishForeground([long]$initial.views[0].hwnd,[int]$pids[$initialIndex].Pid);Start-Sleep -Milliseconds 300
- }
- Assert-True ([MixedProbe]::GetForegroundWindow().ToInt64() -eq [long]$initial.views[0].hwnd) 'Driver blocked: initial fixture foreground unavailable'
+ Focus-ExposedFixture
  for($i=0;$i -lt 3;$i++){
   $sourceIndex=-1;$front=[MixedProbe]::GetForegroundWindow().ToInt64();for($j=0;$j -lt 3;$j++){if([long](Read-State $apis[$j]).views[0].hwnd -eq $front){$sourceIndex=$j}};if($sourceIndex -lt 0){throw "Driver blocked: no fixture foreground"};$state=Read-State $apis[$sourceIndex];$target=Read-State $apis[$i]
   if($sourceIndex -eq $i){continue}

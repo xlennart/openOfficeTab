@@ -179,13 +179,19 @@ try{
     $closedExtra=Wait-State {param($s)$s.views.Count -eq 2 -and -not $s.diagnostics.closePending}
     $api.Activate($newId)
     $newActivated=Wait-State {param($s)$s.activeId -eq $newId}
+    $previousIds=@($newActivated.views.id)
     for($index=0;$index -lt 2;$index++){
         $api.NewDocument()
         $expectedCount=3+$index
-        $batchAdded=Wait-State {param($s)$s.views.Count -eq $expectedCount -and $s.activeId -ne $newId}
+        $batchAdded=Wait-State {param($s)$s.views.Count -eq $expectedCount -and @($s.views | Where-Object {$_.id -notin $previousIds}).Count -eq 1}
+        $batchId=($batchAdded.views | Where-Object {$_.id -notin $previousIds}).id
+        $api.Activate($batchId)
+        [void](Wait-State {param($s)$s.activeId -eq $batchId -and $s.activeWindowMatchesNative})
         $batchDocument=switch($HostName){'Word'{$app.ActiveDocument};'Excel'{$app.ActiveWorkbook};'PowerPoint'{$app.ActivePresentation}}
         Set-TestSaved $batchDocument $true
-        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($batchDocument)
+        Release-OotOfficeReferences @($batchDocument) -Borrowed
+        [void](Wait-State {param($s)($s.views | Where-Object id -eq $batchId).saved})
+        $previousIds+=$batchId
     }
     $api.CloseOther($newId)
     $batchCompleted=Wait-State {param($s)$s.views.Count -eq 2 -and -not $s.diagnostics.closePending}
