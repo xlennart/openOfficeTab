@@ -44,18 +44,25 @@ public static class MixedProbe {
  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
  [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
- [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
  [StructLayout(LayoutKind.Sequential)]struct Point {public int X,Y;}
- public static void EstablishForeground(long w,int pid){
+ public static bool EstablishForeground(long w,int pid){
   if(Pid(w)!=pid)throw new Exception("Stale fixture before native focus input");
   var old=SetThreadDpiAwarenessContext(new IntPtr(-4));var window=new IntPtr(w);
   try{
    SetWindowPos(window,new IntPtr(-1),0,0,0,0,0x13);
+   System.Threading.Thread.Sleep(150);
    Rect r;if(!GetWindowRect(window,out r))throw new Exception("Owned fixture bounds unavailable");
-   // The caption center can open Office's file-name popover instead of focusing the frame.
-   var p=new Point{X=r.R-(int)(40*GetDpiForWindow(window)/96),Y=(r.T+r.B)/2};
-   if(GetAncestor(WindowFromPoint(p),2)!=window)throw new Exception("Owned fixture is occluded; native focus input withheld");
-   SetCursorPos(p.X,p.Y);mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
+   // Choose a reachable point in the fixture body and stay clear of the caption and ribbon.
+   var dx=r.R-r.L;var dy=r.B-r.T;
+   var points=new[]{new Point{X=r.L+3*dx/4,Y=r.T+dy/2},new Point{X=r.L+dx/2,Y=r.T+2*dy/3},new Point{X=r.L+dx/4,Y=r.T+dy/2}};
+   foreach(var p in points){
+    if(GetAncestor(WindowFromPoint(p),2)!=window)continue;
+    if(!SetCursorPos(p.X,p.Y)||GetAncestor(WindowFromPoint(p),2)!=window)continue;
+    mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
+    System.Threading.Thread.Sleep(150);
+    return GetForegroundWindow()==window;
+   }
+   return false;
   }finally{SetWindowPos(window,new IntPtr(-2),0,0,0,0,0x13);if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
  }
  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
@@ -72,21 +79,20 @@ $hkcu=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]:
 function Read-State($api){$api.Refresh()|Out-Null;return $api.GetState()|ConvertFrom-Json}
 function Assert-True($value,[string]$message){if(-not $value){throw $message}}
 function Focus-ExposedFixture {
- $foreground=[MixedProbe]::GetForegroundWindow().ToInt64()
  $frames=@(for($index=0;$index -lt $apis.Count;$index++){
   $frame=Read-State $apis[$index]
   $handle=[long]$frame.views[0].hwnd
   if(!$handle -or [MixedProbe]::Concealed($handle)){continue}
   @{handle=$handle;pid=[int]$pids[$index].Pid}
  })
- if($foreground -in @($frames.handle)){return}
  Assert-True ($frames.Count -gt 0) 'Driver blocked: no exposed fixture frame'
- $fixture=$frames[0]
- [MixedProbe]::Front($fixture.handle,$fixture.pid);Start-Sleep -Milliseconds 300
- if([MixedProbe]::GetForegroundWindow().ToInt64() -ne $fixture.handle){
-  [MixedProbe]::EstablishForeground($fixture.handle,$fixture.pid);Start-Sleep -Milliseconds 300
+ if([MixedProbe]::GetForegroundWindow().ToInt64() -in @($frames.handle)){return}
+ foreach($fixture in $frames){
+  [MixedProbe]::Front($fixture.handle,$fixture.pid);Start-Sleep -Milliseconds 300
+  if([MixedProbe]::GetForegroundWindow().ToInt64() -in @($frames.handle)){return}
+  if([MixedProbe]::EstablishForeground($fixture.handle,$fixture.pid)){return}
  }
- Assert-True ([MixedProbe]::GetForegroundWindow().ToInt64() -eq $fixture.handle) 'Driver blocked: fixture foreground unavailable'
+ throw 'Driver blocked: no owned fixture accepted foreground focus'
 }
 $dataRoot=Join-Path $env:LOCALAPPDATA 'openOfficetab'
 $original=[OpenOfficeTab.Desktop.Api]::Read($dataRoot)|ConvertFrom-Json
