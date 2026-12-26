@@ -35,8 +35,9 @@ try{
    Release-OotOfficeReferences @($app,$app);$app=$null
    [GC]::Collect();[GC]::WaitForPendingFinalizers()
    if($processId){
-    if($quitRequested -and (Wait-OotOfficeProcessExit -ProcessId $processId -ProcessStartUtc $started)){
-     $cleanup=@{status='passed';reason='owned-normal-quit';pid=$processId}
+    if($injected -and (Wait-OotOfficeProcessExit -ProcessId $processId -ProcessStartUtc $started)){
+     $reason=if($quitRequested){'owned-normal-quit'}else{'exited-after-owned-quit-attempt'}
+     $cleanup=@{status='passed';reason=$reason;pid=$processId}
     }else{
      $cleanup=Stop-OotOwnedEmptyOffice -HostName $hostName -ProcessId $processId -ProcessStartUtc $started
     }

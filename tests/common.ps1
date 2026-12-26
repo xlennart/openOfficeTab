@@ -54,7 +54,8 @@ function Release-OotOfficeReferences {
 }
 
 function Wait-OotOfficeProcessExit {
- param([Parameter(Mandatory)][int]$ProcessId,[Parameter(Mandatory)][datetime]$ProcessStartUtc,[ValidateRange(0,30000)][int]$TimeoutMilliseconds=8000)
+ # The window may close before Excel finishes shutting down on the guest.
+ param([Parameter(Mandatory)][int]$ProcessId,[Parameter(Mandatory)][datetime]$ProcessStartUtc,[ValidateRange(0,30000)][int]$TimeoutMilliseconds=30000)
  $process=Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
  if(-not $process){return $true}
  try{

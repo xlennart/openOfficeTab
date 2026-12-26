@@ -29,6 +29,7 @@ public sealed class PowerPointCloseCancel : NativeCloseCancel,IPptCancel {public
 public static class TestWindows {
  [StructLayout(LayoutKind.Sequential)]public struct Point {public int X,Y;}
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+ [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr w,bool altTab);
  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr w,int command);
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int width,int height,uint flags);
@@ -37,9 +38,26 @@ public static class TestWindows {
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
  [StructLayout(LayoutKind.Sequential)] struct Rect{public int Left,Top,Right,Bottom;}
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Rect rect);
+ [StructLayout(LayoutKind.Sequential)] struct MonitorInfo{public int Size;public Rect Monitor,Work;public uint Flags;}
+ [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr w,uint flags);
+ [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
+ [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w,int command);
  public static int[] PhysicalCenter(long w){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));try{Rect r;if(!GetWindowRect(new IntPtr(w),out r))throw new InvalidOperationException("Missing test control.");return new[]{(r.Left+r.Right)/2,(r.Top+r.Bottom)/2};}finally{SetThreadDpiAwarenessContext(old);}}
  public static void Front(long w){var window=new IntPtr(w);SetWindowPos(window,IntPtr.Zero,0,0,0,0,0x13);SetForegroundWindow(window);}
- public static void ExposeDropTarget(long w,bool above){SetWindowPos(new IntPtr(w),new IntPtr(above?-1:-2),0,0,0,0,0x13);}
+ public static void ExposeDropTarget(long w){
+  var window=new IntPtr(w);var old=SetThreadDpiAwarenessContext(new IntPtr(-4));
+  try{
+   var info=new MonitorInfo{Size=Marshal.SizeOf(typeof(MonitorInfo))};
+   if(!GetMonitorInfo(MonitorFromWindow(window,2),ref info))throw new InvalidOperationException("Drop target monitor is unavailable.");
+   ShowWindow(window,9);
+   var work=info.Work;
+   if(!SetWindowPos(window,new IntPtr(-1),work.Left+16,work.Top+16,work.Right-work.Left-32,work.Bottom-work.Top-32,0x10))
+    throw new InvalidOperationException("Could not arrange the owned drop target in the monitor work area.");
+   SwitchToThisWindow(window,false);
+   SetForegroundWindow(window);
+  }finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
+ }
+ public static void ReleaseDropTarget(long w){SetWindowPos(new IntPtr(w),new IntPtr(-2),0,0,0,0,0x13);}
  public static object RootAt(int x,int y){var old=SetThreadDpiAwarenessContext(new IntPtr(-4));try{return GetAncestor(WindowFromPoint(new Point{X=x,Y=y}),2).ToInt64();}finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}}
 
  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
@@ -176,25 +194,25 @@ try{
     foreach($testRoot in @($baseRoot,$newRoot)){if([TestWindows]::IsIconic([IntPtr][long]$testRoot)){[void][TestWindows]::ShowWindowAsync([IntPtr][long]$testRoot,9)}}
     $api.Activate($baseId)
     [TestWindows]::Front([long]$baseRoot)
-    $readyForDrop=Wait-State {param($s)$s.views.Count -eq 2 -and $s.activeId -eq $baseId -and -not [TestWindows]::IsIconic([IntPtr][long]$baseRoot) -and -not [TestWindows]::IsIconic([IntPtr][long]$newRoot)}
-    $targetPane=$readyForDrop.paneMetrics|Where-Object viewId -eq $baseId
-    $dropX=[int]($targetPane.displayLeft+$targetPane.width/2)
-    $dropY=[int]($targetPane.displayTop+$targetPane.height/2)
+    [void](Wait-State {param($s)$s.views.Count -eq 2 -and $s.activeId -eq $baseId -and -not [TestWindows]::IsIconic([IntPtr][long]$baseRoot) -and -not [TestWindows]::IsIconic([IntPtr][long]$newRoot)})
     # Arrange only this owned fixture above unrelated desktop windows. This
     # tests the drop command, without depending on Windows foreground grants.
-    [TestWindows]::ExposeDropTarget([long]$baseRoot,$true)
+    [TestWindows]::ExposeDropTarget([long]$baseRoot)
     try{
-        $api.Refresh()|Out-Null
-        $dropState=Wait-State {param($s)($s.paneMetrics|Where-Object viewId -eq $baseId).displayVisible}
-        $targetPane=$dropState.paneMetrics|Where-Object viewId -eq $baseId
-        $physical=[TestWindows]::PhysicalCenter([long]$targetPane.controlHwnd)
-        $dropX=$physical[0]
-        $dropY=$physical[1]
         $dropDeadline=[DateTime]::UtcNow.AddSeconds(3)
-        while([long][TestWindows]::RootAt($dropX,$dropY) -ne [long]$baseRoot -and [DateTime]::UtcNow -lt $dropDeadline){Start-Sleep -Milliseconds 80}
-        if([long][TestWindows]::RootAt($dropX,$dropY) -ne [long]$baseRoot){throw 'Target bar is not exposed under the test drop coordinates.'}
-        if(-not $api.DropTab($newId,$dropX,$dropY)){throw 'Cross-window drop command failed.'}
-    }finally{[TestWindows]::ExposeDropTarget([long]$baseRoot,$false)}
+        do{
+            $dropState=Wait-State {param($s)($s.paneMetrics|Where-Object viewId -eq $baseId).displayVisible}
+            $targetPane=$dropState.paneMetrics|Where-Object viewId -eq $baseId
+            $physical=[TestWindows]::PhysicalCenter([long]$targetPane.controlHwnd)
+            $targetExposed=[long][TestWindows]::RootAt($physical[0],$physical[1]) -eq [long]$baseRoot
+            if(!$targetExposed){Start-Sleep -Milliseconds 80}
+        }until($targetExposed -or [DateTime]::UtcNow -ge $dropDeadline)
+        if(!$targetExposed){
+            $hit=[TestWindows]::RootAt($physical[0],$physical[1])
+            throw "Target bar is not exposed at $($physical -join ','). Hit root $hit, expected $baseRoot."
+        }
+        if(-not $api.DropTab($newId,$physical[0],$physical[1])){throw 'Cross-window drop command failed.'}
+    }finally{[TestWindows]::ReleaseDropTarget([long]$baseRoot)}
     $merged=Wait-State {param($s)($s.views|Where-Object id -eq $newId).groupId -eq ($s.views|Where-Object id -eq $baseId).groupId}
     if(($merged.views|Where-Object id -eq $newId).hwnd -ne $newRoot -or $created.Saved){throw 'Merge replaced or saved the document.'}
     $api.ToggleVisible()
