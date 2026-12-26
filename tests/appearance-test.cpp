@@ -18,7 +18,51 @@ public:
     HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID,LPOLESTR*,UINT,LCID,DISPID* ids)override{*ids=1;return S_OK;}
     HRESULT STDMETHODCALLTYPE Invoke(DISPID,REFIID,LCID,WORD,DISPPARAMS*,VARIANT* result,EXCEPINFO*,UINT*)override{if(result){VariantInit(result);result->vt=VT_BSTR;result->bstrVal=SysAllocString(L"Excel");}return S_OK;}
 };
+
+void checkSearchScrolling(Session& session) {
+    INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
+    assert(InitCommonControlsEx(&controls) && tabsearch::registerWindowClass());
+    const RECT anchor{100, 100, 120, 122};
+    for (const int count : {2, 8, 15}) {
+        tabsearch::Popup state(session, nullptr, anchor, anchor, 1);
+        for (int index = 1; index <= count; ++index) {
+            const auto name = L"Test document " + std::to_wstring(index) + L".xlsx";
+            state.entries.push_back({static_cast<unsigned long long>(index), name, name, L"", true});
+        }
+        tabsearch::Template data;
+        const auto dialog = CreateDialogIndirectParamW(module, &data.dialog, nullptr,
+            tabsearch::dialogProc, reinterpret_cast<LPARAM>(&state));
+        assert(dialog);
+        const auto list = GetDlgItem(dialog, tabsearch::resultsId);
+        assert(ListView_GetItemCount(list) == count);
+        assert(!(GetWindowLongPtrW(list, GWL_STYLE) & WS_HSCROLL));
+        if (count <= 8 && !state.theme.contrast) {
+            assert(ListView_GetCountPerPage(list) >= count);
+            assert(!(GetWindowLongPtrW(list, GWL_STYLE) & WS_VSCROLL));
+        }
+        RECT clip{}, window{};
+        const auto region = CreateRectRgn(0, 0, 0, 0);
+        assert(region && GetWindowRgn(list, region) != ERROR && GetRgnBox(region, &clip) == SIMPLEREGION);
+        DeleteObject(region);
+        assert(GetWindowRect(list, &window) && clip.right < window.right - window.left);
+        assert(clip.right == ListView_GetColumnWidth(list, 0));
+        if (count > 8) {
+            tabsearch::selectRow(list, count - 1);
+            assert(ListView_GetNextItem(list, -1, LVNI_SELECTED) == count - 1);
+            if (ListView_GetCountPerPage(list) < count) {
+                assert(GetWindowLongPtrW(list, GWL_STYLE) & WS_VSCROLL);
+                assert(ListView_GetTopIndex(list) > 0);
+            }
+            SetDlgItemTextW(dialog, tabsearch::queryId, L"document 1.xlsx");
+            assert(ListView_GetItemCount(list) == 1 && ListView_GetTopIndex(list) == 0);
+            assert(!(GetWindowLongPtrW(list, GWL_STYLE) & (WS_HSCROLL | WS_VSCROLL)));
+        }
+        DestroyWindow(dialog);
+    }
+}
+
 int main(){
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     assert(tabsearch::matches(L"Quarterly Results.xlsx", L"results"));
     assert(tabsearch::matches(L"月报第十期.xlsx", L"第十期"));
@@ -44,6 +88,8 @@ int main(){
     assert(popup.right==work.right&&popup.bottom==rightArrow.top);
     Ptr<IDispatch> app(new FakeApplication(),false);
     auto session=std::make_shared<Session>(app.get());
+    module=GetModuleHandleW(nullptr);
+    checkSearchScrolling(*session);
     session->settings=Settings{};session->settings.widthMode=0;
     for(unsigned long long id=1;id<=2;id++){auto v=std::make_shared<View>();v->id=id;v->title=L"Example";session->views.push_back(v);}
     session->activeId=1;session->groupActives[1]=1;

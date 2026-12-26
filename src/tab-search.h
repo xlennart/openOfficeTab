@@ -54,6 +54,7 @@ struct Popup {
     bool composing = false;
     int hovered = -1;
     RECT searchField{};
+    int resultsWidth = 0;
     ULONG_PTR graphicsToken = 0;
 
     Popup(Session& session, HWND owner, RECT button, RECT bar, int dock)
@@ -227,6 +228,20 @@ inline void shapePopup(HWND window, Popup& state) {
     }
 }
 
+inline void placeResults(HWND list, const dialogui::Theme& theme, size_t entryCount, int width, int height) {
+    const int scrollbar = GetSystemMetricsForDpi(SM_CXVSCROLL, theme.scale);
+    bool clipped = false;
+    // Leave native scrolling intact but clip its gutter out of the popup.
+    if (const auto region = CreateRectRgn(0, 0, width, height)) {
+        clipped = SetWindowRgn(list, region, FALSE) != 0;
+        if (!clipped) DeleteObject(region);
+    }
+    if (!clipped) SetWindowRgn(list, nullptr, FALSE);
+    MoveWindow(list, theme.px(4), theme.px(42), width + (clipped ? scrollbar : 0), height, TRUE);
+    const bool needsGutter = !clipped && entryCount > static_cast<size_t>(ListView_GetCountPerPage(list));
+    ListView_SetColumnWidth(list, 0, std::max(1, width - (needsGutter ? scrollbar : 0)));
+}
+
 inline void layout(HWND window, Popup& state) {
     windowlayout::PhysicalCoordinates coordinates;
     auto& theme = state.theme;
@@ -249,16 +264,19 @@ inline void layout(HWND window, Popup& state) {
     const int width = std::max(1, std::min(std::clamp(longest + 57, 248, 370),
         MulDiv(monitor.rcWork.right - monitor.rcWork.left, 96, theme.scale) - 4));
     const int rows = static_cast<int>(std::min<size_t>(8, std::max<size_t>(1, state.entries.size())));
-    const int height = std::max(1, std::min(48 + rows * resultRowHeight, MulDiv(monitor.rcWork.bottom - monitor.rcWork.top, 96, theme.scale) - 4));
+    // The native list leaves a one-DIP inset above its first row even with a hidden header.
+    const int availableHeight = monitor.rcWork.bottom - monitor.rcWork.top - theme.px(4);
+    const int height = std::max(1, std::min(theme.px(48) + theme.px(1) + rows * theme.px(resultRowHeight) + 1, availableHeight));
     state.searchField = theme.rect(8, 8, width - 16, 30);
     theme.place(window, queryId, 35, 15, std::max(1, width - 51), 17);
-    theme.place(window, resultsId, 4, 42, std::max(1, width - 8), std::max(1, height - 48));
-    theme.place(window, emptyId, 20, 49, std::max(1, width - 36), std::max(1, height - 55));
-    ListView_SetColumnWidth(list, 0, theme.px(std::max(1, width - (state.entries.size() > 8 ? 27 : 8))));
+    state.resultsWidth = std::max(1, theme.px(width - 8));
+    placeResults(list, theme, state.entries.size(), state.resultsWidth, std::max(1, height - theme.px(48)));
+    MoveWindow(GetDlgItem(window, emptyId), theme.px(20), theme.px(49),
+        std::max(1, theme.px(width - 36)), std::max(1, height - theme.px(55)), TRUE);
     ListView_SetBkColor(list, theme.background);
     ListView_SetTextBkColor(list, CLR_NONE);
     ListView_SetTextColor(list, theme.foreground);
-    const auto bounds = popupBounds(state.button, state.bar, monitor.rcWork, state.dock, theme.px(width), theme.px(height));
+    const auto bounds = popupBounds(state.button, state.bar, monitor.rcWork, state.dock, theme.px(width), height);
     SetWindowPos(window, HWND_TOP, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, SWP_NOACTIVATE);
     if (IsWindowVisible(window)) shapePopup(window, state);
 }
@@ -328,6 +346,7 @@ inline INT_PTR CALLBACK dialogProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) 
         const auto& row = *reinterpret_cast<const DRAWITEMSTRUCT*>(lp);
         if (row.CtlID != resultsId || row.itemData >= state->entries.size()) return FALSE;
         auto draw = row;
+        draw.rcItem.right = std::min(draw.rcItem.right, static_cast<LONG>(state->resultsWidth));
         if (state->hovered >= 0) {
             draw.itemState &= ~ODS_SELECTED;
             if (draw.itemID == static_cast<UINT>(state->hovered)) draw.itemState |= ODS_SELECTED;
