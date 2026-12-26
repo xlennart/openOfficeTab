@@ -6,21 +6,23 @@
 
 Kostenlos und quelloffen (MIT). Für 32- und 64-Bit-Desktop-Office unter 64-Bit-Windows. Das Verwaltungscenter ist eine 64-Bit-Anwendung.
 
-[Download v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [Versionshinweise](docs/release-notes-v0.3.2.md)
+[Download v0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.3) · [Versionshinweise](docs/release-notes-v0.3.3.md)
+
+In 0.3.3 lässt sich die Dokumentliste nach Dateinamen durchsuchen. Die seitlichen Tabs sind höher, der Auslösebereich am Fensterrand ist breiter und die Tab-Menüs haben abgerundete Ecken.
 
 In 0.3.2 lässt sich die Tab-Leiste links oder rechts andocken, in der Breite anpassen und einklappen. Auf Wunsch blendet sie sich am Fensterrand vorübergehend ein. Im Verwaltungscenter lassen sich die Tab-Optionen zentral verwalten und Einstellungen als JSON exportieren und importieren. In Word passt sich die Farbe der Tab-Leiste in unterstützten Darstellungen an den Arbeitsbereich an.
 
 ## Installation und Updates
 
 1. Speichern Sie Ihre Dateien und beenden Sie Word, Excel, PowerPoint und das openOfficeTab-Verwaltungscenter.
-2. Führen Sie `openOfficetab-0.3.2-setup-x64.exe` aus und wählen Sie die Office-Komponenten aus. Beim ZIP-Paket entpacken Sie zuerst alle Dateien und starten dann `Install.cmd`.
+2. Führen Sie `openOfficetab-0.3.3-setup-x64.exe` aus und wählen Sie die Office-Komponenten aus. Beim ZIP-Paket entpacken Sie zuerst alle Dateien und starten dann `Install.cmd`.
 3. Öffnen Sie wieder ein Office-Dokument. Die Tab-Leiste erscheint unter dem Menüband. Der Installer wählt die zur Office-Architektur passende DLL.
 4. Verwenden Sie zur Deinstallation das Verwaltungscenter oder `Uninstall.cmd` aus dem ZIP-Paket. Einstellungen und Protokolle bleiben standardmäßig erhalten.
 
 Vergleichen Sie zur Überprüfung des Downloads den SHA-256 mit `SHA256SUMS.txt` aus dem Release.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 ```
 
 ## Bedienung

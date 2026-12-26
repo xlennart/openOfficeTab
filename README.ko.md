@@ -6,21 +6,23 @@
 
 무료 오픈 소스(MIT)입니다. 64비트 Windows에서 32비트 및 64비트 데스크톱 Office를 지원합니다. 관리 센터는 64비트입니다.
 
-[다운로드 v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [릴리스 정보](docs/release-notes-v0.3.2.md)
+[다운로드 v0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.3) · [릴리스 정보](docs/release-notes-v0.3.3.md)
+
+0.3.3에서는 문서 목록을 파일 이름으로 검색할 수 있습니다. 측면 탭 높이와 창 가장자리의 표시 영역을 늘리고 탭 메뉴 모서리를 둥글게 다듬었습니다.
 
 0.3.2에서는 탭 표시줄을 왼쪽이나 오른쪽에 배치하고, 너비를 조절하거나 접을 수 있습니다. 설정을 켜면 창 가장자리에 마우스를 올렸을 때 잠시 펼쳐집니다. 관리 센터에서 탭 옵션을 한곳에서 관리하고 설정을 JSON으로 내보내거나 가져올 수 있습니다. Word의 지원되는 표시 모드에서는 탭 표시줄 색상이 작업 영역 배경과 어울리도록 조정됩니다.
 
 ## 설치 및 업데이트
 
 1. 문서를 저장하고 Word, Excel, PowerPoint 및 openOfficeTab 관리 센터를 종료합니다.
-2. `openOfficetab-0.3.2-setup-x64.exe`를 실행하고 설치할 Office 구성 요소를 선택합니다. ZIP을 받았다면 전체 압축을 푼 뒤 `Install.cmd`를 실행합니다.
+2. `openOfficetab-0.3.3-setup-x64.exe`를 실행하고 설치할 Office 구성 요소를 선택합니다. ZIP을 받았다면 전체 압축을 푼 뒤 `Install.cmd`를 실행합니다.
 3. Office 문서를 다시 열면 리본 아래에 탭 표시줄이 나타납니다. 설치 프로그램이 Office의 비트 버전에 맞는 추가 기능을 설치합니다.
 4. 제거하려면 관리 센터에서 제거를 선택하거나 ZIP에 포함된 `Uninstall.cmd`를 실행합니다. 기본적으로 설정과 로그가 유지됩니다.
 
 받은 설치 파일의 SHA-256을 릴리스의 `SHA256SUMS.txt`와 비교할 수 있습니다.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 ```
 
 ## 기본 사용법

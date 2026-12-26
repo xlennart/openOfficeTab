@@ -6,21 +6,23 @@
 
 免費、MIT 開放原始碼。適用於 64 位元 Windows 上的 32 位元及 64 位元桌面版 Office。管理中心為 64 位元。
 
-[下載 v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [發行說明](docs/release-notes-v0.3.2.md)
+[下載 v0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.3) · [發行說明](docs/release-notes-v0.3.3.md)
+
+0.3.3 支援在文件清單中依檔名搜尋。側欄標籤更高、邊緣喚出的範圍更寬，標籤選單也採用圓角。
 
 0.3.2 支援將標籤列停駐在左側或右側，可拖曳調整寬度並收合。啟用邊緣喚出後，將滑鼠移到視窗邊緣可暫時展開側欄。管理中心可集中管理標籤選項，也能透過 JSON 匯出及匯入設定。在支援的 Word 顯示模式下，標籤列會配合工作區底色。
 
 ## 安裝與更新
 
 1. 儲存文件，關閉 Word、Excel、PowerPoint 與 openOfficeTab 管理中心。
-2. 執行 `openOfficetab-0.3.2-setup-x64.exe`，選擇要安裝的 Office 元件。若下載 ZIP，請完整解壓縮後執行 `Install.cmd`。
+2. 執行 `openOfficetab-0.3.3-setup-x64.exe`，選擇要安裝的 Office 元件。若下載 ZIP，請完整解壓縮後執行 `Install.cmd`。
 3. 重新開啟 Office 文件。標籤列會出現在功能區下方。安裝器會依 Office 的位元版本選擇增益集。
 4. 如要移除，請使用管理中心的解除安裝功能，或執行 ZIP 中的 `Uninstall.cmd`。預設會保留設定與記錄。
 
 請將安裝檔的 SHA-256 與發行頁面的 `SHA256SUMS.txt` 比對。
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 ```
 
 ## 使用方式

@@ -6,21 +6,23 @@
 
 無料のオープンソースソフトウェア（MIT）。64 ビット版 Windows 上の 32 ビット版と 64 ビット版のデスクトップ Office に対応しています。管理センターは 64 ビット版です。
 
-[ダウンロード v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [リリースノート](docs/release-notes-v0.3.2.md)
+[ダウンロード v0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.3) · [リリースノート](docs/release-notes-v0.3.3.md)
+
+0.3.3 では、ドキュメント一覧をファイル名で検索できます。サイドタブの高さと、ウィンドウ端からサイドバーを表示できる範囲が広がり、タブメニューの角が丸くなりました。
 
 0.3.2 では、タブバーを左右に配置でき、幅の調整や折りたたみに対応しました。設定を有効にすると、ウィンドウの端にマウスを移動したときに一時的に表示されます。管理センターでタブの設定をまとめて変更し、JSON でエクスポートやインポートができます。Word の対応する表示モードでは、タブバーの背景色が作業領域に合うように調整されます。
 
 ## インストールと更新
 
 1. ファイルを保存し、Word、Excel、PowerPoint と openOfficeTab 管理センターを終了します。
-2. `openOfficetab-0.3.2-setup-x64.exe` を実行し、利用する Office アプリを選びます。ZIP 版を使う場合は、すべてのファイルを展開してから `Install.cmd` を実行します。
+2. `openOfficetab-0.3.3-setup-x64.exe` を実行し、利用する Office アプリを選びます。ZIP 版を使う場合は、すべてのファイルを展開してから `Install.cmd` を実行します。
 3. Office でドキュメントを開き直すと、リボンの下にタブバーが表示されます。アドインは Office のビット数に合わせてインストールされます。
 4. アンインストールするには、管理センターを使うか、ZIP 版に同梱の `Uninstall.cmd` を実行します。既定では設定とログが保持されます。
 
 ダウンロードしたファイルの SHA-256 を、リリースの `SHA256SUMS.txt` と照合できます。
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 ```
 
 ## 基本操作

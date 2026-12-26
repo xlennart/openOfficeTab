@@ -15,7 +15,7 @@
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**正式版：[0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2)。** 可调宽的侧栏、集中标签设置和跨电脑设置迁移。[发布说明](docs/release-notes-v0.3.2.md)
+**正式版 [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3)** · 文档列表支持按文件名搜索，侧栏标签更高，标签菜单改用圆角。[发布说明](docs/release-notes-v0.3.3.md)
 
 **测试版：[0.3.2-beta.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)。** 更新标签强调线，Word 标签栏可尝试匹配工作区底色。[测试版说明](docs/release-notes-v0.3.2-beta.1.md)
 
@@ -123,19 +123,19 @@ openOfficeTab 为桌面版 Word、Excel 和 PowerPoint 提供文档标签。标�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.3.2-setup-x64.exe`。
+1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.3.3-setup-x64.exe`。
 2. 保存文档并退出 Word、Excel、PowerPoint。
 3. 双击安装程序，在安装页选择组件后点击 **安装**。
 4. 重新打开 Office 文档，标签栏会出现在功能区下方。
 
 安装按当前 Windows 用户注册，无需管理员权限。安装程序不会替你关闭 Office 窗口。
 
-也可下载 `openOfficetab-0.3.2-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
+也可下载 `openOfficetab-0.3.3-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
 
 Release 附有 `SHA256SUMS.txt`。安装程序尚未做代码签名，可先核对文件校验值，或自行从源码构建。
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 ```
 
 ### 卸载
@@ -277,6 +277,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) | 2026-12-26 | 文档列表支持按文件名搜索，增高侧栏标签，加宽边缘唤出区域，统一标签菜单圆角。 |
 | [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) | 2026-12-22 | 左右侧栏、拖动调宽、收起与边缘唤出、集中标签设置、JSON 设置迁移及 Word 工作区配色改进。 |
 | [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | 十种界面语言、自定义标签快捷键、独立标签栏配色、管理中心主题和活动标签加粗。 |
 | [0.3.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.0) | 2026-12-03 | 多行密集标签、设置引导、窗口内混合组（实验）、精简菜单及功能区兼容修订。 |

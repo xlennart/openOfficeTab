@@ -6,21 +6,23 @@
 
 Gratuito e de código aberto (MIT). Funciona no Office para desktop de 32 ou 64 bits em Windows de 64 bits. A central de gerenciamento é de 64 bits.
 
-[Baixar v0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.2) · [Notas da versão](docs/release-notes-v0.3.2.md)
+[Baixar v0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) · [CNB](https://cnb.cool/xlennart/openofficetab/-/releases/tag/v0.3.3) · [Notas da versão](docs/release-notes-v0.3.3.md)
+
+Na versão 0.3.3, é possível buscar pelo nome do arquivo na lista de documentos. As abas laterais ficaram mais altas, a área de ativação na borda ficou mais larga e os menus de abas ganharam cantos arredondados.
 
 Na versão 0.3.2, a barra de abas pode ser encaixada à esquerda ou à direita, redimensionada e recolhida. Se a opção estiver ativa, ela aparece temporariamente ao passar o mouse pela borda da janela. A central de gerenciamento reúne as opções de abas e permite exportar e importar configurações em JSON. No Word, a cor da barra acompanha o fundo da área de trabalho nos modos compatíveis.
 
 ## Instalação e atualização
 
 1. Salve seus arquivos e feche o Word, Excel, PowerPoint e a central de gerenciamento do openOfficeTab.
-2. Execute `openOfficetab-0.3.2-setup-x64.exe` e selecione os componentes do Office. Se baixar o ZIP, extraia todos os arquivos e execute `Install.cmd`.
+2. Execute `openOfficetab-0.3.3-setup-x64.exe` e selecione os componentes do Office. Se baixar o ZIP, extraia todos os arquivos e execute `Install.cmd`.
 3. Reabra um documento no Office. A barra de guias aparece abaixo da faixa de opções. O instalador escolhe o suplemento de acordo com a arquitetura do Office.
 4. Para desinstalar, use a central de gerenciamento ou execute `Uninstall.cmd` na pasta extraída. As configurações e os logs são mantidos por padrão.
 
 Compare o SHA-256 do instalador com o arquivo `SHA256SUMS.txt` da versão.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.2-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 ```
 
 ## Como usar
