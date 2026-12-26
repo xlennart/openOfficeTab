@@ -6,6 +6,8 @@
 
 Select **⌄ Document list** on the tab bar and search by file name at the top of the drop-down. Use Up and Down to select, Enter to switch, or Esc to dismiss the list. Assign a shortcut for **Search tabs** under **Appearance** in the management center. Left and right sidebars have taller tab rows and a wider hover area when collapsed.
 
+Mixed Office groups are a stable feature in 0.3.3. Enable **Automatically join mixed Office group** under **Appearance** in the management center, or use **Mixed Office group…** in the **openOfficeTab** Ribbon to add documents manually. Groups last for the current session. [Mixed-group guide](mixed-office-groups.md)
+
 ## Transfer settings between computers
 
 Open **Appearance** in the management center and select **Export settings**. Install openOfficeTab on the other computer, then select **Import settings** on the same page and choose the JSON file. The file contains preferences such as interface language, tab appearance, and shortcuts. Imported docking and visibility preferences also apply to running add-ins that support live syncing.
@@ -85,7 +87,7 @@ Use the ribbon management-center entry or Start menu shortcut. Export a JSON rep
 
 If setup offers **Export redacted diagnostics**, save the JSON from that page and include the setup version and error message in your report. If the completion page reports a problem creating shortcuts or configuring background updates, you can still open the management center from the Office ribbon.
 
-Choose **Start setup guide** after a fresh installation, or open **Overview → Setup guide** in the management center. Existing preferences populate the guide. Changes take effect when confirmed. Use the Office ribbon to select the documents in a mixed group.
+Choose **Start setup guide** after a fresh installation, or open **Overview → Setup guide** in the management center. Existing preferences populate the guide. Changes take effect when confirmed. Choose **Mixed Office group** to enable automatic joining.
 
 Choose **Give feedback on GitHub** in the management center or after a setup failure to open the Issue templates. To include diagnostics, export and review the local JSON file before choosing whether to attach it to a public Issue.
 

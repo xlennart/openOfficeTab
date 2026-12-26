@@ -41,7 +41,7 @@ inline int resolve(int mode){return mode>0&&valid(mode)?mode:resolve(0,GetUserDe
 inline const wchar_t* locale(int mode){return languages[resolve(mode)-1].tag;}
 struct Entry {const wchar_t* words[languageCount];};
 inline constexpr Entry entries[]={
-    {L"混合 Office 标签组（实验）…",L"Mixed Office group (experimental)…",L"Groupe Office mixte (expérimental)…",L"Смешанная группа Office (экспериментальная)…",L"Appübergreifende Office-Gruppe (experimentell)…",L"Office アプリ混在グループ（試験機能）…",L"Office 앱 혼합 그룹(실험 기능)…",L"Grupo mixto de Office (experimental)…",L"混合 Office 標籤群組（實驗功能）…",L"Grupo misto do Office (experimental)…"},
+    {L"混合 Office 标签组…",L"Mixed Office group…",L"Groupe Office mixte…",L"Смешанная группа Office…",L"Appübergreifende Office-Gruppe…",L"Office アプリ混在グループ…",L"Office 앱 혼합 그룹…",L"Grupo mixto de Office…",L"混合 Office 標籤群組…",L"Grupo misto do Office…"},
     {L"退出混合标签组",L"Leave mixed group",L"Quitter le groupe mixte",L"Покинуть смешанную группу",L"Gemischte Gruppe verlassen",L"混合グループを離れる",L"혼합 그룹 탈퇴",L"Salir del grupo mixto",L"退出混合標籤群組",L"Sair do grupo misto"},
     {L"请先打开另一个 Office 文档",L"Open another Office document first",L"Ouvrez d’abord un autre document Office",L"Сначала откройте ещё один документ Office",L"Öffnen Sie zunächst ein anderes Office-Dokument",L"まず別の Office ドキュメントを開きます",L"먼저 다른 Office 문서를 엽니다.",L"Abra primero otro documento de Office",L"請先開啟另一個 Office 文件",L"Abra outro documento do Office primeiro"},
     {L"混合标签组暂不支持批量保存或关闭。请逐个处理文档。",L"Mixed groups do not support bulk save or close yet. Handle each document individually.",L"Les groupes mixtes ne prennent pas encore en charge l’enregistrement ou la fermeture en lot. Traitez chaque document individuellement.",L"В смешанных группах пока нельзя сохранять или закрывать документы одновременно. Обрабатывайте документы по одному.",L"Gemischte Gruppen unterstützen das Massenspeichern oder Schließen noch nicht. Behandeln Sie jedes Dokument einzeln.",L"混合グループは、一括保存または一括終了をまだサポートしていません。各文書を個別に処理します。",L"혼합 그룹은 아직 일괄 저장 또는 닫기를 지원하지 않습니다. 각 문서를 개별적으로 처리합니다.",L"Los grupos mixtos aún no admiten el guardado ni el cierre masivo. Maneje cada documento individualmente.",L"混合標籤群組暫不支援批次儲存或關閉。請逐一處理文件。",L"Grupos mistos ainda não suportam salvamento ou fechamento em massa. Lide com cada documento individualmente."},
@@ -184,7 +184,7 @@ inline constexpr RibbonLabel ribbonLabels[]={
     {L"ootOpen",L"打开文档"},{L"ootRename",L"重命名文件…"},{L"ootSave",L"保存本组全部标签"},{L"ootRecent",L"最近关闭…"},
     {L"ootWindows",L"标签与窗口"},{L"ootShow",L"显示 / 隐藏标签栏"},{L"ootGroup",L"单任务栏模式"},
     {L"ootDetach",L"独立窗口显示"},{L"ootJoin",L"加入 / 移动到标签组"},{L"ootRestore",L"恢复窗口排列"},
-    {L"ootMixed",L"混合 Office 标签组（实验）…"},
+    {L"ootMixed",L"混合 Office 标签组…"},
     {L"ootOptions",L"设置与恢复"},{L"ootCenter",L"管理中心"},{L"ootWidth",L"标签宽度"},{L"ootSettings",L"标签设置"},
     {L"ootRefresh",L"刷新标签"},{L"ootDiagnose",L"加载诊断"},{L"ootExport",L"导出脱敏诊断"},{L"ootRecover",L"恢复标签栏与窗口"}
 };

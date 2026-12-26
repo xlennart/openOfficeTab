@@ -1006,7 +1006,11 @@ void Session::restoreView(View& v){
         if(v.moved&&windowlayout::matches(v.hwnd,v.applied,v.appliedBounds))windowlayout::apply(v.hwnd,v.original,v.originalBounds);
     }v.taskbarRemoved=false;v.moved=false;
 }
-void Session::restore(){if(mixed)mixed->stop(*this);restoreWindowMasks();bool previous=coordinatingWindows;coordinatingWindows=true;groupSlots.clear();for(auto& v:views)restoreView(*v);coordinatingWindows=previous;log(L"windows.restored");}
+void Session::restore(bool suspendAutomaticMixing){
+    if(suspendAutomaticMixing)for(auto& v:views)v->autoMixedExcluded=true;
+    if(mixed)mixed->stop(*this);
+    restoreWindowMasks();bool previous=coordinatingWindows;coordinatingWindows=true;groupSlots.clear();for(auto& v:views)restoreView(*v);coordinatingWindows=previous;log(L"windows.restored");
+}
 void Session::updateTaskbar(){
     if(!taskbar)return;
     // Office can register a window again after activation, or after Explorer
@@ -1031,7 +1035,7 @@ void Session::toggleVisible(){settings.visible=!settings.visible;if(!settings.vi
 void Session::changed(){logEvent(L"settings.changed",{{"visible",settings.visible},{"grouped",settings.group},{"width",settings.tabWidth},{"theme",settings.themeMode},{"language",settings.language}});settings.save();syncPanes();updateTaskbar();redraw();}
 bool Session::recover(){
     auto keep=shared_from_this();if(stopped||executing||refreshing)return false;
-    settings.visible=true;settings.autoHide=false;restore();
+    settings.visible=true;settings.autoHide=false;restore(true);
     // Rebuild only our own panes, retaining documents, membership and order.
     for(auto& p:panes){if(p.control)p.control->Bind(nullptr,nullptr);p.chrome.reset();if(p.control)p.control->Unmount();try{call(p.office.get(),L"Delete",DISPATCH_METHOD);}catch(const ComError& e){report(e);}}
     panes.clear();settings.save();bool ok=refresh();lastOperation=ok?L"recovery.completed":L"recovery.deferred";if(ok)lastError=S_OK;defer();return ok;
@@ -1060,7 +1064,7 @@ void Session::menu(HWND owner,unsigned long long id,POINT pt){
         menu.add(menu.handle(),2,tr(L"保存"),tabmenu::Glyph::save,!(id&mixedoffice::remoteBit)&&!v->readOnly);
         menu.add(menu.handle(),20,tr(L"重命名文件…"),tabmenu::Glyph::rename,!(id&mixedoffice::remoteBit)&&!v->readOnly&&storage::localFile(v->path));
         menu.add(menu.handle(),tabmenu::sortGroupByNameId,tr(L"本组按文件名排序"),tabmenu::Glyph::none,tabViews(GetAncestor(owner,GA_ROOT)).size()>1);
-        menu.add(menu.handle(),61,tr(L"混合 Office 标签组（实验）…"),tabmenu::Glyph::stack);
+        menu.add(menu.handle(),61,tr(L"混合 Office 标签组…"),tabmenu::Glyph::stack);
         menu.separator();menu.add(menu.handle(),62,tr(L"退出混合标签组"),tabmenu::Glyph::external);
         auto choice=menu.track(pt);if(choice==1)activate(id,owner);if(choice==5)close(id);if(choice==2)save(id);if(choice==20)renameDialog(GetAncestor(owner,GA_ROOT),id);if(choice==61&&mixed)mixed->choose(*this,owner,id,pt);if(choice==62&&mixed)mixed->leave(*this,id);
         if(choice==tabmenu::sortGroupByNameId)sortTabsByName(id,owner);
@@ -1070,7 +1074,7 @@ void Session::menu(HWND owner,unsigned long long id,POINT pt){
     {
         tabmenu::Menu menu(owner, host, darkMode(), language());
         tabmenu::populate(menu, *v, language(), !v->independent&&tabViews(v->hwnd).size()>1);
-        menu.separator();menu.add(menu.handle(),61,tr(L"混合 Office 标签组（实验）…"),tabmenu::Glyph::stack);
+        menu.separator();menu.add(menu.handle(),61,tr(L"混合 Office 标签组…"),tabmenu::Glyph::stack);
         command = menu.track(pt);
     }
     if (!command || stopped) return;
@@ -1123,7 +1127,7 @@ void Session::options(HWND owner,POINT pt){
     }
 
     if(cmd==1)toggleVisible();if(cmd==2)toggleGroup();if(cmd==4){settings.autoHide=!settings.autoHide;changed();}if(cmd==5){settings.doubleClose=!settings.doubleClose;changed();}
-    if(cmd==8){restore();changed();}if(cmd==9)open();if(cmd==10)ShellExecuteW(owner,L"open",dataDir().c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+    if(cmd==8){restore(true);changed();}if(cmd==9)open();if(cmd==10)ShellExecuteW(owner,L"open",dataDir().c_str(),nullptr,nullptr,SW_SHOWNORMAL);
     if(cmd==12)widthDialog(GetAncestor(owner,GA_ROOT));if(cmd==13)showDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==14)exportDiagnostics(GetAncestor(owner,GA_ROOT));if(cmd==15)recover();if(cmd==16)create(true,owner);
     if(cmd>=20&&cmd<=22)setAppearance((int)cmd-20,settings.barStyle);
     if(cmd==23)setAppearance(settings.accentPosition,1);

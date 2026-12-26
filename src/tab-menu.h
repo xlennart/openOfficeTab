@@ -680,7 +680,7 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
     };
     HMENU root = menu.handle();
     add(root, managementCommand, L"管理中心", Glyph::dashboard);
-    add(root, mixedGroupCommand, L"混合 Office 标签组（实验）…", Glyph::stack);
+    add(root, mixedGroupCommand, L"混合 Office 标签组…", Glyph::stack);
     add(root, 17, L"最近关闭…", Glyph::history);
     menu.separator();
     HMENU settingsMenu=menu.submenu(root,tabSettingsMenu,tr(L"标签设置"),Glyph::sliders);

@@ -43,6 +43,25 @@ int wmain(int argc,wchar_t** argv){
         right.seen=GetTickCount64()-3000;assert(!available(right,GetTickCount64()));right.seen=GetTickCount64();
         // A valid HWND whose lifetime property changed must not be restored or commanded.
         assert(SetPropW(b,windowProperty,(HANDLE)(UINT_PTR)123456));assert(!live(right));normalize(state);assert(!right.key&&!left.group);
+        init(left,a,0);init(right,b,1);init(third,c,2);
+        joinAutomatically(state,a,GetTickCount64());
+        assert(!state.automaticGroup&&!left.group&&!right.group&&!third.group);
+        left.autoEligible=right.autoEligible=1;
+        right.host=left.host;
+        joinAutomatically(state,a,GetTickCount64());
+        assert(!state.automaticGroup);
+        right.host=1;
+        joinAutomatically(state,a,GetTickCount64());
+        const auto automatic=state.automaticGroup;
+        assert(automatic&&left.group==automatic&&right.group==automatic&&!third.group);
+        third.autoEligible=1;
+        joinAutomatically(state,c,GetTickCount64());
+        assert(third.group==automatic&&right.selected==third.key&&third.order>right.order);
+        right.group=0;right.autoExcluded=1;
+        joinAutomatically(state,a,GetTickCount64());
+        assert(!right.group&&left.group==automatic&&third.group==automatic);
+        RemovePropW(c,windowProperty);normalize(state);
+        assert(!state.automaticGroup&&!left.group&&!right.group);
         RemovePropW(a,windowProperty);RemovePropW(b,windowProperty);
     }));
     DestroyWindow(a);DestroyWindow(b);DestroyWindow(c);

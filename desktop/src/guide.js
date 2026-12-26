@@ -11,8 +11,8 @@ export function bindGuide(panel, applyAppearance, exit) {
     {app:'Excel', name:'年度预算.xlsx', ribbon:'公式'},
     {app:'PowerPoint', name:'项目汇报.pptx', ribbon:'幻灯片放映'}
   ];
-  const modes = {separate:'各窗口独立',application:'按应用分组',mixed:'跨应用混合组（实验）'};
-  const defaults = {themeMode:0,barStyle:1,grayPanel:false,position:1,wrapTabs:true,maxTabRows:4,autoHide:false,group:true,frameCloseAction:0};
+  const modes = {separate:'各窗口独立',application:'按应用分组',mixed:'跨应用混合组'};
+  const defaults = {themeMode:0,barStyle:1,grayPanel:false,position:1,wrapTabs:true,maxTabRows:4,autoHide:false,group:true,autoMixedGroup:false,frameCloseAction:0};
   let step = 0;
   let draft = {...defaults};
   let baseline = {...defaults};
@@ -83,7 +83,7 @@ export function bindGuide(panel, applyAppearance, exit) {
     renderPreview();
   }
 
-  find('[data-guide-exit]').onclick = () => {if(!saving) exit(false);};
+  find('[data-guide-exit]').onclick = () => {if(!saving) exit();};
   back.onclick = () => {step--;render();};
   next.onclick = async () => {
     if(saving) return;
@@ -92,7 +92,7 @@ export function bindGuide(panel, applyAppearance, exit) {
     saving = true;
     try {
       if(Object.keys(changes).length && !await applyAppearance(changes)) return;
-      exit(grouping === 'mixed');
+      exit();
     } finally {
       saving = false;
     }
@@ -100,6 +100,7 @@ export function bindGuide(panel, applyAppearance, exit) {
   all('[data-guide-mode]').forEach(control => control.onchange = () => {
     grouping = control.value;
     draft.group = grouping !== 'separate';
+    draft.autoMixedGroup = grouping === 'mixed';
     render();
   });
   all('[data-guide-setting]').forEach(control => control.onchange = () => {
@@ -121,7 +122,7 @@ export function bindGuide(panel, applyAppearance, exit) {
       systemThemes = themes??{};
       baseline = Object.fromEntries(Object.entries(defaults).map(([key,value]) => [key,appearance?.[key] ?? value]));
       draft = {...baseline};
-      grouping = baseline.group ? 'application' : 'separate';
+      grouping = baseline.autoMixedGroup ? 'mixed' : baseline.group ? 'application' : 'separate';
       selected = 0;
       find('[data-guide-single]').checked = false;
       render();

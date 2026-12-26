@@ -94,6 +94,7 @@ Version 0.2.3 incorporates the diagnostic Beta changes. Intermittent issue #5 st
 | Context menu | Save, Save As, rename file, close other / left / right / all tabs, and open the containing folder. |
 | Independent windows | Move a document out of its tab group while keeping its original window, file, and unsaved edits. |
 | Multiple tab groups | Drag a tab out to create a group, drag it onto another tab bar to merge, or choose a target group from the menu. |
+| Mixed Office groups | Group Word, Excel, and PowerPoint documents manually or automatically for the current session. [Mixed-group guide](docs/mixed-office-groups.md). |
 | Resizable tabs | Drag an individual tab's right edge to resize it from 80–360 DIP. Choose fixed, title-based, or compressed default widths. |
 | Recently closed | Reopen up to 20 saved files per application; an already-open file is activated instead of duplicated. Clear the list at any time. |
 | File preferences | Remember each saved file's manual tab width and independent-window preference across restarts, with reset options. |

@@ -63,6 +63,7 @@ function Get-OotState {
     }
     $validColor=[string]$native.barColor -match '^#?[0-9a-fA-F]{6}$'
     $state.appearance.visible=$native.visible -ne '0'
+    $state.appearance.autoMixedGroup=$native.autoMixedGroup -eq '1'
     $state.appearance.shortcutSearch=$search
     $sidebarWidth=Number 'sidebarWidth' $state.appearance.tabWidth
     $state.appearance.sidebarWidth=if($sidebarWidth -ge 80 -and $sidebarWidth -le 360){$sidebarWidth}else{120}
@@ -89,7 +90,7 @@ function Get-OotAppearanceChanges($Appearance){
     $shortcutKeys=$existingShortcutKeys+@('shortcutSidebar','shortcutSearch')
     foreach($property in $Appearance.PSObject.Properties){
         $key=$property.Name;$value=$property.Value
-        if($key -in @('visible','autoHide','doubleClose','group','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor','sidebarEdgeReveal')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
+        if($key -in @('visible','autoHide','doubleClose','group','autoMixedGroup','wrapTabs','boldActiveTab','grayPanel','accentHover','customBarColor','sidebarEdgeReveal')){if($value -isnot [bool]){throw 'Invalid boolean preference.'};$changes[$key]=[string][int]$value;continue}
         if($key -eq 'barColor'){
             if($value -isnot [string] -or $value -notmatch '^#[0-9a-fA-F]{6}$'){throw 'Invalid appearance preference.'}
             $changes[$key]=$value.ToUpperInvariant()

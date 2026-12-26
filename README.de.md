@@ -30,7 +30,7 @@ Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 - Wechseln Sie Dokumente per Klick, ziehen Sie Tabs zum Anordnen und schließen Sie sie per Mittelklick. Über **＋** öffnen Sie ein neues Dokument.
 - Wählen Sie im Kontextmenü eines Tabs **Gruppe nach Dateiname sortieren**. Nur die aktuelle Gruppe wird sortiert. Zahlen vor der Dateiendung werden wie 1, 2, 10 geordnet.
 - Viele Tabs werden auf mehrere Zeilen verteilt. Ziehen Sie am rechten Tabrand, um die Breite zu ändern. Einzeiliges Scrollen, Farben für die separate Tab-Leiste und Tastenkürzel lassen sich im Verwaltungscenter einstellen.
-- Das Menüband und das Tab-Menü können Dokumente in ein eigenes Fenster verschieben. Appübergreifende Office-Gruppen sind experimentell. Dokumente werden manuell hinzugefügt und die Gruppe bleibt nur für die laufende Sitzung bestehen.
+- Das Menüband und das Tab-Menü können Dokumente in ein eigenes Fenster verschieben. Fügen Sie Word-, Excel- und PowerPoint-Dokumente manuell zu einer Office-Gruppe für die laufende Sitzung hinzu.
 - Normale und Strict-PPTX-Dateien können beim Umbenennen geöffnet bleiben. Andere unterstützte Formate werden gegebenenfalls neu geöffnet. Dabei kann der Rückgängig-Verlauf verloren gehen.
 
 ## Anzeigesprache

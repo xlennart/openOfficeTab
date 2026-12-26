@@ -1,8 +1,8 @@
-﻿param([ValidateSet('x64','x86')][string]$Architecture='x64')
+﻿param([ValidateSet('x64','x86')][string]$Architecture='x64',[switch]$Automatic)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'scripts/desktop-context.ps1')
-if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Architecture=$Architecture}){return}
+if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Architecture=$Architecture;Automatic=[bool]$Automatic}){return}
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $root 'scripts/office-architecture.ps1');Initialize-OotArchitecture
 if(@(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue).Count){throw 'Existing Office processes preserved. Close Office before the isolated mixed-group test.'}
@@ -71,7 +71,12 @@ $view=if($Architecture -eq 'x86'){[Microsoft.Win32.RegistryView]::Registry32}els
 $hkcu=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser,$view)
 function Read-State($api){$api.Refresh()|Out-Null;return $api.GetState()|ConvertFrom-Json}
 function Assert-True($value,[string]$message){if(-not $value){throw $message}}
+$dataRoot=Join-Path $env:LOCALAPPDATA 'openOfficetab'
+$original=[OpenOfficeTab.Desktop.Api]::Read($dataRoot)|ConvertFrom-Json
+$originalAutomatic=if($original.openOfficetab.autoMixedGroup -eq '1'){'1'}else{'0'}
+$fixtureAutomatic=[string][int][bool]$Automatic
 try{
+ [OpenOfficeTab.Desktop.Api]::Merge($dataRoot,'openOfficetab',(@{autoMixedGroup=$fixtureAutomatic}|ConvertTo-Json -Compress))
  foreach($id in '{65f17021-3b6b-4c5e-b54b-512806431710}','{865f57da-724b-4f9c-a6d6-ac2065c70238}'){
   $key='Software\Classes\CLSID\'+$id+'\InprocServer32';$entry=$hkcu.OpenSubKey($key,$true)
   if(-not $entry){throw 'Existing per-user registration required.'}
@@ -97,13 +102,31 @@ try{
   Assert-True ($loaded.Count -eq 1 -and (Get-FileHash $loaded[0]).Hash -eq $hash) 'Loaded DLL hash mismatch'
  }
  Start-Sleep -Milliseconds 400
- # Merge an existing two-app group onto the third app, the previously failing direction.
- for($i=1;$i -lt 3;$i++){
-  $target=Read-State $apis[0];$source=Read-State $apis[$i]
-  [MixedProbe]::SetForegroundWindow([IntPtr][long]$target.views[0].hwnd)|Out-Null;Start-Sleep -Milliseconds 200
-  $bounds=[MixedProbe]::Bounds([long]$target.paneMetrics[0].controlHwnd)
-  if($i -eq 1){Assert-True ($apis[0].JoinOfficeGroup([int]$target.views[0].id,[int]$source.views[0].hwnd)) 'Initial join rejected'}else{Assert-True ($apis[0].JoinOfficeGroup([int]$target.views[0].id,[int]$source.views[0].hwnd)) 'Whole-group merge rejected'}
-  Start-Sleep -Milliseconds 400
+ if($Automatic){
+  $until=[DateTime]::UtcNow.AddSeconds(8)
+  do{
+   $counts=@(foreach($api in $apis){(Read-State $api).mixedTabs.Count})
+   if(@($counts|Where-Object {$_ -eq 3}).Count -eq 3){break}
+   Start-Sleep -Milliseconds 150
+  }while([DateTime]::UtcNow -lt $until)
+  Assert-True (@($counts|Where-Object {$_ -eq 3}).Count -eq 3) 'Opening Office documents did not create the automatic group'
+  $results+=@{name='automatic grouping across three Office apps';status='passed'}
+  $word=Read-State $apis[0];$ppt=Read-State $apis[2]
+  $remotePpt=@($word.mixedTabs|Where-Object host -eq 2)[0]
+  $apis[0].LeaveOfficeGroup([int]$remotePpt.id)
+  Start-Sleep -Milliseconds 1100
+  Assert-True ((Read-State $apis[2]).mixedTabs.Count -eq 0 -and (Read-State $apis[0]).mixedTabs.Count -eq 2) 'An explicitly detached tab automatically rejoined'
+  Assert-True ($apis[0].JoinOfficeGroup([int]$word.views[0].id,[int]$ppt.views[0].hwnd)) 'An explicitly detached tab could not be added manually'
+  $results+=@{name='automatic group manual opt-out and explicit rejoin';status='passed'}
+  Start-Sleep -Milliseconds 500
+ }else{
+  # Merge an existing two-app group onto the third app.
+  for($i=1;$i -lt 3;$i++){
+   $target=Read-State $apis[0];$source=Read-State $apis[$i]
+   [MixedProbe]::SetForegroundWindow([IntPtr][long]$target.views[0].hwnd)|Out-Null;Start-Sleep -Milliseconds 200
+   Assert-True ($apis[0].JoinOfficeGroup([int]$target.views[0].id,[int]$source.views[0].hwnd)) 'Manual group join rejected'
+   Start-Sleep -Milliseconds 400
+  }
  }
  foreach($api in $apis){$state=Read-State $api;$state|ConvertTo-Json -Depth 12|Set-Content (Join-Path $run ($state.host+'-snapshot.json')) -Encoding UTF8;Assert-True ($state.mixedTabs.Count -eq 3) 'Mixed member list is not synchronized';$pane=$state.paneMetrics[0];$outer=[MixedProbe]::Bounds([long]$state.views[0].hwnd);$inner=[MixedProbe]::Bounds([long]$pane.controlHwnd);Assert-True ($inner[0] -ge $outer[0] -and $inner[1] -ge $outer[1] -and $inner[2] -le $outer[2] -and $inner[3] -le $outer[3]) ('Tab bar is outside Office frame; outer='+($outer -join ',')+' inner='+($inner -join ','))}
  $results+=@{name='three-host membership and in-window tab bounds';status='passed'}
@@ -191,6 +214,10 @@ finally{
  })
  $cleanup|ConvertTo-Json -Depth 4|Set-Content (Join-Path $run 'cleanup.json') -Encoding UTF8
  foreach($entry in $registry){$key=$hkcu.OpenSubKey($entry.Key,$true);try{if($key.GetValue('') -eq $candidate){$key.SetValue('',$entry.Before)}else{$errorText='Concurrent registration change; original registration was not overwritten'}}finally{$key.Dispose()}}
+ $current=[OpenOfficeTab.Desktop.Api]::Read($dataRoot)|ConvertFrom-Json
+ if($current.openOfficetab.autoMixedGroup -eq $fixtureAutomatic){
+  [OpenOfficeTab.Desktop.Api]::Merge($dataRoot,'openOfficetab',(@{autoMixedGroup=$originalAutomatic}|ConvertTo-Json -Compress))
+ }
  $hkcu.Dispose()
  @{status=$(if($errorText){'failed'}else{'passed'});error=$errorText;architecture=$Architecture;dllSha256=$hash;processes=$pids;checks=$results;scope='owned native input establishes initial focus; subsequent command-driven join/switch/window checks; no physical drag or modal-save acceptance'}|ConvertTo-Json -Depth 8|Set-Content (Join-Path $run 'result.json') -Encoding UTF8
 }

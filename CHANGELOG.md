@@ -5,6 +5,7 @@
 - 文档列表支持按文件名搜索和键盘切换，可在管理中心配置打开搜索的快捷键。 / Search tabs by file name, switch with the keyboard, and assign a search shortcut in the management center.
 - 增高侧栏标签，并加宽收起侧栏的边缘触发区。 / Taller sidebar tabs and a wider edge reveal area for collapsed sidebars.
 - 统一文档下拉、标签右键和更多菜单的圆角、阴影与图标，并调整子菜单箭头对齐。 / Consistent rounded panels, shadows, and icons for tab menus, with aligned submenu arrows.
+- 混合 Office 标签组转为正式功能，可手动组合，也可设置打开文档时自动加入。 / Mixed Office groups are now a stable feature. Add documents manually or configure them to join automatically when opened.
 - [版本说明 / Release notes](docs/release-notes-v0.3.3.md)
 
 ## 0.3.2

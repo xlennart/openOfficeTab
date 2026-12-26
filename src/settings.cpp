@@ -12,7 +12,7 @@ storage::Section values(const Settings& s){
         {L"autoHide",std::to_wstring(s.autoHide)},{L"doubleClose",std::to_wstring(s.doubleClose)},{L"boldActiveTab",std::to_wstring(s.boldActiveTab)},
         {L"shortcutNext",std::to_wstring(s.shortcutNext)},{L"shortcutPrevious",std::to_wstring(s.shortcutPrevious)},{L"shortcutToggle",std::to_wstring(s.shortcutToggle)},
         {L"shortcutSidebar",std::to_wstring(s.shortcutSidebar)},{L"sidebarEdgeReveal",std::to_wstring(s.sidebarEdgeReveal)},
-        {L"shortcutSearch",std::to_wstring(s.shortcutSearch)},
+        {L"shortcutSearch",std::to_wstring(s.shortcutSearch)},{L"autoMixedGroup",std::to_wstring(s.autoMixedGroup)},
         {L"sidebarWidth",std::to_wstring(s.sidebarWidth)},
         {L"position",std::to_wstring(s.position)},{L"tabWidth",std::to_wstring(s.tabWidth)},{L"widthMode",std::to_wstring(s.widthMode)},{L"wrapTabs",std::to_wstring(s.wrapTabs)},{L"maxTabRows",std::to_wstring(s.maxTabRows)},{L"maxTabRows",std::to_wstring(s.maxTabRows)},
         {L"accentPosition",std::to_wstring(s.accentPosition)},{L"barStyle",std::to_wstring(s.barStyle)},{L"grayPanel",std::to_wstring(s.grayPanel)},{L"accentHover",std::to_wstring(s.accentHover)},
@@ -35,6 +35,7 @@ bool Settings::load(){
     shortcutSidebar=shortcut(L"shortcutSidebar");
     shortcutSearch=shortcut(L"shortcutSearch");
     sidebarEdgeReveal=storage::number(s,L"sidebarEdgeReveal",0)==1;
+    autoMixedGroup=storage::number(s,L"autoMixedGroup",0)==1;
     if(shortcutPrevious==shortcutNext)shortcutPrevious=0;
     if(shortcutToggle==shortcutNext||shortcutToggle==shortcutPrevious)shortcutToggle=0;
     if(shortcutSidebar==shortcutNext||shortcutSidebar==shortcutPrevious||shortcutSidebar==shortcutToggle)shortcutSidebar=0;
@@ -67,7 +68,8 @@ bool Settings::synchronize(){
     Settings fresh;fresh.root=root;if(!fresh.load())return false;
     bool different=language!=fresh.language||themeMode!=fresh.themeMode||frameCloseAction!=fresh.frameCloseAction||group!=fresh.group||dark!=fresh.dark||tabWidth!=fresh.tabWidth||widthMode!=fresh.widthMode||accentPosition!=fresh.accentPosition||barStyle!=fresh.barStyle||barColor!=fresh.barColor||customBarColor!=fresh.customBarColor;
     different=different||autoHide!=fresh.autoHide||doubleClose!=fresh.doubleClose||boldActiveTab!=fresh.boldActiveTab||grayPanel!=fresh.grayPanel||accentHover!=fresh.accentHover
-        ||shortcutNext!=fresh.shortcutNext||shortcutPrevious!=fresh.shortcutPrevious||shortcutToggle!=fresh.shortcutToggle||shortcutSidebar!=fresh.shortcutSidebar||shortcutSearch!=fresh.shortcutSearch||sidebarEdgeReveal!=fresh.sidebarEdgeReveal;
+        ||shortcutNext!=fresh.shortcutNext||shortcutPrevious!=fresh.shortcutPrevious||shortcutToggle!=fresh.shortcutToggle||shortcutSidebar!=fresh.shortcutSidebar||shortcutSearch!=fresh.shortcutSearch||sidebarEdgeReveal!=fresh.sidebarEdgeReveal
+        ||autoMixedGroup!=fresh.autoMixedGroup;
     different=different||wrapTabs!=fresh.wrapTabs||maxTabRows!=fresh.maxTabRows||position!=fresh.position||visible!=fresh.visible||sidebarWidth!=fresh.sidebarWidth;
     wrapTabs=fresh.wrapTabs;maxTabRows=fresh.maxTabRows;position=fresh.position;visible=fresh.visible;sidebarWidth=fresh.sidebarWidth;
     autoHide=fresh.autoHide;doubleClose=fresh.doubleClose;
@@ -75,6 +77,7 @@ bool Settings::synchronize(){
     grayPanel=fresh.grayPanel;
     accentHover=fresh.accentHover;
     sidebarEdgeReveal=fresh.sidebarEdgeReveal;
+    autoMixedGroup=fresh.autoMixedGroup;
     shortcutNext=fresh.shortcutNext;shortcutPrevious=fresh.shortcutPrevious;shortcutToggle=fresh.shortcutToggle;shortcutSidebar=fresh.shortcutSidebar;
     shortcutSearch=fresh.shortcutSearch;
     themeMode=fresh.themeMode;frameCloseAction=fresh.frameCloseAction;group=fresh.group;dark=fresh.dark;tabWidth=fresh.tabWidth;widthMode=fresh.widthMode;accentPosition=fresh.accentPosition;barStyle=fresh.barStyle;barColor=fresh.barColor;customBarColor=fresh.customBarColor;

@@ -74,17 +74,23 @@ void Client::tick(Session& s){
             if(!exists){if(live(m))RemovePropW(window(m),windowProperty);m={};}}
         for(auto& v:s.views){
             v->tabHost=(int)s.host;DWORD pid=0;GetWindowThreadProcessId(v->hwnd,&pid);
-            if(!v->hwnd||v->id>=remoteBit||pid!=GetCurrentProcessId()||!IsWindowVisible(v->hwnd)||v->independent||!s.settings.visible)continue;
             Member* current=nullptr;for(auto& m:state.members)if(m.owner==owner&&m.view==v->id&&window(m)==v->hwnd)current=&m;
+            if(!v->hwnd||v->id>=remoteBit||pid!=GetCurrentProcessId()||!IsWindowVisible(v->hwnd)||v->independent||!s.settings.visible){
+                if(current){current->ready=0;current->autoEligible=0;}
+                continue;
+            }
             if(!current)for(auto& m:state.members)if(!m.key){auto key=next(state);if(!key)break;
                 if(!SetPropW(v->hwnd,windowProperty,(HANDLE)(UINT_PTR)(key&0x7fffffff)))break;
                 m={};m.key=key;m.owner=owner;m.start=start;m.pid=pid;m.view=v->id;m.window=(uint64_t)(UINT_PTR)v->hwnd;m.width=v->manualTabWidth;current=&m;break;}
             if(!current)continue;
+            v->autoMixedExcluded=v->autoMixedExcluded||current->autoExcluded;
+            current->autoEligible=s.settings.autoMixedGroup&&!v->autoMixedExcluded;
             current->host=(uint32_t)s.host;current->seen=now;current->ready=ready&&IsWindowEnabled(v->hwnd);current->saved=v->saved;current->locked=v->locked;
             wcsncpy_s(current->title,v->title.c_str(),_TRUNCATE);
             if(current->command){commands.push_back(*current);current->command=None;current->request=0;}
         }
         normalize(state);
+        if(ready&&s.settings.autoMixedGroup)joinAutomatically(state,GetForegroundWindow(),now);
         HWND foreground=GetAncestor(GetForegroundWindow(),GA_ROOTOWNER);
         for(auto& m:state.members)if(m.group&&!m.minimized&&window(m)==foreground&&live(m)){
             auto key=m.key,group=m.group;for(auto& n:state.members)if(n.group==group)n.selected=key;break;
@@ -153,7 +159,7 @@ void Client::leave(Session& s,uint64_t id){
     auto key=localKey(s,id);
     store.access([&](Ledger& state){auto m=find(state,key);if(!m||!m->group)return;
         bool belongs=false;for(auto& own:state.members)if(own.owner==owner&&own.group==m->group)belongs=true;
-        if(belongs){m->group=0;m->command=None;normalize(state);}
+        if(belongs){m->group=0;m->command=None;m->autoExcluded=1;normalize(state);}
     });tick(s);
 }
 void Client::stop(Session& s){
@@ -212,7 +218,7 @@ void Client::choose(Session& s,HWND ownerWindow,uint64_t id,POINT point){
         menu.separator();menu.add(menu.handle(),1000,s.tr(L"退出混合标签组"),tabmenu::Glyph::external,contains(GetAncestor(ownerWindow,GA_ROOT)));
         command=menu.track(point);
     }
-    if(command==1000)store.access([&](Ledger& state){auto m=find(state,source);if(m&&m->owner==this->owner){m->group=0;m->command=None;}normalize(state);});
+    if(command==1000){leave(s,id);return;}
     else if(command&&command<=choices.size())store.access([&](Ledger& state){normalize(state);join(state,source,choices[command-1].key,GetTickCount64());});
     tick(s);
 }

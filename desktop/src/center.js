@@ -7,9 +7,9 @@ const root=document.getElementById('oot-design');
 const $=id=>root.querySelector('#'+id.replace(/^#/,''));
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,name==='service'?{...args,request:{...args.request,language:currentLocale()}}:name==='export_diagnostics'?{...args,language:currentLocale()}:args);
 const frame=window.__TAURI__.window.getCurrentWindow();
-const sharedAppearance={visible:true,group:true,position:1,sidebarEdgeReveal:false,sidebarWidth:120,frameCloseAction:0,accentPosition:1,barColor:'#F0F0F0',customBarColor:false};
+const sharedAppearance={visible:true,group:true,autoMixedGroup:false,position:1,sidebarEdgeReveal:false,sidebarWidth:120,frameCloseAction:0,accentPosition:1,barColor:'#F0F0F0',customBarColor:false};
 const defaults={theme:'auto',style:'open',grayPanel:false,accentHover:false,width:120,widthMode:'shrink',wrapTabs:true,maxTabRows:4,autoHide:false,doubleClose:false,boldActiveTab:false,centerThemeMode:0,shortcutNext:0,shortcutPrevious:0,shortcutToggle:0,shortcutSidebar:0,shortcutSearch:0,...sharedAppearance};
-const sharedControls=[['visible','oot-visible'],['group','oot-group'],['position','oot-position'],['sidebarEdgeReveal','oot-sidebar-edge'],['sidebarWidth','oot-sidebar-width'],['frameCloseAction','oot-frame-close'],['accentPosition','oot-accent-position']];
+const sharedControls=[['visible','oot-visible'],['group','oot-group'],['autoMixedGroup','oot-auto-mixed-group'],['position','oot-position'],['sidebarEdgeReveal','oot-sidebar-edge'],['sidebarWidth','oot-sidebar-width'],['frameCloseAction','oot-frame-close'],['accentPosition','oot-accent-position']];
 const state={route:'installer',host:'Word',active:1,...defaults};
 const files={Word:['项目计划.docx','会议纪要.docx','调研笔记.docx'],Excel:['年度预算.xlsx','采购清单.xlsx','项目统计.xlsx'],PowerPoint:['项目汇报.pptx','研究展示.pptx','团队介绍.pptx']};
 const underlineColors={
@@ -68,10 +68,7 @@ const guide=bindGuide($('oot-page-guide'),async changes=>{
  const result=await operation('appearance',{changes},t('正在保存外观设置…'));
  if(result)setSnapshot(result,true);
  return Boolean(result);
-},mixed=>{
- route('overview');
- if(mixed)$('oot-mixed-open').focus();
-});
+},()=>route('overview'));
 function route(name){
  if(!['installer','overview','appearance','repair','updates','guide'].includes(name))return;
  state.route=name;$('oot-installer').hidden=name!=='installer';$('oot-center').hidden=name==='installer';$('oot-caption').textContent=name==='installer'?t('安装与恢复'):t('管理中心');

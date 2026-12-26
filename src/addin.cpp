@@ -52,7 +52,7 @@ public:
                 case 6:s->create();break;
                 case 7:s->toggleGroup();break;
                 case 8:s->toggleVisible();break;
-                case 9:s->restore();s->changed();break;
+                case 9:s->restore(true);s->changed();break;
                 case 10:{POINT p;GetCursorPos(&p);auto v=s->find(s->activeId);if(!s->openManagement(v?v->hwnd:nullptr,L"appearance"))s->options(v?v->hwnd:nullptr,p);break;}
                 case 11:{auto v=s->find((unsigned long long)arg(0).number());if(v){v->locked=arg(1).boolean();s->redraw();}break;}
                 case 12:s->reorder((unsigned long long)arg(0).number(),(unsigned long long)arg(1).number());break;

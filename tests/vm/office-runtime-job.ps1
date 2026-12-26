@@ -263,6 +263,7 @@ try{
  Run 'ribbon-icons' (Join-Path $root 'tests/ribbon-icons-runtime.ps1') @('-Architecture','x86')
  foreach($hostName in 'Word','Excel','PowerPoint'){Run ('dense-'+$hostName) (Join-Path $root 'tests/dense-tabs-process-runtime.ps1') @('-HostName',$hostName,'-Architecture','x86')}
  Run 'mixed-office' (Join-Path $root 'tests/mixed-office-runtime.ps1') @('-Architecture','x86')
+ Run 'mixed-office-automatic' (Join-Path $root 'tests/mixed-office-runtime.ps1') @('-Architecture','x86','-Automatic')
  Run 'powerpoint-live-rename' (Join-Path $root 'tests/powerpoint-live-rename-runtime.ps1') @('-Architecture','x86')
  # Entry-point integration only: full management-center UI coverage is on
  # the x64 host. Exclude Tauri's hidden resize window by visibility and size.

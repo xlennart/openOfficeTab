@@ -30,7 +30,7 @@ Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 - Haz clic para cambiar de documento, arrastra para reordenar y pulsa el botón central del ratón para cerrar una pestaña. Usa **＋** para crear documentos.
 - Haz clic derecho en una pestaña y elige **Ordenar el grupo por nombre de archivo**. Solo se ordena el grupo actual. Los números al final del nombre se ordenan de forma natural, como 1, 2, 10.
 - Cuando hay muchas pestañas, se muestran en varias filas. Arrastra el borde derecho de una pestaña para cambiar su anchura. Desde el centro de administración puedes ajustar el desplazamiento en una fila, los colores de la barra separada y los atajos.
-- Usa la cinta o el menú de pestaña para mover un documento a una ventana independiente. Los grupos mixtos de Office son experimentales. Se añaden documentos de forma manual y el grupo se conserva durante la sesión.
+- Usa la cinta o el menú de pestaña para mover un documento a una ventana independiente. Añade documentos de Word, Excel y PowerPoint manualmente a un grupo mixto durante la sesión actual.
 - Las presentaciones PPTX normales y Strict pueden permanecer abiertas al cambiarles el nombre. Otros formatos compatibles pueden cerrarse y volver a abrirse, lo que puede borrar el historial de deshacer.
 
 ## Idioma de la interfaz

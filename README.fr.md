@@ -92,6 +92,7 @@ La version 0.2.3 intègre les modifications de la bêta de diagnostic. Le probl�
 | Menu contextuel | Enregistrer, Enregistrer sous, renommer le fichier, fermer les autres onglets / ceux de gauche / ceux de droite / tous les onglets, et ouvrir le dossier contenant. |
 | Fenêtres indépendantes | Sortez un document de son groupe d’onglets en conservant sa fenêtre d’origine, son fichier et ses modifications non enregistrées. |
 | Plusieurs groupes d’onglets | Faites glisser un onglet à l’extérieur pour créer un groupe, déposez-le sur une autre barre d’onglets pour fusionner, ou choisissez un groupe cible dans le menu. |
+| Groupes Office mixtes | Ajoutez manuellement des documents Word, Excel et PowerPoint au même groupe pour la session en cours. |
 | Onglets redimensionnables | Faites glisser le bord droit d’un onglet pour le redimensionner entre 80 et 360 DIP. Choisissez une largeur par défaut fixe, adaptée au titre ou compressée. |
 | Fermés récemment | Réouvrez jusqu’à 20 fichiers enregistrés par application ; un fichier déjà ouvert est activé au lieu d’être dupliqué. La liste peut être effacée à tout moment. |
 | Préférences par fichier | Mémorise, d’un redémarrage à l’autre, la largeur d’onglet manuelle et la préférence de fenêtre indépendante de chaque fichier enregistré, avec des options de réinitialisation. |

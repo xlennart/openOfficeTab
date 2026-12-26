@@ -112,6 +112,9 @@ try{[void](Invoke-OotDesktopAction appearance ('{"changes":{"shortcutSidebar":26
 Assert $duplicateSidebar 'The sidebar shortcut cannot conflict with another tab command'
 $search=Invoke-OotDesktopAction appearance ('{"changes":{"shortcutSearch":338}}'|ConvertFrom-Json)
 Assert ($search.appearance.shortcutSearch -eq 338 -and $search.appearance.shortcutSidebar -eq 834) 'The search shortcut persists without changing the sidebar shortcut'
+Assert (!$search.appearance.autoMixedGroup) 'Profiles without the setting retain manual mixed groups'
+$autoMixed=Invoke-OotDesktopAction appearance ('{"changes":{"autoMixedGroup":true}}'|ConvertFrom-Json)
+Assert ($autoMixed.appearance.autoMixedGroup) 'Automatic mixed grouping persists'
 foreach($json in @('{"changes":{"shortcutSearch":834}}','{"changes":{"shortcutSidebar":338}}')){
     $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
     $rejected=$false
@@ -133,6 +136,7 @@ try{
     Assert ($imported.preferences.updateChannel -eq 'stable' -and -not $imported.preferences.autoCheck) 'Import keeps the target update preferences'
     Assert ($imported.appearance.shortcutSidebar -eq 834) 'The sidebar shortcut migrates to another profile'
     Assert ($imported.appearance.shortcutSearch -eq 338) 'The search shortcut migrates to another profile'
+    Assert ($imported.appearance.autoMixedGroup) 'Automatic mixed grouping migrates to another profile'
     Assert ((Invoke-OotDesktopAction export-settings @{} | ConvertTo-Json -Depth 5) -eq $profile) 'Portable preferences round trip, including the custom color and underline position'
     $before=[OpenOfficeTab.Desktop.Api]::Hash((Join-Path $script:DataRoot 'settings.ini'))
     foreach($invalid in @(

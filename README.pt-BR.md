@@ -30,7 +30,7 @@ Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
 - Clique em uma guia para trocar de documento, arraste para reordenar e use o botão do meio para fechar. Clique em **＋** para criar um documento.
 - Clique com o botão direito em uma guia e selecione **Ordenar este grupo por nome de arquivo**. A ordenação vale apenas para o grupo atual. Números no fim do nome seguem a ordem 1, 2, 10.
 - Quando há muitas guias, elas passam a ocupar várias linhas. Arraste a borda direita de uma guia para ajustar sua largura. A central de gerenciamento oferece rolagem em uma linha, paletas da barra separada e atalhos de teclado.
-- A faixa de opções e o menu da guia permitem mover documentos para janelas independentes. Grupos mistos do Office são experimentais. Adicione documentos manualmente e use o grupo durante a sessão atual.
+- A faixa de opções e o menu da guia permitem mover documentos para janelas independentes. Adicione documentos do Word, Excel e PowerPoint manualmente ao mesmo grupo durante a sessão atual.
 - Apresentações PPTX comuns e Strict podem permanecer abertas durante a renomeação. Outros formatos compatíveis podem ser reabertos e perder o histórico de desfazer.
 
 ## Idioma da interface
