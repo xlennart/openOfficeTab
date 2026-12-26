@@ -186,6 +186,7 @@ public:
     void menu(HWND owner,unsigned long long id,POINT pt);
     void options(HWND owner,POINT pt);
     bool searchTabs(HWND owner);
+    bool queueTabSearchEnter(HWND control);
     void closeTabSearch();
     HWND tabSearchWindow()const;
     bool openManagement(HWND owner,const wchar_t* page=L"overview");

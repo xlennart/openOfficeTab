@@ -156,6 +156,16 @@ bool Session::searchTabs(HWND owner) {
 HWND Session::tabSearchWindow()const{
     return tabSearch ? tabSearch->window : nullptr;
 }
+bool Session::queueTabSearchEnter(HWND control) {
+    // Excel can consume Enter in its message loop before the search edit sees it.
+    // Dispatch the selection after the hook returns, and leave IME Enter alone.
+    const auto popup = tabSearchWindow();
+    if (host != Host::Excel || !popup || tabSearch->composing || GetForegroundWindow() != popup ||
+        GetFocus() != control || GetParent(control) != popup) return false;
+    const auto id = GetDlgCtrlID(control);
+    return (id == tabsearch::queryId || id == tabsearch::resultsId) &&
+        PostMessageW(popup, tabsearch::acceptKeyMessage, reinterpret_cast<WPARAM>(control), 0) != FALSE;
+}
 void Session::closeTabSearch(){
     if (const auto window = tabSearchWindow()) DestroyWindow(window);
 }

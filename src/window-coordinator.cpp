@@ -121,6 +121,9 @@ class WindowInputObserver {
         auto self=current;
         if(code==HC_ACTION&&remove==PM_REMOVE&&self){
             auto& message=*reinterpret_cast<MSG*>(data);
+            if(message.message==WM_KEYDOWN&&message.wParam==VK_RETURN&&
+                GetKeyState(VK_CONTROL)>=0&&GetKeyState(VK_MENU)>=0&&
+                self->session->queueTabSearchEnter(message.hwnd))message.message=WM_NULL;
             if((message.message==WM_KEYDOWN||message.message==WM_SYSKEYDOWN)
                 &&GetKeyState(VK_LWIN)>=0&&GetKeyState(VK_RWIN)>=0){
                 const bool control=GetKeyState(VK_CONTROL)<0;

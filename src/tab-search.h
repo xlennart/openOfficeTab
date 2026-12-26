@@ -8,6 +8,7 @@
 namespace tabsearch {
 constexpr int queryId = 101, resultsId = 102, emptyId = 103;
 constexpr int resultRowHeight = 29;
+constexpr UINT acceptKeyMessage = WM_APP + 1;
 inline constexpr wchar_t windowClass[] = L"openOfficeTab.TabSearch";
 // The SDK declares PROPID_ACC_NAME but does not provide it in uuid.lib.
 inline constexpr GUID accessibleNameProperty{0x608d3df8,0x8128,0x4aa7,{0xa4,0x28,0xf5,0x5e,0x49,0x26,0x72,0x91}};
@@ -302,6 +303,10 @@ inline INT_PTR CALLBACK dialogProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) 
     }
     if (!state) return FALSE;
     switch (msg) {
+    case acceptKeyMessage:
+        if (!state->composing && GetForegroundWindow() == window && GetFocus() == reinterpret_cast<HWND>(wp))
+            accept(window, *state, ListView_GetNextItem(GetDlgItem(window, resultsId), -1, LVNI_SELECTED));
+        return TRUE;
     case WM_ACTIVATE:
         if (LOWORD(wp) == WA_INACTIVE) {
             windowlayout::PhysicalCoordinates coordinates;
