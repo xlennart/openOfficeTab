@@ -11,7 +11,7 @@ New-Item -ItemType Directory $run|Out-Null
 $rows=@();$failure=$null
 try{
  if($Case -ne 'preserve'){foreach($hostName in 'Word','Excel','PowerPoint'){
-  $app=$null;$processId=0;$started=$null;$cleanup=$null;$injected=$false
+  $app=$null;$processId=0;$started=$null;$cleanup=$null;$injected=$false;$quitRequested=$false
   try{
    $app=New-Object -ComObject ($hostName+'.Application')
    $name=@{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$hostName]
@@ -25,11 +25,22 @@ try{
    throw 'OOT_INJECTED_AUTOMATION_FAILURE'
   }catch{if($_.Exception.Message -eq 'OOT_INJECTED_AUTOMATION_FAILURE'){$injected=$true}else{throw}}
   finally{
+   # Excel may defer publishing its application in the running object table.
+   # Quit through the owned automation object while its reference is valid.
+   if($injected -and $app){
+    try{Invoke-OotOfficeQuit -Application $app -HostName $hostName;$quitRequested=$true}catch{}
+   }
    # Multiple variables can alias one RCW. Terminal cleanup must tolerate the
    # already-disconnected alias without skipping the remaining cleanup path.
    Release-OotOfficeReferences @($app,$app);$app=$null
    [GC]::Collect();[GC]::WaitForPendingFinalizers()
-   if($processId){$cleanup=Stop-OotOwnedEmptyOffice -HostName $hostName -ProcessId $processId -ProcessStartUtc $started}
+   if($processId){
+    if($quitRequested -and (Wait-OotOfficeProcessExit -ProcessId $processId -ProcessStartUtc $started)){
+     $cleanup=@{status='passed';reason='owned-normal-quit';pid=$processId}
+    }else{
+     $cleanup=Stop-OotOwnedEmptyOffice -HostName $hostName -ProcessId $processId -ProcessStartUtc $started
+    }
+   }
   }
   $rows+=@{host=$hostName;pid=$processId;startedUtc=$started.ToString('o');failureInjected=$injected;identityGuardPassed=$true;duplicateReferenceRelease=$true;cleanup=$cleanup}
   if(-not $injected -or $cleanup.status -ne 'passed' -or -not (Wait-OotOfficeProcessExit -ProcessId $processId -ProcessStartUtc $started)){throw 'Injected-failure cleanup did not exit Office.'}
