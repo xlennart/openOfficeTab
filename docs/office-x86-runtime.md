@@ -19,20 +19,25 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/set-office-vm-cr
 先完成两架构构建、管理中心和统一包，使用唯一 jobId。预检可以与随后 Run 使用同一个 jobId；一旦有运行结果，重测必须使用新 jobId。
 
 ```powershell
-$job = 'beta2-x86-20261031-01'
+$job = 'release-x86-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmss')
+$delivery = 'delivery/release-candidate'
+& ./scripts/test-office-host-preflight.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-office-x86-vm.ps1 -Action Preflight -JobId $job
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-office-x86-vm.ps1 -Action Run -JobId $job -DeliveryDirectory delivery/beta-0.2.3-beta.2
+# 在 PowerShell 中调用脚本可向 -Stages 传入数组 / Call from PowerShell to pass a stage array.
+& ./scripts/test-office-x86-vm.ps1 -Action Run -JobId $job -Stages 'tab-customization-Word','lifecycle-Word' -DeliveryDirectory $delivery
 ```
 
 预检核对 VMware Tools、已解锁的交互桌面、session、DPI、现有 Office/管理中心进程及睡眠策略。开机遇到 Windows 更新时保存启动画面并停止测试，等待更新自然完成；已获授权时可从本机 DPAPI 记录定向登录或解锁固定测试虚拟机；不得启用明文自动登录，成功后重新预检。Tools 成功、API 能连接或旧结果文件均不算 Office 验收。不能强制重置虚拟机。
 
-Run 会验证 EXE、ZIP、QA 包及两种 DLL 哈希，按实际 Office PE 位数选择 x86，验证统一安装、三宿主生命周期、真实保存及进程退出后的 XML 内容、中英文及自动语言、管理中心入口与退出，以及修复、保留设置卸载和重装。运行由固定执行器串行处理并持有互斥锁；唤醒请求覆盖整个任务，在 finally 中释放，不改写电源计划。
+Run 默认使用 `focused` 并要求填写 `-Stages`。上例只执行 Word 标签外观与生命周期，加上统一安装、实际 Office 位数、载荷哈希和注册检查。可选阶段包括 `tab-customization-<应用>`、`lifecycle-<应用>`、`dense-<应用>`（应用为 Word、Excel、PowerPoint），以及 `automation-cleanup`、`save`、`language`、`ribbon-icons`、`mixed-office`、`mixed-office-automatic`、`powerpoint-live-rename`、`center-entry-and-exit`、`repair`、`maintenance`。`maintenance` 同时检查修复、保留设置卸载和重装。重大架构调整时，使用 `-Suite full` 并省略 `-Stages`。
 
-开发分支另串行运行 `tests/mixed-office-runtime.ps1 -Architecture x86` 与 `tests/powerpoint-live-rename-runtime.ps1 -Architecture x86`，分别检查三宿主混合组、共享宽度、整组窗口行为，以及普通/Strict PPTX 的原生重命名弹窗、原窗口保留、退出后内容和格式。对应脚本随 QA 包传入；阶段未运行或被预检阻塞时，不计为通过。
+Run 自动执行宿主 Office 进程预检。客机就绪后串行执行短任务，以本轮操作标识写检查点，回传带中文标记的证据，按长度和 SHA-256 核验后才上传候选包。任务由固定执行器持有互斥锁，唤醒请求在 finally 中释放。
+
+完整套件另串行运行 `tests/mixed-office-runtime.ps1 -Architecture x86` 与 `tests/powerpoint-live-rename-runtime.ps1 -Architecture x86`，分别检查三宿主混合组、共享宽度、整组窗口行为，以及普通/Strict PPTX 的原生重命名弹窗、原窗口保留、退出后内容和格式。对应脚本随 QA 包传入；阶段未运行或被预检阻塞时，不计为通过。
 
 专项复测使用 `-Suite mixed-office`，仅在统一 EXE 与 DLL 哈希相同时联合复用已通过的常规生命周期证据，原失败轮保留。`-Action Inspect -JobId <当前任务>` 只回收运行中客机的原生/UIA 状态，不启动已关机虚拟机；输出仍属于私有证据。
 
-连接中断后先用原 `JobId` 执行 `-Action Collect`。没有终态时，修复环境后以新 `JobId` 执行 `-Action Run -ResumeFromJobId <原任务>`，继续使用同一候选目录。宿主机轮询时在 `resume-checkpoint.json` 保存已收到的阶段，客机硬停后仍可复用。续跑只接受同一虚拟机、EXE、ZIP、两种 DLL、实际 Office/Windows 环境及阶段输入的通过记录。报告将跳过的原通过项记为 `reused`，保留原运行 ID 和进程证据；终态回收仍按证据索引验文件大小和哈希。旧报告没有检查点时，使用具体专项补测并在发版核对时引用原证据。
+两次连续传输错误、心跳停止（默认 90 秒，可通过 `-HeartbeatTimeoutSeconds` 调整）或超过任务时限会结束等待。宿主机记录 `interruption.json` 并尝试截图，保留最近一次真实报告与已通过的检查点。此状态表示当前任务不可继续等候，无需自动重置客机。连接恢复后先用原 `JobId` 执行 `-Action Collect`。没有终态时，修复环境后以新 `JobId` 执行 `-Action Run -ResumeFromJobId <原任务>`，继续使用同一候选目录。宿主机轮询时在 `resume-checkpoint.json` 保存已收到的阶段，客机硬停后仍可复用。续跑只接受同一虚拟机、EXE、ZIP、两种 DLL、实际 Office/Windows 环境及阶段输入的通过记录。报告将跳过的原通过项记为 `reused`，保留原运行 ID 和进程证据；终态回收仍按证据索引验文件大小和哈希。旧报告没有检查点时，使用具体专项补测并在发版核对时引用原证据。
 
 如果前台自动输入明确失败，补测可加 `-OfficeFocusWaitSeconds 90`。等脚本打印混合组阶段后查看来宾画面，只点本轮测试文档。执行器仅接受已核对的 Office 窗口和 PID，并继续实际分组断言。已通过的阶段不因锁屏、驱动遮挡或传输中断而重跑。锁屏或未知进程在上传前阻塞。
 
@@ -40,7 +45,7 @@ Run 会验证 EXE、ZIP、QA 包及两种 DLL 哈希，按实际 Office PE 位�
 
 使用 `-Suite word-appearance` 单独复测 Word 的融合和灰色独立标签。专项记录点击按下、切换成功后的屏幕取色。`-WordOfficeTheme black` 在客机启动 Word 前暂将 Windows 应用配色切为深色、Office 主题切为跟随系统，测试收尾恢复两项原设置。
 
-宿主机负责同一 x64 管理中心的完整 UI/尺寸矩阵。客机入口检查排除 Tauri 的隐藏调整窗口，不冒充完整界面回归；COM/原生消息测试不证明人工鼠标拖动手感，未保存取消事件也不代表每个保存对话框按钮。
+管理中心受影响时，由宿主机验证相关 UI 和窗口尺寸。客机入口检查排除 Tauri 的隐藏调整窗口，不冒充完整界面回归；COM/原生消息测试不证明人工鼠标拖动手感，未保存取消事件也不代表每个保存对话框按钮。
 
 ### 结果、复测和收尾
 
@@ -88,13 +93,15 @@ Build/package both Office architectures first. Use the commands above with a uni
 
 Preflight checks VMware Tools, the unlocked interactive desktop, session, DPI, existing Office/center processes and sleep policy. A Windows-update screen blocks testing until completion; when authorized, use the local DPAPI record for targeted login/unlock of the fixed test VM, then rerun Preflight. Never enable plaintext automatic login. Tools connectivity and old result files are not Office acceptance. Never force-reset the VM.
 
-Run binds hashes for the unified EXE, ZIP, QA overlay and both DLLs, checks actual Office PE architecture, and covers unified installation, all three Office hosts, lifecycle, native save plus post-exit XML verification, Chinese/English/Follow Windows, center entry/exit, repair, settings-preserving uninstall and reinstall. A mutex serializes guest jobs. A job-scoped wake request is released in finally without changing the power plan.
+Run defaults to `focused` and requires `-Stages`. The example runs Word tab customization and lifecycle, along with unified installation, actual Office architecture, payload hash and registration checks. Use `tab-customization-<app>`, `lifecycle-<app>` or `dense-<app>` with Word, Excel or PowerPoint. Other stages are `automation-cleanup`, `save`, `language`, `ribbon-icons`, `mixed-office`, `mixed-office-automatic`, `powerpoint-live-rename`, `center-entry-and-exit`, `repair` and `maintenance`. Maintenance includes repair, settings-preserving uninstall and reinstall. For major architecture changes use `-Suite full` and omit `-Stages`.
 
-The development branch also serially runs `tests/mixed-office-runtime.ps1 -Architecture x86` and `tests/powerpoint-live-rename-runtime.ps1 -Architecture x86`. They check three-host mixed groups, shared widths and group window behavior, plus native regular/Strict PPTX rename dialogs, retained editing windows, and post-exit content/format. Both scripts travel in the QA overlay. Unrun or preflight-blocked stages do not count as passed.
+Run automatically checks for residual host Office processes. After guest readiness, a short serial probe writes a checkpoint bound to its operation ID and returns evidence with a Chinese marker. File lengths and SHA-256 values must match before candidate upload. A mutex serializes guest jobs and finally releases each job's wake request.
+
+The full suite also runs `tests/mixed-office-runtime.ps1 -Architecture x86` and `tests/powerpoint-live-rename-runtime.ps1 -Architecture x86`. They check three-host mixed groups, shared widths and group window behavior, plus native regular/Strict PPTX rename dialogs, retained editing windows, and post-exit content/format. Both scripts travel in the QA overlay. Unrun or preflight-blocked stages do not count as passed.
 
 Use `-Suite mixed-office` for focused retests only with identical unified EXE/DLL hashes and matching passed lifecycle evidence; retain original failed runs. `-Action Inspect -JobId <current-job>` collects native/UIA state from a running guest without starting a stopped VM. Its output remains private evidence.
 
-After a transport interruption, run `-Action Collect` with the original `JobId` first. If it has no terminal result, resolve the blocker, then use `-Action Run -ResumeFromJobId <previous-job>` with a new job ID and the same candidate directory. The host records already received stages in `resume-checkpoint.json` so they remain available if the guest stops. Reuse matches the VM, EXE, ZIP, both DLLs, Office/Windows environment and stage inputs. Reports mark prior passes as `reused` with the original job and process evidence. Terminal collection still verifies length and hashes against the evidence index. For older reports without a checkpoint, run the relevant focused suite and cite the earlier evidence in the release record.
+Two consecutive transfer errors, a stopped heartbeat (90 seconds by default, adjustable with `-HeartbeatTimeoutSeconds`), or the job deadline end the wait. The host writes `interruption.json` and attempts a screenshot while retaining the last real report and passed checkpoints. It leaves the guest available for recovery. Once transport is restored, run `-Action Collect` with the original `JobId` first. If it has no terminal result, resolve the blocker, then use `-Action Run -ResumeFromJobId <previous-job>` with a new job ID and the same candidate directory. The host records already received stages in `resume-checkpoint.json` so they remain available if the guest stops. Reuse matches the VM, EXE, ZIP, both DLLs, Office/Windows environment and stage inputs. Reports mark prior passes as `reused` with the original job and process evidence. Terminal collection still verifies length and hashes against the evidence index. For older reports without a checkpoint, run the relevant focused suite and cite the earlier evidence in the release record.
 
 After an explicit foreground-driver failure, use `-OfficeFocusWaitSeconds 90` for a targeted fallback. Once the runner reports the mixed-group stage, inspect the guest and click only its owned test document. The test confirms the exact Office frame and PID before continuing the actual grouping assertions. Resolve locked desktops and unknown processes before any payload upload.
 
@@ -102,7 +109,7 @@ Use `-Suite group-sort` for focused file-name sorting and `-SortHosts` to select
 
 Use `-Suite word-appearance` to retest blended and gray separate tabs in Word. The test samples the screen while the tab is pressed and after the switch. `-WordOfficeTheme black` temporarily sets the guest’s Windows app mode to dark and Office to follow the system, then restores both preferences after the test.
 
-Run the full shared x64 center UI/size matrix on the host. Guest center entry checks exclude Tauri's hidden resize window. API/native-message tests do not establish physical drag smoothness or every save-dialog button.
+When the management center is affected, verify the relevant UI and window sizes on the host. Guest center entry checks exclude Tauri's hidden resize window. API/native-message tests do not establish physical drag smoothness or every save-dialog button.
 
 ### Evidence and cleanup
 

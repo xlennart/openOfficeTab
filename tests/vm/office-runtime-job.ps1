@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Preflight','Run','Cleanup','RecoverFixtures','Inspect')][string]$Action='Preflight',[Parameter(Mandatory)][string]$JobDirectory,[string]$OperationId)
+﻿param([ValidateSet('Preflight','Probe','Run','Cleanup','RecoverFixtures','Inspect')][string]$Action='Preflight',[Parameter(Mandatory)][string]$JobDirectory,[string]$OperationId)
 $ErrorActionPreference='Stop'
 if($OperationId -and $OperationId -notmatch '^[a-f0-9]{32}$'){throw 'Invalid operation identity.'}
 $jobDirectory=[IO.Path]::GetFullPath($JobDirectory)
@@ -6,7 +6,7 @@ if([IO.Path]::GetDirectoryName($jobDirectory) -ne 'C:\OOT-QA\runs' -or [IO.Path]
 $request=Get-Content (Join-Path $jobDirectory 'request.json') -Raw|ConvertFrom-Json
 $jobId=[IO.Path]::GetFileName($jobDirectory);$root=Join-Path $jobDirectory 'package'
 if($request.schema -ne 1 -or $request.jobId -ne $jobId){throw 'Request identity mismatch.'}
-if($request.suite -and $request.suite -notin @('full','mixed-office','group-sort','word-appearance')){throw 'Unknown validation suite.'}
+if($request.suite -and $request.suite -notin @('focused','full','mixed-office','group-sort','word-appearance')){throw 'Unknown validation suite.'}
 if($request.officeFocusWaitSeconds -and $request.officeFocusWaitSeconds -notin (1..120)){throw 'Invalid Office focus wait.'}
 Add-Type @'
 using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;
@@ -74,13 +74,36 @@ function Write-Report([string]$name,$value=$report){
   catch [IO.IOException]{if($attempt -eq 19){throw};Start-Sleep -Milliseconds 200}
  }
 }
-function Report {Write-Report 'result.json'}
+function Report {
+ $report.heartbeatUtc=[DateTime]::UtcNow.ToString('o')
+ Write-Report 'result.json'
+}
+function Write-EvidenceIndex([string]$name,$inputs){
+ $files=@(foreach($file in $inputs){
+  @{path=$file.FullName.Substring($jobDirectory.Length+1).Replace('\','/');length=$file.Length;sha256=(Get-FileHash -LiteralPath $file.FullName).Hash}
+ })
+ Write-Report $name @{jobId=$jobId;files=$files}
+}
+function Wait-Child($process,[int]$milliseconds){
+ $watch=[Diagnostics.Stopwatch]::StartNew()
+ do{
+  $remaining=$milliseconds-[int]$watch.ElapsedMilliseconds
+  if($remaining -le 0){return $process.HasExited}
+  if($process.WaitForExit([Math]::Min(5000,$remaining))){return $true}
+  Report
+ }while($true)
+}
+function Selected([string]$stage){return $request.suite -ne 'focused' -or $stage -in $requestedStages}
+
 function Ready {
  if(-not [OfficeVmDesktop]::Unlocked() -or (Get-Process -Id $PID).SessionId -eq 0){
   $report.failureKind='environment';throw 'Interactive desktop is locked or unavailable.'
  }
 }
 function Run([string]$label,[string]$file,[string[]]$extra){
+ if($request.suite -eq 'focused' -and !(Selected $label) -and
+    $label -notin @('registration','open-fixtures','uninstall','reinstall','final-registration') -and
+    !($label -eq 'repair' -and (Selected 'maintenance'))){return}
  Ready
  $resumeKey=Get-OotRuntimeStageKey $root $label $file $extra $report.environmentKey
  $previous=Find-OotRuntimeStage $request.resume $label $resumeKey $report.environmentKey
@@ -96,12 +119,18 @@ function Run([string]$label,[string]$file,[string[]]$extra){
  $started=$child.StartTime.ToUniversalTime().ToString('o');$childId=$child.Id
  $stageTimeout=180000
  if($label -like 'mixed-office*'){$stageTimeout+=2000*[int]$request.officeFocusWaitSeconds}
- if(-not $child.WaitForExit($stageTimeout)){
-  $report.stages+=@{name=$label;pid=$childId;startedUtc=$started;status='timed-out'}
+ if(-not (Wait-Child $child $stageTimeout)){
+  $report.failureKind='stage-timeout'
+  $report.stages+=@{name=$label;pid=$childId;startedUtc=$started;status='blocked';reason='stage-timeout'}
   throw "Stage timed out: $label; test client PID $childId and Office windows retained."
  }
- [IO.File]::WriteAllText((Join-Path $jobDirectory ($label+'.log')),$stdout.GetAwaiter().GetResult())
- $errorOutput=$stderr.GetAwaiter().GetResult()
+ if(![Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout,$stderr),5000)){
+  $report.failureKind='stage-timeout'
+  $report.stages+=@{name=$label;pid=$childId;startedUtc=$started;status='blocked';reason='output-timeout'}
+  throw "Stage output did not close: $label; test client PID $childId and related windows retained."
+ }
+ [IO.File]::WriteAllText((Join-Path $jobDirectory ($label+'.log')),$stdout.Result)
+ $errorOutput=$stderr.Result
  [IO.File]::WriteAllText((Join-Path $jobDirectory ($label+'.error')),$errorOutput)
  $status='passed'
  if($child.ExitCode -ne 0){
@@ -235,14 +264,33 @@ if($Action -eq 'RecoverFixtures'){
 }
 $mutex=[Threading.Mutex]::new($false,'Local\openOfficetab.OfficeVmRuntime');$held=$false;$awake=0
 try{
- Report;try{$held=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held=$true}
+ if($Action -ne 'Probe'){Report};try{$held=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held=$true}
  if(-not $held){throw 'Another guest runtime job holds the serial executor.'}
  $ready=Preflight;$report.preflight=$ready
  if(-not $ready.unlocked -or $ready.session -eq 0 -or $ready.officeCount -or $ready.centerCount){$report.failureKind='environment';throw 'Guest is locked, noninteractive or busy.'}
  $awake=[OfficeVmDesktop]::SetThreadExecutionState(2147483651);if(-not $awake){$report.failureKind='environment';throw 'Wake request failed.'}
+ if($Action -eq 'Probe'){
+  foreach($field in 'installerSha256','packageSha256','x86Sha256','x64Sha256'){
+   if($request.$field -notmatch '^[A-Fa-f0-9]{64}$'){throw 'Probe requires a frozen release candidate identity.'}
+   $report[$field]=$request.$field
+  }
+  $report.marker=-join @([char]0x68C0,[char]0x67E5,[char]0x70B9)
+  $report.environmentKey=$request.x86Sha256.ToUpperInvariant()
+  $evidenceDirectory=Join-Path $jobDirectory 'probe-evidence/native-runtime/guest-transport/verified'
+  [void][IO.Directory]::CreateDirectory($evidenceDirectory)
+  $probeEvidence=Join-Path $evidenceDirectory 'checkpoint-round-trip-powershell-and-vmware-tools.txt'
+  [IO.File]::WriteAllText($probeEvidence,"$jobId $($report.marker)",[Text.UTF8Encoding]::new($true))
+  $report.stages+=@{name='transport-probe';pid=$PID;startedUtc=$report.startedUtc;exitCode=0;status='passed';resumeKey=$report.environmentKey}
+  $report.status='passed'
+  return
+ }
  foreach($pair in @(@('setup.exe','installerSha256'),@('package.zip','packageSha256'),@('qa.zip','qaSha256'))){if((Get-FileHash (Join-Path $jobDirectory $pair[0])).Hash -ne $request.($pair[1])){throw 'Input file hash mismatch.'}}
  Expand-Archive (Join-Path $jobDirectory 'package.zip') $root -Force;Expand-Archive (Join-Path $jobDirectory 'qa.zip') $root -Force
  . (Join-Path $root 'tests/runtime-checkpoint.ps1')
+ $requestedStages=if($request.suite -eq 'focused'){@(Get-OotFocusedStages $request.stages)}
+ if($requestedStages){$report.requestedStages=@($requestedStages)}
+ $report.suite=if($request.suite){$request.suite}else{'full'}
+ Report
  # Reusable public fixtures survive removal of this job's temporary package.
  $review=Join-Path 'C:\OOT-QA\fixtures' $jobId
  if(Test-Path -LiteralPath $review){throw 'Review fixture directory already exists; preserved.'}
@@ -261,11 +309,18 @@ try{
   $report.environmentKey=Get-OotRuntimeKey ([ordered]@{os=$report.os.Version;revision=$updateRevision;office=$officeVersion;architecture='x86';dpi=$ready.dpi;profile=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;culture=$PSUICulture;width=[OfficeVmDesktop]::GetSystemMetrics(0);height=[OfficeVmDesktop]::GetSystemMetrics(1)})
  }
  Ready
+ $report.activeStage='unified-install';Report
  $setup=Start-Process (Join-Path $jobDirectory 'setup.exe') -ArgumentList @('--silent','--allow-missing-office','--language','en','--result-file',('"'+(Join-Path $jobDirectory 'install-result.json')+'"')) -WindowStyle Hidden -PassThru
  $null=$setup.Handle
- if(-not $setup.WaitForExit(120000) -or $setup.ExitCode -ne 0){throw 'Unified installer failed or timed out.'}
+ if(-not (Wait-Child $setup 120000)){
+  $report.failureKind='stage-timeout'
+  $report.stages+=@{name='unified-install';pid=$setup.Id;status='blocked';reason='stage-timeout'}
+  throw 'Unified installer timed out; the process was preserved.'
+ }
+ if($setup.ExitCode -ne 0){throw 'Unified installer returned a failure exit code.'}
  $installed=Get-Content (Join-Path $jobDirectory 'install-result.json') -Raw|ConvertFrom-Json
  if(-not $installed.ok){throw 'Unified installer reported failure.'}
+ $report.activeStage=$null
  $report.stages+=@{name='unified-install';pid=$setup.Id;exitCode=$setup.ExitCode;status='passed'};Report
  Run 'registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)
  if($request.suite -eq 'word-appearance'){
@@ -290,8 +345,10 @@ try{
  foreach($hostName in 'Word','Excel','PowerPoint'){Run ('tab-customization-'+$hostName) (Join-Path $root 'tests/tab-customization-runtime.ps1') @('-HostName',$hostName,'-Architecture','x86')}
  foreach($hostName in 'Word','Excel','PowerPoint'){Run ('lifecycle-'+$hostName) (Join-Path $root 'tests/lifecycle-process-runtime.ps1') @('-HostName',$hostName)}
  Run 'save' (Join-Path $root 'tests/save-suite-runtime.ps1') @('-Architecture','x86','-Root',$root)
- Run 'open-fixtures' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version,'-OpenFixtures')
- try{Run 'language' (Join-Path $root 'tests/language-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)}finally{Close-Fixtures}
+ if(Selected 'language'){
+  Run 'open-fixtures' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version,'-OpenFixtures')
+  try{Run 'language' (Join-Path $root 'tests/language-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)}finally{Close-Fixtures}
+ }
  }
  $report.suite=if($request.suite){$request.suite}else{'full'}
  Run 'ribbon-icons' (Join-Path $root 'tests/ribbon-icons-runtime.ps1') @('-Architecture','x86')
@@ -301,17 +358,21 @@ try{
  Run 'mixed-office' (Join-Path $root 'tests/mixed-office-runtime.ps1') $mixedArguments
  Run 'mixed-office-automatic' (Join-Path $root 'tests/mixed-office-runtime.ps1') ($mixedArguments+@('-Automatic'))
  Run 'powerpoint-live-rename' (Join-Path $root 'tests/powerpoint-live-rename-runtime.ps1') @('-Architecture','x86')
- # Entry-point integration only: full management-center UI coverage is on
- # the x64 host. Exclude Tauri's hidden resize window by visibility and size.
+ if(Selected 'center-entry-and-exit'){
+ # Full center UI coverage is on the x64 host.
+ $report.activeStage='center-entry-and-exit';Report
  $centerPath=(Get-ItemProperty HKCU:\Software\openOfficetab).CenterPath
  if((Get-FileHash $centerPath).Hash -ne $request.installerSha256){throw 'Installed center hash mismatch.'}
  $center=Start-Process $centerPath -ArgumentList @('--page','overview') -PassThru;$null=$center.Handle
  $until=[DateTime]::UtcNow.AddSeconds(25)
  do{$windows=@([OfficeVmDesktop]::CenterWindows($center.Id));if($windows.Count -eq 1){break};Start-Sleep -Milliseconds 150}while([DateTime]::UtcNow -lt $until)
  if($windows.Count -ne 1){throw 'Unique visible management-center window not found.'}
- if(-not [OfficeVmDesktop]::Close($windows[0],$center.Id) -or -not $center.WaitForExit(30000)){throw 'Owned center did not close and exit normally.'}
+ if(-not [OfficeVmDesktop]::Close($windows[0],$center.Id) -or -not (Wait-Child $center 30000)){throw 'Owned center did not close and exit normally.'}
+ $report.activeStage=$null
  $report.stages+=@{name='center-entry-and-exit';pid=$center.Id;hwnd=$windows[0];exitCode=$center.ExitCode;status='passed'};Report
+ }
  Run 'repair' (Join-Path $root 'scripts/diagnose.ps1') @('-Repair','-Language','en')
+ if(Selected 'maintenance'){
  $ini=Join-Path $env:LOCALAPPDATA 'openOfficetab/settings.ini';$settingsHash=if(Test-Path $ini){(Get-FileHash $ini).Hash}else{$null}
  $arpPath='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOfficetab'
  $arp=Get-ItemProperty -LiteralPath $arpPath
@@ -322,11 +383,27 @@ try{
  if($settingsHash -and (Get-FileHash $ini).Hash -ne $settingsHash){throw 'Settings-preserving uninstall changed the INI.'}
  Run 'reinstall' (Join-Path $root 'scripts/install.ps1') @('-Language','auto','-DesktopShortcut')
  Run 'final-registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)
+ }
+ foreach($requested in $requestedStages){
+  $requiredStage=if($requested -eq 'maintenance'){'final-registration'}else{$requested}
+  if(!@($report.stages|Where-Object {$_.name -eq $requiredStage -and $_.status -in @('passed','reused')}).Count){
+   throw "Requested stage did not complete: $requested"
+  }
+ }
  $report.status='passed'
-}catch{$report.status=if($report.failureKind -in @('environment','driver')){'blocked'}else{'failed'};$report.error=$_.Exception.Message;$report.stack=$_.ScriptStackTrace}
+}catch{$report.status=if($report.failureKind -in @('environment','driver','stage-timeout')){'blocked'}else{'failed'};$report.error=$_.Exception.Message;$report.stack=$_.ScriptStackTrace}
 finally{
  if($awake){[void][OfficeVmDesktop]::SetThreadExecutionState($awake)}
- if($held){$mutex.ReleaseMutex()};$mutex.Dispose();$report.wakeReleased=$true;$report.endedUtc=[DateTime]::UtcNow.ToString('o');Report
- $files=@(Get-ChildItem $jobDirectory -File -Recurse|Where-Object {$_.Length -gt 0 -and ($_.Extension -in '.json','.log','.error','.png') -and $_.Name -ne 'evidence-index.json'}|ForEach-Object {@{path=$_.FullName.Substring($jobDirectory.Length+1);length=$_.Length;sha256=(Get-FileHash $_.FullName).Hash}})
- Write-Report 'evidence-index.json' @{jobId=$jobId;files=$files}
+ if($held){$mutex.ReleaseMutex()};$mutex.Dispose();$report.wakeReleased=$true;$report.endedUtc=[DateTime]::UtcNow.ToString('o')
+ if($Action -eq 'Probe'){
+  $probeReport=Join-Path $jobDirectory 'probe-result.json'
+  Write-Report 'probe-result.json'
+  if($report.status -eq 'passed'){Write-EvidenceIndex 'probe-evidence-index.json' @(Get-Item -LiteralPath $probeReport,$probeEvidence)}
+ }else{
+  Report
+  $probeEvidenceRoot=(Join-Path $jobDirectory 'probe-evidence')+[IO.Path]::DirectorySeparatorChar
+  $inputs=Get-ChildItem $jobDirectory -File -Recurse|Where-Object {$_.Length -gt 0 -and $_.Extension -in '.json','.log','.error','.png' -and $_.Name -notin @('evidence-index.json','probe-evidence-index.json','probe-result.json') -and !$_.FullName.StartsWith($probeEvidenceRoot,[StringComparison]::OrdinalIgnoreCase)}
+  Write-EvidenceIndex 'evidence-index.json' $inputs
+ }
+
 }

@@ -1,4 +1,4 @@
-function Get-OotRuntimeKey($Identity) {
+﻿function Get-OotRuntimeKey($Identity) {
  $bytes=[Text.Encoding]::UTF8.GetBytes(($Identity|ConvertTo-Json -Depth 8 -Compress))
  $sha=[Security.Cryptography.SHA256]::Create()
  try{return [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','')}finally{$sha.Dispose()}
@@ -18,16 +18,21 @@ function Get-OotRuntimeStageKey([string]$Root,[string]$Label,[string]$File,[stri
  return Get-OotRuntimeKey ([ordered]@{schema=1;environment=$EnvironmentKey;stage=$Label;inputs=$inputs;arguments=$argsKey})
 }
 
-function Get-OotRuntimeResume([string]$Directory,[string]$PreviousJobId,[string]$Vmx,[hashtable]$Request) {
+function Read-OotRuntimeCheckpoint([string]$Directory,[string]$PreviousJobId,[string]$Vmx,[hashtable]$Request,[string]$FileName='resume-checkpoint.json') {
  $priorRequestPath=Join-Path $Directory 'request.json'
- $checkpoint=Get-Content -LiteralPath (Join-Path $Directory 'resume-checkpoint.json') -Raw|ConvertFrom-Json
- $prior=Get-Content -LiteralPath $priorRequestPath -Raw|ConvertFrom-Json
+ $checkpoint=Get-Content -LiteralPath (Join-Path $Directory $FileName) -Raw -Encoding UTF8|ConvertFrom-Json
+ $prior=Get-Content -LiteralPath $priorRequestPath -Raw -Encoding UTF8|ConvertFrom-Json
  $report=$checkpoint.report
  if($checkpoint.schema -ne 1 -or $checkpoint.vmx -ne $Vmx -or $prior.jobId -ne $PreviousJobId -or $report.jobId -ne $PreviousJobId -or
     $report.operationId -notmatch '^[a-f0-9]{32}$' -or $checkpoint.requestSha256 -ne (Get-FileHash -LiteralPath $priorRequestPath).Hash){throw 'Prior runtime checkpoint identity is invalid.'}
  foreach($field in 'version','installerSha256','packageSha256','x86Sha256','x64Sha256'){
   if(!$Request[$field] -or $prior.$field -ne $Request[$field] -or $report.$field -ne $Request[$field]){throw "Prior runtime checkpoint does not match the current $field."}
  }
+ return $report
+}
+
+function Get-OotRuntimeResume([string]$Directory,[string]$PreviousJobId,[string]$Vmx,[hashtable]$Request) {
+ $report=Read-OotRuntimeCheckpoint $Directory $PreviousJobId $Vmx $Request
  if($report.architecture -ne 'x86' -or $report.environmentKey -notmatch '^[A-F0-9]{64}$'){throw 'Prior runtime checkpoint has no verified x86 environment.'}
  $stages=@(foreach($stage in $report.stages){
   if($stage.status -notin @('passed','reused') -or $stage.exitCode -ne 0 -or $stage.resumeKey -notmatch '^[A-F0-9]{64}$' -or !$stage.pid -or !$stage.startedUtc){continue}
@@ -43,4 +48,16 @@ function Find-OotRuntimeStage($Resume,[string]$Label,[string]$ResumeKey,[string]
  if(!$Resume -or !$ResumeKey -or $Resume.environmentKey -ne $EnvironmentKey){return}
  $matches=@($Resume.stages|Where-Object {$_.name -eq $Label -and $_.resumeKey -eq $ResumeKey})
  if($matches.Count -eq 1){return $matches[0]}
+}
+
+function Get-OotFocusedStages([string[]]$Stages) {
+ $pattern='^(automation-cleanup|tab-customization-(Word|Excel|PowerPoint)|lifecycle-(Word|Excel|PowerPoint)|save|language|ribbon-icons|dense-(Word|Excel|PowerPoint)|mixed-office(-automatic)?|powerpoint-live-rename|center-entry-and-exit|repair|maintenance)$'
+ if(!$Stages.Count -or @($Stages|Where-Object {$_ -notmatch $pattern}).Count){throw 'Focused validation requires a nonempty list of valid affected stages (-Stages).'}
+ return @($Stages|Select-Object -Unique)
+}
+
+function Get-OotGuestInterruption([datetime]$Now,[datetime]$LastHeartbeat,[int]$Misses,[datetime]$Deadline,[int]$StallSeconds) {
+ if($Misses -ge 2){return 'guest_transport_unavailable'}
+ if($Now -ge $Deadline){return 'job_deadline_exceeded'}
+ if($StallSeconds -gt 0 -and ($Now-$LastHeartbeat).TotalSeconds -ge $StallSeconds){return 'guest_heartbeat_stalled'}
 }

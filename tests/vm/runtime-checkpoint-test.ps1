@@ -54,7 +54,16 @@ try{
  Expect-Rejection {Get-OotRuntimeResume $scratch 'previous-qa' 'D:\VMs\different.vmx' $candidate} 'identity'
  Add-Content -LiteralPath $requestPath -Value ' '
  Expect-Rejection {Get-OotRuntimeResume $scratch 'previous-qa' $vm $candidate} 'identity'
- 'PASS: matched checkpoints, blocked/maintenance rejection, exact payload and guest identity, and stage input invalidation.'
+ $selected=@(Get-OotFocusedStages @('lifecycle-Word','lifecycle-Word','maintenance'))
+ Assert-That (($selected -join ',') -eq 'lifecycle-Word,maintenance') 'Focused stages did not preserve the requested scope.'
+ Expect-Rejection {Get-OotFocusedStages @('lifecycle-Word','unknown')} 'valid affected stages'
+ $now=[datetime]'2026-01-01T00:10:00Z'
+ $deadline=$now.AddMinutes(5)
+ Assert-That (!(Get-OotGuestInterruption $now $now 1 $deadline 90)) 'A single transfer miss stopped the job.'
+ Assert-That ((Get-OotGuestInterruption $now $now 2 $deadline 90) -eq 'guest_transport_unavailable') 'Repeated transfer errors did not stop the job.'
+ Assert-That ((Get-OotGuestInterruption $now ($now.AddSeconds(-90)) 0 $deadline 90) -eq 'guest_heartbeat_stalled') 'A stale heartbeat did not stop the job.'
+ Assert-That ((Get-OotGuestInterruption $now $now 0 $now 90) -eq 'job_deadline_exceeded') 'A fresh heartbeat hid the overall deadline.'
+ 'PASS: checkpoint identity and reuse, focused scope, and deadline, heartbeat and transport interruption detection.'
 }finally{
  $resolved=(Resolve-Path -LiteralPath $scratch).Path
  if([IO.Path]::GetDirectoryName($resolved) -ne $temp -or [IO.Path]::GetFileName($resolved) -notmatch '^oot-runtime-checkpoint-test-[a-f0-9]{32}$'){throw 'Unsafe fixture cleanup path.'}
