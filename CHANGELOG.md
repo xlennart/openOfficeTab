@@ -2,10 +2,17 @@
 
 ## 0.4.0
 
-- 新增可折叠的视觉标签组，支持拖动成组、组内重命名、固定和恢复。 / Added collapsible visual tab groups with drag-to-group, inline renaming, pinning and reopening.
-- 组内已保存的文档可集中复制到一个文件夹，也可选择移动。 / Collect saved group documents in one folder by copying or moving them.
-- 重整管理中心的设置布局，并将四个停靠方向归入「标签位置」。 / Reorganized the management center and grouped the four docking directions under **Tab position**.
-- [版本说明 / Release notes](docs/release-notes-v0.4.0.md)
+### 可折叠标签组 / Collapsible tab groups
+
+- **拖动成组。** 把标签拖到另一张标签中央，停留到出现提示后松手。拖到边缘仍可调整位置。 / **Drag to group.** Pause over the middle of another tab and release when prompted. Drop at the edge to reorder.
+- **一键折叠，组内整理。** 点击组名折叠或展开，可在标签栏内重命名、改色、移动整个组，或在组中新建文档。四个停靠方向均支持。 / **Collapse and organize.** Click the group name to collapse or expand it. Rename in place, choose a color, move the group, or create a document inside it. All four tab bar positions are supported.
+- **混合分组与重开。** 在混合 Office 标签栏中，同一个视觉组可包含 Word、Excel 和 PowerPoint 文档。保存过的文档重新打开时会恢复分组，也可固定到功能区，或选择启动 Office 时打开。 / **Mix and reopen.** One visual group can contain Word, Excel and PowerPoint documents in a mixed Office tab bar. Saved files return to their groups when reopened. Pin groups to the ribbon or open them when Office starts.
+- **集中组内文件。** 同一 Office 应用的组可将已保存的文档集中到一个文件夹。默认复制并保留原件，也可确认后移动。 / **Collect group files.** Copy saved documents from a group in one Office app to one folder, keeping the originals by default. Moving requires confirmation.
+
+### 其他改进 / Other improvements
+
+- 重整管理中心的设置布局，在概览集中导入和导出，并将四个停靠方向归入「标签位置」。 / Reorganized the management center, moved settings import and export to Overview, and grouped the four docking directions under **Tab position**.
+- [版本说明 / Release notes](docs/release-notes-v0.4.0.md) · [验证记录 / Validation](docs/validation-v0.4.0.md)
 
 ## 0.3.3
 
