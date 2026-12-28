@@ -410,5 +410,11 @@
   "文档窗口已变化，请重新读取。": "The document window changed. Reload the open documents.",
   "无法应用文档标签设置。": "Could not apply document tab settings.",
   "文档": "Document",
-  "侧栏宽度": "Sidebar width"
+  "侧栏宽度": "Sidebar width",
+  "布局与行为": "Layout & behavior",
+  "快捷键": "Shortcuts",
+  "设置分类": "Settings categories",
+  "横向标签栏": "Horizontal tab bar",
+  "侧边标签栏": "Sidebar",
+  "分组与关闭": "Grouping & closing"
 }

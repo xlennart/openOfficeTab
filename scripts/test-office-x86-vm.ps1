@@ -6,11 +6,14 @@
  [string]$CredentialPath=(Join-Path $env:USERPROFILE 'AppData\Local\openOfficetab.Development\office-x86.credential.xml'),
  [string]$DeliveryDirectory,[switch]$KeepVMRunning,[int]$TimeoutMinutes=20,[ValidateSet('full','mixed-office','group-sort','word-appearance')][string]$Suite='full',
  [ValidateSet('Word','Excel','PowerPoint')][string[]]$SortHosts=@('Word','Excel','PowerPoint'),[switch]$ProbeWordWorkspace,
- [ValidateSet('default','black')][string]$WordOfficeTheme='default'
+ [ValidateSet('default','black')][string]$WordOfficeTheme='default',
+ [string]$ResumeFromJobId,[ValidateRange(0,120)][int]$OfficeFocusWaitSeconds
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if($JobId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$'){throw 'Invalid jobId.'}
+if($ResumeFromJobId -and ($Action -ne 'Run' -or $ResumeFromJobId -eq $JobId -or $ResumeFromJobId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$')){throw 'Resume requires a different, valid jobId and the Run action.'}
+. (Join-Path $root 'tests/vm/runtime-checkpoint.ps1')
 $version=(Get-Content (Join-Path $root 'desktop/package.json') -Raw|ConvertFrom-Json).version
 $directory=[IO.Path]::GetFullPath((Join-Path $root ('artifacts/runtime-vm/'+$JobId)));New-Item -ItemType Directory -Force $directory|Out-Null
 function Host-Phase([string]$name){
@@ -32,7 +35,8 @@ function Vm([string]$operation,[string[]]$parameters){
 function Download([string]$guest,[string]$local){
  $local=[IO.Path]::GetFullPath($local)
  if(-not $local.StartsWith($directory+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Download target must stay in this job directory.'}
- $temporary=$local+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
+ # VMware Tools can reject a long staging path even when the evidence path fits.
+ $temporary=Join-Path $directory ('.fetch-'+[guid]::NewGuid().ToString('N')+'.tmp')
  try{[void](Vm 'copyFileFromGuestToHost' @($guest,$temporary));Move-Item -LiteralPath $temporary -Destination $local -Force}finally{if(Test-Path $temporary){Remove-Item -LiteralPath $temporary -Force}}
 }
 function Fetch([string]$relative,[string]$local){Download ($guestDirectory+'\'+$relative) $local}
@@ -63,14 +67,28 @@ function Start-Worker([string]$mode){
  $script:OperationId=[guid]::NewGuid().ToString('N')
  [void](Vm 'runProgramInGuest' @('-noWait','-interactive',"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",'-NoProfile','-ExecutionPolicy','Bypass','-File','C:\OOT-QA\office-runtime-executor.ps1','-Action',$mode,'-JobDirectory',$guestDirectory,'-OperationId',$script:OperationId))
 }
+function Save-ResumeCheckpoint($data){
+ if(!$data.environmentKey -or !@($data.stages|Where-Object {$_.resumeKey -and $_.status -in @('passed','reused')}).Count){return}
+ $requestPath=Join-Path $directory 'request.json';$target=Join-Path $directory 'resume-checkpoint.json';$temporary=$target+'.tmp'
+ $checkpoint=@{schema=1;vmx=[IO.Path]::GetFullPath($VMX);requestSha256=(Get-FileHash -LiteralPath $requestPath).Hash;capturedUtc=[DateTime]::UtcNow.ToString('o');report=$data}
+ [IO.File]::WriteAllText($temporary,($checkpoint|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($true))
+ if(Test-Path -LiteralPath $target){[IO.File]::Replace($temporary,$target,[Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($temporary,$target)}
+}
 function Wait-Report([string]$filename,[int]$seconds){
- $until=[DateTime]::UtcNow.AddSeconds($seconds);$misses=0
+ $until=[DateTime]::UtcNow.AddSeconds($seconds);$misses=0;$stageCount=-1;$activeStage=$null
  do{
   try{
    if((Vm 'fileExistsInGuest' @($guestDirectory+'\'+$filename)) -ne 'The file exists.'){Start-Sleep -Seconds 2;continue}
-   Fetch $filename (Join-Path $directory $filename);$data=Get-Content (Join-Path $directory $filename) -Raw|ConvertFrom-Json;$misses=0
+   Fetch $filename (Join-Path $directory $filename);$data=Get-Content (Join-Path $directory $filename) -Raw|ConvertFrom-Json
    if($data.jobId -ne $JobId){throw 'Guest report belongs to another job.'}
+   $misses=0
    if($data.operationId -ne $script:OperationId){Start-Sleep -Milliseconds 100;continue}
+   if($filename -eq 'result.json'){
+    if($activeStage -ne $data.activeStage){$activeStage=$data.activeStage;if($activeStage){Write-Host "[$JobId] $activeStage"}}
+    if(@($data.stages).Count -ne $stageCount -or $data.status -ne 'running'){
+     Save-ResumeCheckpoint $data;$stageCount=@($data.stages).Count
+    }
+   }
    if($data.status -ne 'running'){return $data}
   }catch{$misses++;if($misses -ge 2){throw "Guest report unavailable twice: $filename. Inspect desktop/update state; do not send blind input."}}
   Start-Sleep -Seconds 5
@@ -78,7 +96,6 @@ function Wait-Report([string]$filename,[int]$seconds){
  throw "Guest job timed out: $JobId. Collect evidence and inspect owned processes before cleanup."
 }
 function Collect {
- Fetch 'result.json' (Join-Path $directory 'result.json')
  $until=[DateTime]::UtcNow.AddSeconds(30)
  while((Vm 'fileExistsInGuest' @($guestDirectory+'\evidence-index.json')) -ne 'The file exists.'){
   if([DateTime]::UtcNow -ge $until){throw 'Final evidence index is not ready.'};Start-Sleep -Seconds 2
@@ -89,10 +106,19 @@ function Collect {
  foreach($file in $index.files){
   if($file.path -match '(^[\\/]|\.\.|:)' -or $file.length -le 0){throw 'Unsafe evidence path.'}
   $local=Join-Path $directory ('guest/'+$file.path);New-Item -ItemType Directory -Force ([IO.Path]::GetDirectoryName($local))|Out-Null
+  if((Test-Path -LiteralPath $local -PathType Leaf) -and (Get-Item -LiteralPath $local).Length -eq $file.length -and
+     (Get-FileHash -LiteralPath $local).Hash -eq $file.sha256){continue}
   Fetch $file.path $local
   if((Get-Item $local).Length -ne $file.length -or (Get-FileHash $local).Hash -ne $file.sha256){throw 'Collected evidence hash mismatch.'}
  }
- return (Get-Content (Join-Path $directory 'result.json') -Raw|ConvertFrom-Json)
+ $resultPath=Join-Path $directory 'guest/result.json'
+ $data=Get-Content -LiteralPath $resultPath -Raw|ConvertFrom-Json
+ if($data.jobId -ne $JobId -or $data.status -notin @('passed','failed','blocked') -or !(($index.files|Where-Object path -eq 'result.json'))){throw 'Indexed runtime result is missing or does not match the job.'}
+ Copy-Item -LiteralPath $resultPath -Destination (Join-Path $directory 'result.json') -Force
+ $inputPath=Join-Path $directory 'request.json'
+ if((Test-Path -LiteralPath $inputPath) -and ($index.files|Where-Object path -eq 'request.json') -and
+    (Get-FileHash -LiteralPath $inputPath).Hash -eq (Get-FileHash -LiteralPath (Join-Path $directory 'guest/request.json')).Hash){Save-ResumeCheckpoint $data}
+ return $data
 }
 function Cleanup {
  $guestRecord='C:\OOT-QA\cleanup-'+$JobId+'.json'
@@ -124,14 +150,16 @@ try{
  $running=& $Vmrun -T ws list 2>&1|Out-String
  if($running -notmatch [regex]::Escape($VMX)){
   if($Action -eq 'Inspect'){throw 'Inspection requires an already-running VM; no VM was started.'}
-  [void](Vm 'start' @('gui'))
+  [void](Vm 'start' @('nogui'))
  }
  Host-Phase 'check-tools'
  $tools=Vm 'checkToolsState' @()
- if($tools -ne 'running'){
+ $guestOperations=$tools -eq 'running'
+ if(!$guestOperations){$guestOperations=try{(Vm 'listProcessesInGuest' @()) -match '^Process list:\s*[1-9]\d*'}catch{$false}}
+ if(!$guestOperations){
   & $Vmrun -T ws captureScreen $VMX (Join-Path $directory 'boot-state.png')|Out-Null
-  @{jobId=$JobId;status='blocked';reason='guest_boot_or_windows_update';tools=$tools}|ConvertTo-Json|Set-Content (Join-Path $directory 'preflight.json')
-  throw 'Guest is booting or applying Windows updates. Let it finish, then run Preflight again; never reset it.'
+  @{jobId=$JobId;status='blocked';reason='guest_operations_unavailable';tools=$tools}|ConvertTo-Json|Set-Content (Join-Path $directory 'preflight.json')
+  throw 'Guest operations are unavailable. Inspect the desktop before deciding whether to wait or recover; no reset was attempted.'
  }
  # Shared executor is fixed; every actual run holds a guest mutex and has a
  # unique directory. These directory creations are idempotent checks.
@@ -142,6 +170,7 @@ try{
  if($Action -eq 'Inspect'){Start-Worker 'Inspect';$inspection=Wait-Report 'inspection.json' 30;$inspection|ConvertTo-Json -Depth 8;return}
  if($Action -eq 'RecoverFixtures'){Start-Worker 'RecoverFixtures';$recovery=Wait-Report 'recovery.json' 120;if($recovery.status -ne 'passed'){throw 'Owned fixture recovery failed; documents preserved.'};$recovery|ConvertTo-Json -Depth 8;return}
  $request=@{schema=1;jobId=$JobId;version=$version;suite=$Suite;createdUtc=[DateTime]::UtcNow.ToString('o')}
+ if($OfficeFocusWaitSeconds){$request.officeFocusWaitSeconds=$OfficeFocusWaitSeconds}
  if($Suite -eq 'group-sort'){$request.sortHosts=@($SortHosts | Select-Object -Unique);$request.probeWordWorkspace=[bool]$ProbeWordWorkspace}
  if($Suite -eq 'word-appearance'){$request.wordOfficeTheme=$WordOfficeTheme}
  if($Action -eq 'Run'){
@@ -153,21 +182,34 @@ try{
   $request.installerSha256=(Get-FileHash $installer).Hash;$request.packageSha256=(Get-FileHash $archive).Hash
   $request.x86Sha256=(Get-FileHash (Join-Path $root 'dist/x86/openOfficetab.dll')).Hash
   $request.x64Sha256=(Get-FileHash (Join-Path $root 'dist/x64/openOfficetab.dll')).Hash
+  if($ResumeFromJobId){
+   $priorDirectory=Join-Path $root ('artifacts/runtime-vm/'+$ResumeFromJobId)
+   $request.resume=Get-OotRuntimeResume $priorDirectory $ResumeFromJobId ([IO.Path]::GetFullPath($VMX)) $request
+  }
   $qa=Join-Path $directory 'qa';New-Item -ItemType Directory -Force "$qa/tests/fixtures","$qa/build"|Out-Null
   foreach($name in 'common.ps1','lifecycle-runtime.ps1','lifecycle-process-runtime.ps1','office-automation-cleanup-runtime.ps1','save-runtime.ps1','save-suite-runtime.ps1','language-runtime.ps1','desktop-install-runtime.ps1','mixed-office-runtime.ps1','powerpoint-live-rename-runtime.ps1','ribbon-icons-runtime.ps1','dense-tabs-runtime.ps1','dense-tabs-process-runtime.ps1','tab-customization-runtime.ps1') {Copy-Item (Join-Path $root "tests/$name") "$qa/tests"}
+  Copy-Item (Join-Path $root 'tests/vm/runtime-checkpoint.ps1') "$qa/tests"
   if($Suite -eq 'group-sort'){Copy-Item (Join-Path $root 'tests/group-sort-runtime.ps1') "$qa/tests"}
   foreach($name in 'word-demo.docx','excel-demo.xlsx','powerpoint-demo.pptx'){Copy-Item (Join-Path $root "tests/fixtures/$name") "$qa/tests/fixtures"}
   Compress-Archive -Path "$qa/*" -DestinationPath (Join-Path $directory 'qa.zip') -Force
   $request.qaSha256=(Get-FileHash (Join-Path $directory 'qa.zip')).Hash
-  Push $installer 'setup.exe';Push $archive 'package.zip';Push (Join-Path $directory 'qa.zip') 'qa.zip'
  }
- $request|ConvertTo-Json -Depth 6|Set-Content (Join-Path $directory 'request.json') -Encoding UTF8;Push (Join-Path $directory 'request.json') 'request.json'
- Start-Worker 'Preflight';$ready=Wait-Report 'preflight.json' 30
- if(-not $ready.unlocked -or $ready.session -eq 0 -or $ready.officeCount -ne 0 -or $ready.centerCount -ne 0){throw 'Guest desktop locked, noninteractive, or busy. Log in manually and preserve unknown windows.'}
+ $request|ConvertTo-Json -Depth 8|Set-Content (Join-Path $directory 'request.json') -Encoding UTF8;Push (Join-Path $directory 'request.json') 'request.json'
+ try{Start-Worker 'Preflight';$ready=Wait-Report 'preflight.json' 30}catch{
+  @{jobId=$JobId;status='blocked';reason='preflight_session_or_transport_unavailable';error=$_.Exception.Message}|ConvertTo-Json|Set-Content (Join-Path $directory 'preflight.json') -Encoding UTF8
+  throw
+ }
+ if(-not $ready.unlocked -or $ready.session -eq 0 -or $ready.officeCount -ne 0 -or $ready.centerCount -ne 0){
+  $ready.status='blocked';$ready|Add-Member -NotePropertyName reason -NotePropertyValue 'interactive_desktop_unavailable_or_busy' -Force
+  $ready|ConvertTo-Json -Depth 6|Set-Content (Join-Path $directory 'preflight.json') -Encoding UTF8
+  throw 'Guest desktop locked, noninteractive, or busy. Resolve the prerequisite and preserve unknown windows; no payloads were uploaded.'
+ }
  if($Action -eq 'Preflight'){$ready|ConvertTo-Json -Depth 8;return}
+ Host-Phase 'transfer-verified-payloads'
+ Push $installer 'setup.exe';Push $archive 'package.zip';Push (Join-Path $directory 'qa.zip') 'qa.zip'
  Start-Worker 'Run';$result=Wait-Report 'result.json' ($TimeoutMinutes*60)
  $result=Collect
- if($result.status -ne 'passed'){throw "VM run $JobId did not pass; evidence was retained at $directory"}
+ if($result.status -ne 'passed'){throw "VM run $JobId is $($result.status). Evidence: $directory. Use a new jobId and -ResumeFromJobId after resolving the reported stage."}
  Cleanup
  if(-not $KeepVMRunning){[void](Vm 'stop' @('soft'))}
  $result|ConvertTo-Json -Depth 12

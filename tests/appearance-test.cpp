@@ -94,7 +94,7 @@ int main(){
     for(unsigned long long id=1;id<=2;id++){auto v=std::make_shared<View>();v->id=id;v->title=L"Example";session->views.push_back(v);}
     session->activeId=1;session->groupActives[1]=1;
     Ptr<Tabs> tabs(new Tabs(),false);tabs->Bind(session.get(),nullptr);
-    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-192;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
+    HDC dc=CreateCompatibleDC(nullptr);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=1440;info.bmiHeader.biHeight=-320;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
     void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);auto old=SelectObject(dc,image);
     RECT bounds{0,0,720,40};auto paint=[&]{tabs->paint(dc,bounds);GdiFlush();};
     auto countAccent=[&](int top,int bottom,COLORREF expected=RGB(15,112,59)){int count=0;for(int y=top;y<bottom;y++)for(int x=24;x<100;x++)if(GetPixel(dc,x,y)==expected)count++;return count;};
@@ -296,6 +296,44 @@ int main(){
         paint();
         assert(tabs->at(POINT{52,120})==30); // Activation scrolls the selected tab into view.
     }
+    wchar_t tempPath[MAX_PATH]{},visualRoot[MAX_PATH]{};
+    assert(GetTempPathW(MAX_PATH,tempPath)&&GetTempFileNameW(tempPath,L"oot",0,visualRoot));
+    assert(DeleteFileW(visualRoot)&&CreateDirectoryW(visualRoot,nullptr));
+    const storage::Store visualStore(visualRoot);
+    auto first=session->views[0],second=session->views[1];
+    first->visualKey=visualgroups::newTemporaryKey();
+    second->visualKey=visualgroups::newTemporaryKey();
+    assert(session->visualGroups.commit(visualStore,[&](auto& workspace){
+        return workspace.create(first->visualKey,L"Demo group")&&
+            workspace.assign(second->visualKey,workspace.group(first->visualKey));
+    }));
+    const auto group=session->visualGroups.group(first->visualKey);
+    session->views.resize(3);
+    session->groupActives[1]=session->activeId=2;
+    session->settings.accentPosition=2;
+    bounds={0,0,160,300};
+    const int headCenter=tablayout::rowHeight+8+tablayout::sidebarRowHeight/2;
+    const int activeCenter=headCenter+2*tablayout::sidebarRowHeight;
+    for(int style:{0,1})for(int theme:{1,2})for(int side:{0,2}){
+        session->settings.barStyle=style;
+        session->settings.themeMode=theme;
+        session->settings.position=side;
+        paint();
+        const auto railColor=visualgroups::groupColor(0,theme==2);
+        int rail=-1;
+        for(int x=0;x<160;x++)if(GetPixel(dc,x,activeCenter+9)==railColor){rail=x;break;}
+        assert(rail>=0&&(side==0?rail<40:rail>120));
+        assert(GetPixel(dc,rail,headCenter)==railColor);
+        assert(tabs->groupAt(POINT{rail,headCenter})==0&&tabs->at(POINT{rail,activeCenter})==0);
+        assert(tabs->groupAt(POINT{80,headCenter})==group&&tabs->at(POINT{80,activeCenter})==2);
+        const int activeShade=theme==1?(style==1?255:237):(style==1?50:58);
+        assert(GetPixel(dc,80,activeCenter+9)==RGB(activeShade,activeShade,activeShade));
+        assert(tabs->hintAt(POINT{80,235}).empty());
+        assert(!tabs->hintAt(POINT{80,headCenter}).empty());
+    }
+    assert(session->visualGroups.commit(visualStore,[&](auto& workspace){return workspace.dissolve(group);}));
+    first->visualKey={};second->visualKey={};
+    assert(DeleteFileW(visualStore.path(L"visual-groups.ini").c_str())&&RemoveDirectoryW(visualRoot));
     session->activeId=1;session->groupActives[1]=1;
     session->settings.themeMode=1;session->settings.dark=false;session->settings.position=1;session->settings.barStyle=1;bounds={0,0,1440,40};
     assert(session->setViewWidth(1,320)&&session->setViewWidth(2,80));

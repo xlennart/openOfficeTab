@@ -410,5 +410,11 @@
   "文档窗口已变化，请重新读取。": "La fenêtre du document a changé. Rechargez les documents ouverts.",
   "无法应用文档标签设置。": "Impossible d’appliquer les paramètres d’onglet du document.",
   "文档": "Document",
-  "侧栏宽度": "Largeur de la barre latérale"
+  "侧栏宽度": "Largeur de la barre latérale",
+  "布局与行为": "Disposition et comportement",
+  "快捷键": "Raccourcis",
+  "设置分类": "Catégories de réglages",
+  "横向标签栏": "Barre d’onglets horizontale",
+  "侧边标签栏": "Barre latérale",
+  "分组与关闭": "Groupement et fermeture"
 }

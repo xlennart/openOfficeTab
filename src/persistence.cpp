@@ -34,6 +34,7 @@ void Session::pollPersistence(){
     pollTheme();
     auto view=find(activeId);if(executing||(view&&IsWindow(view->hwnd)&&!IsWindowEnabled(view->hwnd)))return;
     storage::Store store(storageRoot);flushPersistence();
+    pollVisualGroups();
     auto now=GetTickCount64();
     // Read a small atomic snapshot, rather than relying only on filesystem
     // timestamp resolution. Two quick writes can have the same timestamp.
@@ -68,18 +69,20 @@ void Session::rememberClosed(const std::wstring& file){
     }
 }
 bool Session::clearRecentlyClosed(){if(stopped)return false;if(!storage::Store(storageRoot).clearRecent(name(host)))return false;pendingRecent.clear();return true;}
-bool Session::reopenPath(const std::wstring& file){
+bool Session::reopenPath(const std::wstring& file,bool notifyMissing){
     auto keep=shared_from_this();if(stopped||executing||refreshing||!storage::localFile(file))return false;
     auto key=storage::normalize(file);for(auto& view:views)if(storage::normalize(view->path)==key){activate(view->id);return true;}
     DWORD attributes=GetFileAttributesW(file.c_str());if(attributes==INVALID_FILE_ATTRIBUTES||(attributes&FILE_ATTRIBUTE_DIRECTORY)){
-        auto active=find(activeId);MessageBoxW(active?active->hwnd:nullptr,tr(L"文件已移动、删除或当前无法访问。最近关闭记录仍然保留，可从菜单清空。"),tr(L"重新打开文档"),MB_OK|MB_ICONINFORMATION);return false;}
+        if(notifyMissing){auto active=find(activeId);MessageBoxW(active?active->hwnd:nullptr,tr(L"文件已移动、删除或当前无法访问。最近关闭记录仍然保留，可从菜单清空。"),tr(L"重新打开文档"),MB_OK|MB_ICONINFORMATION);}return false;}
     try{
         executing=true;creating=true;pendingNewDocument=true;pendingNewSince=GetTickCount64();newDocumentGroup=currentGroup()?currentGroup():1;
         auto docs=call(app.get(),host==Host::Word?L"Documents":host==Host::Excel?L"Workbooks":L"Presentations").disp();
         call(docs.get(),L"Open",DISPATCH_METHOD,{Var(file)});creating=false;executing=false;
     }catch(const ComError& e){creating=false;executing=false;pendingNewDocument=false;report(e);return false;}
     catch(...){creating=false;executing=false;pendingNewDocument=false;throw;}
-    return refresh();
+    const bool refreshed=refresh();
+    if(!refreshed)defer();
+    return refreshed||!notifyMissing;
 }
 bool Session::reopenClosed(unsigned index){auto files=recentlyClosed();return index<files.size()&&reopenPath(files[index]);}
 void Session::recentMenu(HWND owner,POINT point){

@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog-theme.h"
+#include "tab-color.h"
 #include <dwmapi.h>
 #include <gdiplus.h>
 
@@ -273,6 +274,7 @@ struct Item {
     std::wstring detail;
     bool groupStart = false;
     bool submenu = false;
+    COLORREF swatch = CLR_INVALID;
 };
 
 constexpr int groupSpacing = 7;
@@ -302,7 +304,14 @@ inline void drawItem(const DRAWITEMSTRUCT& draw, const Item& item, const dialogu
     COLORREF danger = theme.dark ? RGB(244,151,156) : RGB(173,60,68);
     COLORREF icon = disabled ? theme.muted : item.dangerIcon ? danger : highlighted ? theme.accent : theme.muted;
     Glyph glyph = (draw.itemState & ODS_CHECKED) ? Glyph::check : item.glyph;
-    drawGlyph(dc, glyph, row.left + theme.px(11), row.top + (row.bottom - row.top - theme.px(16)) / 2, theme, icon);
+    if(item.swatch!=CLR_INVALID){
+        const int left=row.left+theme.px(12),top=(row.top+row.bottom-theme.px(14))/2;
+        RECT bounds{left,top,left+theme.px(14),top+theme.px(14)};
+        const bool checked=(draw.itemState&ODS_CHECKED)!=0;
+        drawSurface(dc,bounds,theme.px(7),item.swatch,checked?theme.foreground:item.swatch);
+        if(checked)drawGlyph(dc,Glyph::check,left-theme.px(1),top-theme.px(1),theme,
+            tabcolor::foreground(item.swatch));
+    }else drawGlyph(dc, glyph, row.left + theme.px(11), row.top + (row.bottom - row.top - theme.px(16)) / 2, theme, icon);
 
     SelectObject(dc, theme.body);
     SetBkMode(dc, TRANSPARENT);
@@ -528,7 +537,7 @@ class Menu {
     }
 
     bool insert(HMENU popup, UINT id, const wchar_t* label, Glyph glyph, bool enabled, bool checked,
-        bool dangerIcon, bool dangerText, HMENU branch = nullptr, const wchar_t* detail = L"") {
+        bool dangerIcon, bool dangerText, HMENU branch = nullptr, const wchar_t* detail = L"", COLORREF swatch = CLR_INVALID) {
         if (!popup) return false;
         MENUITEMINFOW info{sizeof(info)};
         info.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STRING | MIIM_STATE;
@@ -551,7 +560,7 @@ class Menu {
         }
         if (themed) {
             items.push_back(std::make_unique<Item>(Item{label, glyph, dangerIcon, dangerText, detail,
-                groupBreaks.erase(popup) != 0, branch != nullptr}));
+                groupBreaks.erase(popup) != 0, branch != nullptr, swatch}));
             info.fMask |= MIIM_DATA;
             info.dwItemData = (ULONG_PTR)items.back().get();
         }
@@ -577,6 +586,9 @@ public:
     }
 
     HMENU handle() const { return root; }
+    void addSwatch(HMENU popup,UINT id,const wchar_t* label,COLORREF swatch,bool checked){
+        insert(popup,id,label,Glyph::none,true,checked,false,false,nullptr,L"",swatch);
+    }
     void add(HMENU popup, UINT id, const wchar_t* label, Glyph glyph = Glyph::none, bool enabled = true,
         bool checked = false, bool dangerIcon = false, bool dangerText = false) {
         insert(popup, id, label, glyph, enabled, checked, dangerIcon, dangerText);
@@ -661,6 +673,7 @@ constexpr UINT dockLeftCommand = 63;
 constexpr UINT dockRightCommand = 64;
 constexpr UINT sidebarEdgeRevealCommand = 65;
 constexpr UINT tabSettingsMenu = 104;
+constexpr UINT tabPositionMenu = 105;
 constexpr UINT languageCommand = 200;
 
 constexpr int dockPositionForCommand(UINT command) {
@@ -715,10 +728,11 @@ inline void populateOptions(Menu& menu, const Settings& settings, int language) 
     add(settingsMenu, 5, L"双击标签关闭", Glyph::none, settings.doubleClose);
     menu.separator();
 
-    add(settingsMenu, dockTopCommand, L"标签置于顶部", Glyph::none, settings.position == 1);
-    add(settingsMenu, dockBottomCommand, L"标签置于底部", Glyph::none, settings.position == 3);
-    add(settingsMenu, dockLeftCommand, L"标签置于左侧", Glyph::none, settings.position == 0);
-    add(settingsMenu, dockRightCommand, L"标签置于右侧", Glyph::none, settings.position == 2);
+    HMENU positions = menu.submenu(settingsMenu, tabPositionMenu, tr(L"标签位置"), Glyph::none);
+    add(positions, dockTopCommand, L"标签置于顶部", Glyph::none, settings.position == 1);
+    add(positions, dockBottomCommand, L"标签置于底部", Glyph::none, settings.position == 3);
+    add(positions, dockLeftCommand, L"标签置于左侧", Glyph::none, settings.position == 0);
+    add(positions, dockRightCommand, L"标签置于右侧", Glyph::none, settings.position == 2);
     add(settingsMenu, sidebarEdgeRevealCommand, L"在窗口边缘唤出已收起的侧栏", Glyph::none, settings.sidebarEdgeReveal);
     add(settingsMenu, 8, L"恢复窗口排列与任务栏", Glyph::stack);
     add(settingsMenu, 12, settings.position==0||settings.position==2?L"侧栏宽度…":L"默认标签宽度…", Glyph::sliders);

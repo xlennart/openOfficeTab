@@ -9,7 +9,7 @@ namespace ribbonimages {
 inline HRESULT create(const std::wstring& id, IPictureDisp** result) {
     if (!result) return E_POINTER;
     *result = nullptr;
-    if (id != L"ootGroup" && id != L"ootMixed" && id != L"ootRestore" && id != L"ootRecover") return E_INVALIDARG;
+    if (id != L"ootGroup" && id != L"ootMixed" && id != L"ootRestore" && id != L"ootRecover" && id != L"ootPinnedGroups") return E_INVALIDARG;
     Gdiplus::GdiplusStartupInput startup;
     ULONG_PTR token = 0;
     if (Gdiplus::GdiplusStartup(&token, &startup, nullptr) != Gdiplus::Ok) return E_FAIL;
@@ -38,6 +38,13 @@ inline HRESULT create(const std::wstring& id, IPictureDisp** result) {
             window(3, 4, 12, 13); window(17, 15, 12, 13);
             g.DrawLine(&pen, 20, 4, 28, 4); g.DrawLine(&pen, 28, 4, 28, 11);
             g.DrawLine(&pen, 28, 4, 20, 12);
+        } else if (id == L"ootPinnedGroups") {
+            window(3, 6, 26, 20);
+            g.DrawLine(&pen, 14, 15, 21, 15);
+            g.DrawLine(&pen, 15, 19, 20, 19);
+            g.DrawLine(&pen, 17.5f, 19.f, 17.5f, 24.f);
+            g.DrawLine(&pen, 15, 15, 15, 19);
+            g.DrawLine(&pen, 20, 15, 20, 19);
         } else {
             window(10, 10, 15, 16);
             g.DrawArc(&pen, 3, 3, 24, 24, 180, 110);

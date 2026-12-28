@@ -85,7 +85,7 @@ LRESULT CALLBACK sessionProc(HWND w,UINT m,WPARAM a,LPARAM b){
     if(s&&(m==NEW_DOCUMENT||(m==WM_TIMER&&a==5))){try{auto keep=s->shared_from_this();s->processCreate();}catch(...){log(L"session.create.exception",E_FAIL);}return 0;}
     if(s&&m==WM_TIMER&&a==3){auto keep=s->shared_from_this();s->nativeClose();return 0;}
     if(s&&m==WM_TIMER&&a==4){try{auto keep=s->shared_from_this();s->processWindowLayout();}catch(...){log(L"session.layout.exception",E_FAIL);}return 0;}
-    if(s&&(m==WM_TIMER||m==REFRESH)){if(m==REFRESH)s->refreshPending=false;if(m==WM_TIMER&&a==2)KillTimer(w,2);try{auto keep=s->shared_from_this();if(s->windowFrameBusy()||s->coordinatingWindows){SetTimer(w,2,80,nullptr);return 0;}if(s->refresh()){s->finishClose();}else if((s->executing||s->refreshing)&&m==WM_TIMER&&a==2)SetTimer(w,2,20,nullptr);}catch(...){log(L"session.refresh.exception",E_FAIL);}return 0;}
+    if(s&&(m==WM_TIMER||m==REFRESH)){if(m==REFRESH)s->refreshPending=false;if(m==WM_TIMER&&a==2)KillTimer(w,2);try{auto keep=s->shared_from_this();if(s->windowFrameBusy()||s->coordinatingWindows){SetTimer(w,2,80,nullptr);return 0;}if(s->refresh()){s->finishClose();s->processVisualSession();}else if((s->executing||s->refreshing)&&m==WM_TIMER&&a==2)SetTimer(w,2,20,nullptr);}catch(...){log(L"session.refresh.exception",E_FAIL);}return 0;}
     return DefWindowProcW(w,m,a,b);
 }
 struct Flag {bool& value;explicit Flag(bool& x):value(x){value=true;}~Flag(){value=false;}};
@@ -99,6 +99,7 @@ Session::Session(IDispatch* application,const std::wstring& root):app(applicatio
     else if(name.find(L"Word")!=std::wstring::npos)host=Host::Word;
     else throw ComError(E_NOTIMPL,L"Unsupported Office host");
     settings.root=storageRoot;settings.load();pollTheme(true);settingsStamp=storage::Store(storageRoot).stamp(L"settings.ini");
+    visualGroups.refresh(storage::Store(storageRoot));
 }
 Session::~Session(){stop();}
 void Session::start(){
@@ -120,6 +121,7 @@ void Session::stop(){
     if(stopped)return;stopped=true;closeTabSearch();if(mixed)mixed->stop(*this);detachWindowObservers();
     try{flushPersistence(200);}catch(...){log(L"state.shutdown.flushFailed",E_FAIL);}
     queuedNewDocument=false;
+    pendingVisualDocument.reset();
     if(timer){KillTimer(timer,1);KillTimer(timer,2);KillTimer(timer,5);KillTimer(timer,6);DestroyWindow(timer);timer=nullptr;}
     if(sink)sink->detach();if(connection&&cookie)connection->Unadvise(cookie);cookie=0;connection.reset();sink.reset();
     restore();
@@ -134,7 +136,7 @@ void Session::event(DISPID id,DISPPARAMS* params){
         UINT index=(host==Host::Word||host==Host::Excel)?1:0;Var document;VariantCopyInd(&document.v,&params->rgvarg[index]);auto object=document.disp();
         auto path=prop(object.get(),L"Path").str().empty()?L"":prop(object.get(),L"FullName").str();
         if(!path.empty())for(auto& view:views)if(object&&object.as<IUnknown>().get()==view->document.as<IUnknown>().get()){
-            auto old=view->path;view->path=path;initializePreference(*view,false,old);}
+            auto old=view->path;view->path=path;initializePreference(*view,false,old);initializeVisualKey(*view,old);}
     }
     if(host==Host::PowerPoint&&id==2031&&params&&params->cArgs){
         Var value;VariantCopyInd(&value.v,&params->rgvarg[0]);auto closing=value.disp();
@@ -155,10 +157,11 @@ unsigned Session::groupForWindow(HWND root)const{
     if(root)root=GetAncestor(root,GA_ROOT);for(auto& v:views)if(v->hwnd==root)return v->groupId;return currentGroup();
 }
 unsigned Session::currentGroup()const{auto v=find(activeId);return v?v->groupId:1;}
-std::vector<std::shared_ptr<View>> Session::tabViews(HWND root)const{
+std::vector<std::shared_ptr<View>> Session::rawTabViews(HWND root)const{
     std::vector<std::shared_ptr<View>> mixedViews;if(mixed&&root&&mixed->members(*this,root,mixedViews))return mixedViews;
     unsigned group=root?groupForWindow(root):0;
-    std::vector<std::shared_ptr<View>> result;for(auto& v:views)if(!v->independent&&(!root||v->groupId==group))result.push_back(v);return result;
+    std::vector<std::shared_ptr<View>> result;for(auto& v:views)if(!v->independent&&(!root||v->groupId==group))result.push_back(v);
+    return result;
 }
 unsigned long long Session::activeTabId(HWND root)const{
     unsigned group=root?groupForWindow(root):currentGroup();
@@ -268,6 +271,7 @@ bool Session::refresh(){
             v->saved=call(doc.get(),L"Saved").boolean(true);v->readOnly=prop(doc.get(),L"ReadOnly").boolean();
             v->path=prop(doc.get(),L"Path").str().empty()?L"":prop(doc.get(),L"FullName").str();
             initializePreference(*v,isNew,oldPath);
+            initializeVisualKey(*v,oldPath);
             if(isNew)logEvent(L"view.discovered",{{"viewId",(long long)v->id},{"hwnd",(long long)(UINT_PTR)v->hwnd},{"group",v->groupId},{"saved",v->saved},{"readOnly",v->readOnly},{"hasPath",!v->path.empty()},{"dpi",dpi(v->hwnd)}});
             if(std::none_of(discovered.begin(),discovered.end(),[&](auto& x){return (h&&x->hwnd==h)||x->identity.get()==ident.get();}))discovered.push_back(v);
         };
@@ -529,7 +533,10 @@ void Session::processTabShortcut(HWND root,int shortcut){
     activate(tabs[(index+(shortcut==settings.shortcutNext?1:tabs.size()-1))%tabs.size()]->id,root);
 }
 void Session::activate(unsigned long long id,HWND owner){
-    if(id&mixedoffice::remoteBit){if(mixed)mixed->request(*this,id,mixedoffice::Activate,owner);return;}
+    if(id&mixedoffice::remoteBit){
+        if(mixed&&mixed->request(*this,id,mixedoffice::Activate,owner))if(auto target=find(id))expandVisualTab(*target);
+        return;
+    }
     diagnostic::Scope cause(diagnostic::Tab);
     logEvent(L"tab.activate.request",{{"viewId",(long long)id},{"activeId",(long long)activeId},{"frameBusy",windowFrameBusy()}});
     auto keep=shared_from_this();if(stopped||executing)return;auto target=find(id);if(!target)return;
@@ -566,6 +573,7 @@ void Session::activate(unsigned long long id,HWND owner){
         if(queuedLayoutRoot){cancelLayoutDiagnostic(2);queuedLayoutRoot=nullptr;queuedLayoutCommand=false;queuedLayoutMinimize=false;if(timer)KillTimer(timer,4);}
     }catch(const ComError& e){report(e);}
     refresh();auto current=find(id);
+    if(current&&activeId==id)expandVisualTab(*current);
     if(current){HWND previous=operatingRoot;operatingRoot=current->hwnd;try{rootLayoutChanged(current->hwnd);}catch(...){operatingRoot=previous;throw;}operatingRoot=previous;}
 }
 bool Session::close(unsigned long long id,bool fromFrame){
@@ -833,14 +841,24 @@ bool moveSavedFile(const std::wstring& oldPath, const std::wstring& newPath,
 
 documentrename::Result Session::renameFile(unsigned long long id, const std::wstring& name) {
     using documentrename::Result;
-    auto keep = shared_from_this();
     auto view = find(id);
-    if (stopped || executing || refreshing || pendingCloseId || windowFrameBusy() || !view ||
-        view->readOnly || !storage::localFile(view->path) || excelEditing()) return Result::failed;
+    if (!view) return Result::failed;
     const auto oldPath = view->path;
     const auto extension = documentrename::extension(oldPath);
     if (!documentrename::validStem(name, extension)) return Result::failed;
-    const auto newPath = documentrename::target(oldPath, name);
+    return relocateDocument(id, oldPath, documentrename::target(oldPath, name));
+}
+
+documentrename::Result Session::relocateDocument(unsigned long long id, const std::wstring& oldPath,
+        const std::wstring& newPath, visualgroups::Id visualGroup) {
+    using documentrename::Result;
+    auto keep = shared_from_this();
+    auto view = find(id);
+    if (stopped || executing || refreshing || pendingCloseId || windowFrameBusy() || !view ||
+        view->remote || !view->document || view->path != oldPath || view->readOnly ||
+        !storage::localFile(oldPath) || !storage::localFile(newPath) || excelEditing()) return Result::failed;
+    if (visualGroup && (view->mixedGroup || view->locked || visualGroups.group(view->visualKey) != visualGroup))
+        return Result::failed;
     if (newPath == oldPath) return Result::renamed;
     if (storage::normalize(newPath) == storage::normalize(oldPath)) return Result::failed;
     if (GetFileAttributesW(newPath.c_str()) != INVALID_FILE_ATTRIBUTES ||
@@ -857,7 +875,7 @@ documentrename::Result Session::renameFile(unsigned long long id, const std::wst
             call(document.get(), L"ReadOnly").boolean()) return Result::failed;
         auto windows = call(document.get(), L"Windows").disp();
         if (call(windows.get(), L"Count").number() != 1) return Result::failed;
-        const bool pptx = host == Host::PowerPoint && documentrename::isPptx(oldPath);
+        const bool pptx = !visualGroup && host == Host::PowerPoint && documentrename::isPptx(oldPath);
         const auto format = pptx ? presentationFormat(oldPath) : PresentationFormat::unknown;
         if (pptx && format == PresentationFormat::unknown) return Result::failed;
 
@@ -872,7 +890,10 @@ documentrename::Result Session::renameFile(unsigned long long id, const std::wst
                 host == Host::Excel ? L"Workbooks" : L"Presentations").disp();
             // Save the live document in its current format and directory. Office
             // never receives the requested destination as a path to write.
-            if (!call(document.get(), L"Saved").boolean()) call(document.get(), L"Save", DISPATCH_METHOD);
+            if (!call(document.get(), L"Saved").boolean()) {
+                if (visualGroup) return Result::failed;
+                call(document.get(), L"Save", DISPATCH_METHOD);
+            }
             if (call(document.get(), L"FullName").str() != oldPath ||
                 !call(document.get(), L"Saved").boolean() ||
                 call(windows.get(), L"Count").number() != 1) return Result::failed;
@@ -898,10 +919,23 @@ documentrename::Result Session::renameFile(unsigned long long id, const std::wst
                     return Result::failed; // A BeforeClose handler can cancel without a COM error.
             }
 
-            const bool moved = moveSavedFile(oldPath, newPath, stamp);
+            bool moved = moveSavedFile(oldPath, newPath, stamp);
+            bool groupUpdated = true;
+            if (moved && visualGroup) {
+                const auto appHost = static_cast<unsigned>(host);
+                const auto key = visualgroups::documentKey(appHost, newPath);
+                groupUpdated = visualGroups.commit(storage::Store(storageRoot), [&](auto& workspace) {
+                    if (workspace.group(view->visualKey) != visualGroup ||
+                        !workspace.propagate(view->visualKey, key, true)) return false;
+                    const auto group = workspace.find(visualGroup);
+                    return group && (group->pin == visualgroups::Pin::none ||
+                        workspace.rememberPinnedFile(key, appHost, newPath));
+                });
+                if (!groupUpdated && moveSavedFile(newPath, oldPath, stamp)) moved = false;
+            }
             const auto& path = moved ? newPath : oldPath;
             if (moved) {
-                result = Result::reopenFailed;
+                result = groupUpdated ? Result::reopenFailed : Result::groupUpdateFailed;
                 view->path = newPath;
                 persistView(*view);
             }
@@ -914,7 +948,7 @@ documentrename::Result Session::renameFile(unsigned long long id, const std::wst
                 auto reopened = call(documents.get(), L"Open", DISPATCH_METHOD, {Var(path)}).disp();
                 if (reopened && storage::normalize(call(reopened.get(), L"FullName").str()) == storage::normalize(path)) {
                     reopenedPath = path;
-                    if (moved) result = Result::renamed;
+                    if (moved && groupUpdated) result = Result::renamed;
                 }
             }
         }
@@ -945,10 +979,14 @@ documentrename::Result Session::renameFile(unsigned long long id, const std::wst
     logEvent(L"document.rename.result", {{"viewId", (long long)id}, {"result", (int)result}});
     return result;
 }
-void Session::create(bool independent,HWND owner){
+void Session::create(bool independent,HWND owner,visualgroups::Id visualGroup){
     logEvent(L"document.new.request",{{"independent",independent},{"activeId",(long long)activeId}});
-    if(stopped||executing||queuedNewDocument||!timer)return;
+    if(stopped||executing||queuedNewDocument||(visualGroup&&pendingVisualDocument)||!timer)return;
     queuedNewGroup=independent?0:(owner?groupForWindow(owner):currentGroup());
+    queuedVisualGroup=visualGroup;
+    queuedVisualRoot=0;
+    if(visualGroup)for(const auto& view:views)
+        if(view->hwnd==GetAncestor(owner,GA_ROOT)){queuedVisualRoot=view->id;break;}
     queuedNewDocument=true;
     // Do not run native Office commands on the tab child's mouse-message
     // stack. Office must regain its normal document command/UI context first.
@@ -961,13 +999,25 @@ void Session::processCreate(){
         if(timer)SetTimer(timer,5,30,nullptr);return;
     }
     auto keep=shared_from_this();unsigned group=queuedNewGroup;queuedNewDocument=false;
+    const auto visualGroup=queuedVisualGroup;
+    const auto anchor=find(queuedVisualRoot);
+    if(visualGroup&&(!anchor||!visualProjection(rawTabViews(anchor->hwnd)).find(visualGroup)||excelEditing()))return;
     try{
         Flag busy(executing),newCommand(creating);
         pendingNewDocument=true;pendingNewSince=GetTickCount64();newDocumentGroup=group;
-        auto bars=call(app.get(),L"CommandBars").disp();
-        call(bars.get(),L"ExecuteMso",DISPATCH_METHOD,{Var(std::wstring(L"FileNewDefault"))});
+        if(visualGroup){
+            auto docs=call(app.get(),host==Host::Word?L"Documents":host==Host::Excel?L"Workbooks":L"Presentations").disp();
+            pendingVisualDocument=call(docs.get(),L"Add",DISPATCH_METHOD).disp().as<IUnknown>();
+            pendingVisualGroup=visualGroup;
+            pendingVisualRoot=anchor->id;
+            pendingVisualMixed=anchor->mixedGroup;
+            pendingVisualSince=GetTickCount64();
+        }else{
+            auto bars=call(app.get(),L"CommandBars").disp();
+            call(bars.get(),L"ExecuteMso",DISPATCH_METHOD,{Var(std::wstring(L"FileNewDefault"))});
+        }
     }catch(const ComError& e){pendingNewDocument=false;report(e);}
-    refresh();
+    if(refresh())processVisualSession();
 }
 void Session::open(){log(L"document.open.request");auto keep=shared_from_this();if(stopped||executing)return;try{Flag busy(executing);auto b=call(app.get(),L"CommandBars").disp();call(b.get(),L"ExecuteMso",DISPATCH_METHOD,{Var(std::wstring(L"FileOpen"))});}catch(const ComError& e){report(e);}refresh();}
 void Session::batchClose(std::vector<unsigned long long> ids,bool fromFrame){
@@ -979,12 +1029,39 @@ void Session::batchClose(std::vector<unsigned long long> ids,bool fromFrame){
     }frameBatch=false;
 }
 void Session::saveAll(HWND owner){auto keep=shared_from_this();auto active=find(activeId);if(!owner&&active)owner=active->hwnd;if(mixed&&mixed->contains(owner)){lastError=E_NOTIMPL;MessageBoxW(owner,tr(L"混合标签组暂不支持批量保存或关闭。请逐个处理文档。"),L"openOfficeTab",MB_OK|MB_ICONINFORMATION);return;}std::vector<unsigned long long> ids;std::vector<IUnknown*> docs;for(auto& v:tabViews(owner)){auto i=v->document.as<IUnknown>();if(std::find(docs.begin(),docs.end(),i.get())==docs.end()){docs.push_back(i.get());if(!v->saved)ids.push_back(v->id);}}for(auto id:ids)if(!save(id))break;}
-void Session::reorder(unsigned long long from,unsigned long long to){auto source=find(from);auto target=find(to);if((source&&source->mixedGroup)||(target&&target->mixedGroup)){if(mixed)mixed->reorder(*this,from,to);return;}logEvent(L"tab.reorder.request",{{"viewId",(long long)from},{"targetId",(long long)to}});auto a=std::find_if(views.begin(),views.end(),[&](auto& v){return v->id==from;});auto b=std::find_if(views.begin(),views.end(),[&](auto& v){return v->id==to;});if(a==views.end()||b==views.end())return;auto v=*a;size_t index=(size_t)(b-views.begin());views.erase(a);views.insert(views.begin()+index,v);redraw();}
+void Session::reorder(unsigned long long from,unsigned long long to,int edge){
+    if(from==to)return;
+    auto source=find(from);
+    auto target=find(to);
+    if((source&&source->mixedGroup)||(target&&target->mixedGroup)){
+        if(mixed)mixed->reorder(*this,from,to,edge);
+        return;
+    }
+    logEvent(L"tab.reorder.request",{{"viewId",(long long)from},{"targetId",(long long)to}});
+    auto a=std::find(views.begin(),views.end(),source);
+    auto b=std::find(views.begin(),views.end(),target);
+    if(a==views.end()||b==views.end())return;
+    auto index=b-views.begin();
+    if(edge){
+        if(a<b)--index;
+        if(edge>0)++index;
+    }
+    views.erase(a);
+    views.insert(views.begin()+index,source);
+    redraw();
+}
 void Session::sortTabsByName(unsigned long long id,HWND owner){
     auto clicked=find(id);
     if(stopped||!clicked||clicked->independent)return;
+    auto root=owner?GetAncestor(owner,GA_ROOT):clicked->hwnd;
+    std::vector<visualgroups::DocumentKey> ranked;
+    for(const auto& tab:rawTabViews(root))
+        if(visualGroups.position(tab->visualKey))ranked.push_back(tab->visualKey);
+    if(!ranked.empty()&&!editVisualGroups(root,[&](visualgroups::Workspace& workspace){
+        workspace.resetOrder(ranked);return true;
+    }))return;
     if(clicked->mixedGroup){
-        if(mixed)mixed->sortByName(*this,GetAncestor(owner,GA_ROOT),clicked->mixedGroup);
+        if(mixed)mixed->sortByName(*this,root,clicked->mixedGroup);
         return;
     }
     auto inGroup=[&](const auto& view){
@@ -1041,7 +1118,7 @@ bool Session::recover(){
     panes.clear();settings.save();bool ok=refresh();lastOperation=ok?L"recovery.completed":L"recovery.deferred";if(ok)lastError=S_OK;defer();return ok;
 }
 std::wstring Session::state()const{
-    std::wstring r=L"{\"version\":\"0.3.3\",\"host\":"+json(hostName(host))+L",\"style\":"+json(settings.barStyle==1?L"open":L"browser")+L",\"activeId\":"+std::to_wstring(activeId)+L",\"activeTabId\":"+std::to_wstring(activeTabId())+L",\"tabCount\":"+std::to_wstring(tabViews().size())+L",\"visible\":"+(settings.visible?L"true":L"false")+L",\"group\":"+(settings.group?L"true":L"false")+L",\"panes\":"+std::to_wstring(panes.size())+L",\"views\":[";
+    std::wstring r=L"{\"version\":\"0.4.0\",\"host\":"+json(hostName(host))+L",\"style\":"+json(settings.barStyle==1?L"open":L"browser")+L",\"activeId\":"+std::to_wstring(activeId)+L",\"activeTabId\":"+std::to_wstring(activeTabId())+L",\"tabCount\":"+std::to_wstring(tabViews().size())+L",\"visible\":"+(settings.visible?L"true":L"false")+L",\"group\":"+(settings.group?L"true":L"false")+L",\"panes\":"+std::to_wstring(panes.size())+L",\"views\":[";
     for(size_t i=0;i<views.size();i++){auto& v=views[i];if(i)r+=L",";r+=L"{\"id\":"+std::to_wstring(v->id)+L",\"hwnd\":"+std::to_wstring((UINT_PTR)v->hwnd)+L",\"title\":"+json(v->title)+L",\"groupId\":"+std::to_wstring(v->groupId)+L",\"saved\":"+(v->saved?L"true":L"false")+L",\"readOnly\":"+(v->readOnly?L"true":L"false")+L",\"locked\":"+(v->locked?L"true":L"false")+L",\"independent\":"+(v->independent?L"true":L"false")+L",\"taskbarRemoved\":"+(v->taskbarRemoved?L"true":L"false")+L",\"manualTabWidth\":"+std::to_wstring(v->manualTabWidth)+L",\"moved\":"+(v->moved?L"true":L"false")+L"}";}
     r+=L"],\"mixedTabs\":[";
     auto current=find(activeId);bool firstMixed=true;
@@ -1058,6 +1135,7 @@ std::wstring Session::state()const{
 }
 void Session::menu(HWND owner,unsigned long long id,POINT pt){
     auto keep=shared_from_this();auto v=find(id);if(!v)return;
+    VisualMenu visual;
     if(v->mixedGroup){
         tabmenu::Menu menu(owner,host,darkMode(),language());
         menu.add(menu.handle(),1,tr(L"切换到此文档"));menu.add(menu.handle(),5,tr(L"关闭当前标签"),tabmenu::Glyph::close,!v->locked);
@@ -1065,9 +1143,11 @@ void Session::menu(HWND owner,unsigned long long id,POINT pt){
         menu.add(menu.handle(),20,tr(L"重命名文件…"),tabmenu::Glyph::rename,!(id&mixedoffice::remoteBit)&&!v->readOnly&&storage::localFile(v->path));
         menu.add(menu.handle(),tabmenu::sortGroupByNameId,tr(L"本组按文件名排序"),tabmenu::Glyph::none,tabViews(GetAncestor(owner,GA_ROOT)).size()>1);
         menu.add(menu.handle(),61,tr(L"混合 Office 标签组…"),tabmenu::Glyph::stack);
+        populateVisualMenu(menu,visual,GetAncestor(owner,GA_ROOT),id);
         menu.separator();menu.add(menu.handle(),62,tr(L"退出混合标签组"),tabmenu::Glyph::external);
         auto choice=menu.track(pt);if(choice==1)activate(id,owner);if(choice==5)close(id);if(choice==2)save(id);if(choice==20)renameDialog(GetAncestor(owner,GA_ROOT),id);if(choice==61&&mixed)mixed->choose(*this,owner,id,pt);if(choice==62&&mixed)mixed->leave(*this,id);
         if(choice==tabmenu::sortGroupByNameId)sortTabsByName(id,owner);
+        visualMenuCommand(visual,owner,id,choice);
         return;
     }
     UINT command = 0;
@@ -1075,12 +1155,14 @@ void Session::menu(HWND owner,unsigned long long id,POINT pt){
         tabmenu::Menu menu(owner, host, darkMode(), language());
         tabmenu::populate(menu, *v, language(), !v->independent&&tabViews(v->hwnd).size()>1);
         menu.separator();menu.add(menu.handle(),61,tr(L"混合 Office 标签组…"),tabmenu::Glyph::stack);
+        populateVisualMenu(menu,visual,GetAncestor(owner,GA_ROOT),id);
         command = menu.track(pt);
     }
     if (!command || stopped) return;
     v = find(id);
     if (!v) return;
     if(command==61&&mixed){mixed->choose(*this,owner,id,pt);return;}
+    if(visualMenuCommand(visual,owner,id,command))return;
     if(command==1)activate(id);if(command==2)save(id);if(command==3)save(id,true);if(command==4)saveAll(v->hwnd);if(command==5)close(id);if(command==12)setIndependent(id,true);
     if(command>=6&&command<=9){std::vector<unsigned long long> ids;bool after=false;for(auto& x:tabViews(v->hwnd)){if(x->id==id){after=true;if(command==9)ids.push_back(x->id);continue;}if(command==6||command==9||(command==7&&!after)||(command==8&&after))ids.push_back(x->id);}batchClose(ids);}
     if(command==10){v->locked=!v->locked;redraw();}
@@ -1137,5 +1219,5 @@ void Session::options(HWND owner,POINT pt){
     if(cmd>=tabmenu::languageCommand&&cmd<=tabmenu::languageCommand+i18n::languageCount)
         setLanguage((int)(cmd-tabmenu::languageCommand));
     if(cmd==17)recentMenu(owner,pt);if(cmd==18)resetAllFilePreferences();
-    if(cmd==11)MessageBoxW(owner,tr(L"openOfficeTab 0.3.3\n永久免费 · MIT 开源\nWord / Excel / PowerPoint\n\n浏览器圆角标签 · 原生 Office 文档与保存流程\n拖动排序，中键关闭，右键更多操作。\n\n标签锁定仅防止标签栏误关，不替代 Office 文档保护。"),tr(L"关于 openOfficeTab"),MB_OK|MB_ICONINFORMATION);
+    if(cmd==11)MessageBoxW(owner,tr(L"openOfficeTab 0.4.0\n永久免费 · MIT 开源\nWord / Excel / PowerPoint\n\n浏览器圆角标签 · 原生 Office 文档与保存流程\n拖动排序，中键关闭，右键更多操作。\n\n标签锁定仅防止标签栏误关，不替代 Office 文档保护。"),tr(L"关于 openOfficeTab"),MB_OK|MB_ICONINFORMATION);
 }

@@ -7,6 +7,7 @@ $request=Get-Content (Join-Path $jobDirectory 'request.json') -Raw|ConvertFrom-J
 $jobId=[IO.Path]::GetFileName($jobDirectory);$root=Join-Path $jobDirectory 'package'
 if($request.schema -ne 1 -or $request.jobId -ne $jobId){throw 'Request identity mismatch.'}
 if($request.suite -and $request.suite -notin @('full','mixed-office','group-sort','word-appearance')){throw 'Unknown validation suite.'}
+if($request.officeFocusWaitSeconds -and $request.officeFocusWaitSeconds -notin (1..120)){throw 'Invalid Office focus wait.'}
 Add-Type @'
 using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;
 public static class OfficeVmDesktop {
@@ -15,6 +16,7 @@ public static class OfficeVmDesktop {
  [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr d);
  [DllImport("user32.dll")] static extern bool GetUserObjectInformation(IntPtr o,int i,StringBuilder b,int n,out int r);
  [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
+ [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
  public static bool Unlocked(){var d=OpenInputDesktop(0,false,1);if(d==IntPtr.Zero)return false;try{var b=new StringBuilder(256);int n;return GetUserObjectInformation(d,2,b,512,out n)&&b.ToString()=="Default";}finally{CloseDesktop(d);}}
  delegate bool Callback(IntPtr w,IntPtr p);
  struct Rect{public int L,T,R,B;}
@@ -60,12 +62,12 @@ if($Action -eq 'Cleanup'){
  $cleanup|ConvertTo-Json|Set-Content ('C:\OOT-QA\cleanup-'+$jobId+'.json') -Encoding UTF8;return
 }
 $report=@{jobId=$jobId;version=$request.version;status='running';startedUtc=[DateTime]::UtcNow.ToString('o');executorPid=$PID;executorStartUtc=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o');stages=@()}
-function Write-Report([string]$name){
- $report.operationId=$OperationId
+function Write-Report([string]$name,$value=$report){
+ $value.operationId=$OperationId
  # The host may be copying the previous report. Never truncate that file;
  # atomically replace it, allowing a bounded wait for a non-delete-sharing reader.
  $target=Join-Path $jobDirectory $name;$temporary=$target+'.'+$PID+'.tmp'
- $text=$report|ConvertTo-Json -Depth 12
+ $text=$value|ConvertTo-Json -Depth 12
  [IO.File]::WriteAllText($temporary,$text,[Text.UTF8Encoding]::new($true))
  for($attempt=0;$attempt -lt 20;$attempt++){
   try{if(Test-Path -LiteralPath $target){[IO.File]::Replace($temporary,$target,[Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($temporary,$target)};return}
@@ -73,19 +75,44 @@ function Write-Report([string]$name){
  }
 }
 function Report {Write-Report 'result.json'}
-function Ready {if(-not [OfficeVmDesktop]::Unlocked() -or (Get-Process -Id $PID).SessionId -eq 0){throw 'Interactive desktop is locked or unavailable.'}}
+function Ready {
+ if(-not [OfficeVmDesktop]::Unlocked() -or (Get-Process -Id $PID).SessionId -eq 0){
+  $report.failureKind='environment';throw 'Interactive desktop is locked or unavailable.'
+ }
+}
 function Run([string]$label,[string]$file,[string[]]$extra){
  Ready
+ $resumeKey=Get-OotRuntimeStageKey $root $label $file $extra $report.environmentKey
+ $previous=Find-OotRuntimeStage $request.resume $label $resumeKey $report.environmentKey
+ if($previous){
+  $report.stages+=@{name=$label;pid=$previous.pid;startedUtc=$previous.startedUtc;exitCode=0;status='reused';resumeKey=$resumeKey;originJobId=$previous.originJobId};Report
+  return
+ }
+ $report.activeStage=$label;Report
  $start=[Diagnostics.ProcessStartInfo]::new("$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe")
  $start.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$file+'" '+($extra -join ' ')
  $start.UseShellExecute=$false;$start.CreateNoWindow=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
  $child=[Diagnostics.Process]::Start($start);$stdout=$child.StandardOutput.ReadToEndAsync();$stderr=$child.StandardError.ReadToEndAsync()
  $started=$child.StartTime.ToUniversalTime().ToString('o');$childId=$child.Id
- if(-not $child.WaitForExit(180000)){throw "Stage timed out: $label; test client PID $childId and Office windows retained."}
+ $stageTimeout=180000
+ if($label -like 'mixed-office*'){$stageTimeout+=2000*[int]$request.officeFocusWaitSeconds}
+ if(-not $child.WaitForExit($stageTimeout)){
+  $report.stages+=@{name=$label;pid=$childId;startedUtc=$started;status='timed-out'}
+  throw "Stage timed out: $label; test client PID $childId and Office windows retained."
+ }
  [IO.File]::WriteAllText((Join-Path $jobDirectory ($label+'.log')),$stdout.GetAwaiter().GetResult())
- [IO.File]::WriteAllText((Join-Path $jobDirectory ($label+'.error')),$stderr.GetAwaiter().GetResult())
- $report.stages+=@{name=$label;pid=$childId;startedUtc=$started;exitCode=$child.ExitCode;status=$(if($child.ExitCode -eq 0){'passed'}else{'failed'})};Report
- if($child.ExitCode -ne 0){throw "Stage failed: $label"}
+ $errorOutput=$stderr.GetAwaiter().GetResult()
+ [IO.File]::WriteAllText((Join-Path $jobDirectory ($label+'.error')),$errorOutput)
+ $status='passed'
+ if($child.ExitCode -ne 0){
+  $status='failed'
+  if($errorOutput -match 'Driver blocked:'){$status='blocked';$report.failureKind='driver'}
+ }
+ $report.activeStage=$null
+ $stage=@{name=$label;pid=$childId;startedUtc=$started;exitCode=$child.ExitCode;status=$status}
+ if($resumeKey){$stage.resumeKey=$resumeKey}
+ $report.stages+=$stage;Report
+ if($status -ne 'passed'){throw "Stage ${status}: $label"}
 }
 function Close-Fixtures([switch]$RecoverLifecycle) {
  . (Join-Path $root 'tests/common.ps1')
@@ -211,10 +238,11 @@ try{
  Report;try{$held=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held=$true}
  if(-not $held){throw 'Another guest runtime job holds the serial executor.'}
  $ready=Preflight;$report.preflight=$ready
- if(-not $ready.unlocked -or $ready.session -eq 0 -or $ready.officeCount -or $ready.centerCount){throw 'Guest is locked, noninteractive or busy.'}
- $awake=[OfficeVmDesktop]::SetThreadExecutionState(2147483651);if(-not $awake){throw 'Wake request failed.'}
+ if(-not $ready.unlocked -or $ready.session -eq 0 -or $ready.officeCount -or $ready.centerCount){$report.failureKind='environment';throw 'Guest is locked, noninteractive or busy.'}
+ $awake=[OfficeVmDesktop]::SetThreadExecutionState(2147483651);if(-not $awake){$report.failureKind='environment';throw 'Wake request failed.'}
  foreach($pair in @(@('setup.exe','installerSha256'),@('package.zip','packageSha256'),@('qa.zip','qaSha256'))){if((Get-FileHash (Join-Path $jobDirectory $pair[0])).Hash -ne $request.($pair[1])){throw 'Input file hash mismatch.'}}
  Expand-Archive (Join-Path $jobDirectory 'package.zip') $root -Force;Expand-Archive (Join-Path $jobDirectory 'qa.zip') $root -Force
+ . (Join-Path $root 'tests/runtime-checkpoint.ps1')
  # Reusable public fixtures survive removal of this job's temporary package.
  $review=Join-Path 'C:\OOT-QA\fixtures' $jobId
  if(Test-Path -LiteralPath $review){throw 'Review fixture directory already exists; preserved.'}
@@ -225,7 +253,13 @@ try{
  foreach($architecture in 'x86','x64'){if((Get-FileHash (Join-Path $root "dist/$architecture/openOfficetab.dll")).Hash -ne $request.($architecture+'Sha256')){throw 'Native payload hash mismatch.'}}
  Add-Type -Path (Join-Path $root 'service/openOfficetab.Service.dll')
  if([OpenOfficeTab.Desktop.Api]::OfficeArchitecture() -ne 'x86'){throw 'Actual Office PE architecture must be x86.'}
- $report.architecture='x86';$report.x86Sha256=$request.x86Sha256;$report.installerSha256=$request.installerSha256;$report.os=(Get-CimInstance Win32_OperatingSystem|Select-Object Caption,Version,BuildNumber)
+ $report.architecture='x86';$report.os=(Get-CimInstance Win32_OperatingSystem|Select-Object Caption,Version,BuildNumber)
+ foreach($field in 'installerSha256','packageSha256','x86Sha256','x64Sha256'){$report[$field]=$request.$field}
+ $officeVersion=(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -Name VersionToReport -ErrorAction SilentlyContinue).VersionToReport
+ $updateRevision=(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name UBR -ErrorAction SilentlyContinue).UBR
+ if($officeVersion -and $null -ne $updateRevision){
+  $report.environmentKey=Get-OotRuntimeKey ([ordered]@{os=$report.os.Version;revision=$updateRevision;office=$officeVersion;architecture='x86';dpi=$ready.dpi;profile=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;culture=$PSUICulture;width=[OfficeVmDesktop]::GetSystemMetrics(0);height=[OfficeVmDesktop]::GetSystemMetrics(1)})
+ }
  Ready
  $setup=Start-Process (Join-Path $jobDirectory 'setup.exe') -ArgumentList @('--silent','--allow-missing-office','--language','en','--result-file',('"'+(Join-Path $jobDirectory 'install-result.json')+'"')) -WindowStyle Hidden -PassThru
  $null=$setup.Handle
@@ -262,8 +296,10 @@ try{
  $report.suite=if($request.suite){$request.suite}else{'full'}
  Run 'ribbon-icons' (Join-Path $root 'tests/ribbon-icons-runtime.ps1') @('-Architecture','x86')
  foreach($hostName in 'Word','Excel','PowerPoint'){Run ('dense-'+$hostName) (Join-Path $root 'tests/dense-tabs-process-runtime.ps1') @('-HostName',$hostName,'-Architecture','x86')}
- Run 'mixed-office' (Join-Path $root 'tests/mixed-office-runtime.ps1') @('-Architecture','x86')
- Run 'mixed-office-automatic' (Join-Path $root 'tests/mixed-office-runtime.ps1') @('-Architecture','x86','-Automatic')
+ $mixedArguments=@('-Architecture','x86')
+ if($request.officeFocusWaitSeconds){$mixedArguments+=@('-FocusWaitSeconds',[string]$request.officeFocusWaitSeconds)}
+ Run 'mixed-office' (Join-Path $root 'tests/mixed-office-runtime.ps1') $mixedArguments
+ Run 'mixed-office-automatic' (Join-Path $root 'tests/mixed-office-runtime.ps1') ($mixedArguments+@('-Automatic'))
  Run 'powerpoint-live-rename' (Join-Path $root 'tests/powerpoint-live-rename-runtime.ps1') @('-Architecture','x86')
  # Entry-point integration only: full management-center UI coverage is on
  # the x64 host. Exclude Tauri's hidden resize window by visibility and size.
@@ -287,10 +323,10 @@ try{
  Run 'reinstall' (Join-Path $root 'scripts/install.ps1') @('-Language','auto','-DesktopShortcut')
  Run 'final-registration' (Join-Path $root 'tests/desktop-install-runtime.ps1') @('-Architecture','x86','-ExpectedVersion',$request.version)
  $report.status='passed'
-}catch{$report.status='failed';$report.error=$_.Exception.Message;$report.stack=$_.ScriptStackTrace}
+}catch{$report.status=if($report.failureKind -in @('environment','driver')){'blocked'}else{'failed'};$report.error=$_.Exception.Message;$report.stack=$_.ScriptStackTrace}
 finally{
  if($awake){[void][OfficeVmDesktop]::SetThreadExecutionState($awake)}
  if($held){$mutex.ReleaseMutex()};$mutex.Dispose();$report.wakeReleased=$true;$report.endedUtc=[DateTime]::UtcNow.ToString('o');Report
  $files=@(Get-ChildItem $jobDirectory -File -Recurse|Where-Object {$_.Length -gt 0 -and ($_.Extension -in '.json','.log','.error','.png') -and $_.Name -ne 'evidence-index.json'}|ForEach-Object {@{path=$_.FullName.Substring($jobDirectory.Length+1);length=$_.Length;sha256=(Get-FileHash $_.FullName).Hash}})
- @{jobId=$jobId;files=$files}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $jobDirectory 'evidence-index.json') -Encoding UTF8
+ Write-Report 'evidence-index.json' @{jobId=$jobId;files=$files}
 }

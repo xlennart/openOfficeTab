@@ -24,7 +24,8 @@ std::shared_ptr<View> Client::remote(uint64_t key)const{
         bool shared=false;for(auto& a:snapshot)if(a.owner==owner&&a.group==m.group&&live(a))shared=true;
         if(!shared)return {};
         auto v=std::make_shared<View>();v->id=key;v->hwnd=window(m);v->title.assign(m.title,wcsnlen_s(m.title,256));
-        v->saved=m.saved!=0;v->locked=m.locked!=0;v->readOnly=true;v->mixedGroup=m.group;v->tabHost=(int)m.host;v->manualTabWidth=(int)m.width;return v;
+        v->saved=m.saved!=0;v->locked=m.locked!=0;v->readOnly=true;v->mixedGroup=m.group;v->tabHost=(int)m.host;v->manualTabWidth=(int)m.width;
+        v->visualKey=m.visualKey;return v;
     }
     return {};
 }
@@ -44,13 +45,15 @@ bool Client::request(Session& s,uint64_t id,Command command,HWND root){
     store.access([&](Ledger& state){normalize(state);auto target=find(state,id);if(target&&enqueue(state,source,id,command,GetTickCount64())){accepted=true;AllowSetForegroundWindow(target->pid);}});
     if(accepted){s.lastOperation=L"mixed.request.pending";s.lastError=E_PENDING;}return accepted;
 }
-bool Client::reorder(Session& s,uint64_t from,uint64_t to){
+bool Client::reorder(Session& s,uint64_t from,uint64_t to,int edge){
     if(from==to)return false;auto a=localKey(s,from),b=localKey(s,to);bool done=false;
     store.access([&](Ledger& state){auto first=find(state,a),last=find(state,b);if(!first||!last||!first->group||first->group!=last->group)return;
         bool ours=false;for(auto& m:state.members)if(m.owner==owner&&m.group==first->group)ours=true;if(!ours)return;
         std::vector<Member*> ordered;for(auto& m:state.members)if(m.key&&m.group==first->group)ordered.push_back(&m);
         std::sort(ordered.begin(),ordered.end(),[](auto x,auto y){return x->order<y->order;});
-        auto old=std::find(ordered.begin(),ordered.end(),first);ordered.erase(old);auto at=std::find(ordered.begin(),ordered.end(),last);ordered.insert(at,first);
+        auto old=std::find(ordered.begin(),ordered.end(),first);ordered.erase(old);auto at=std::find(ordered.begin(),ordered.end(),last);
+        if(edge>0&&at!=ordered.end())++at;
+        ordered.insert(at,first);
         uint64_t order=1;for(auto m:ordered)m->order=order++;done=true;
     });if(done)tick(s);return done;
 }
@@ -86,6 +89,7 @@ void Client::tick(Session& s){
             v->autoMixedExcluded=v->autoMixedExcluded||current->autoExcluded;
             current->autoEligible=s.settings.autoMixedGroup&&!v->autoMixedExcluded;
             current->host=(uint32_t)s.host;current->seen=now;current->ready=ready&&IsWindowEnabled(v->hwnd);current->saved=v->saved;current->locked=v->locked;
+            current->visualKey=v->visualKey;
             wcsncpy_s(current->title,v->title.c_str(),_TRUNCATE);
             if(current->command){commands.push_back(*current);current->command=None;current->request=0;}
         }

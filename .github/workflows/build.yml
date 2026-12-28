@@ -31,6 +31,9 @@ jobs:
       - name: Verify both native DLL export ABIs without registration
         shell: pwsh
         run: ./tests/native-payload-test.ps1
+      - name: Verify Office runtime checkpoint reuse rules
+        shell: powershell
+        run: ./tests/vm/runtime-checkpoint-test.ps1
       - name: Build Tauri center with embedded native payload
         shell: pwsh
         run: ./scripts/build-desktop.ps1 -SkipNative

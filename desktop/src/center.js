@@ -1,5 +1,5 @@
 import {t,setLocale,currentLocale,resolveLanguage,languageMode,addLanguageOptions,errorText,bindStaticTranslations} from './localization.js';
-import {createIcons,ArrowUpRight,Check,CircleArrowUp,CircleCheck,CodeXml,House,Info,Minus,PackageCheck,SlidersHorizontal,Square,Star,Wrench,X} from 'lucide';
+import {createIcons,ArrowUpRight,Check,CircleArrowUp,CircleCheck,CodeXml,Globe,House,Info,Minus,SlidersHorizontal,Square,Star,Wrench,X} from 'lucide';
 import {bindGuide} from './guide.js';
 import {captureShortcut,shortcutLabel} from './tab-shortcut.js';
 
@@ -18,11 +18,11 @@ const underlineColors={
  PowerPoint:{light:'#b13719',dark:'#e1966d'},
 };
 let snapshot=null,savedNative=null,savedAppearance={...defaults},busy=false,release=null,waitingUpdate=false,updateGeneration=0;
-let officeDocuments=null,selectedDocument=null;
 let languageOverride=null,toastState=null,updatePhase='checked',automaticCheckFailed=false,installedHosts=null;
 const translateStatic=bindStaticTranslations(root);
 addLanguageOptions($('oot-language'));
 const shortcuts=[...root.querySelectorAll('[data-shortcut]')];
+const settingsTabs=[...$('oot-settings-tabs').querySelectorAll('[role="tab"]')];
 let recordingShortcut=null;
 let lastDiagnostics=null;
 let captionUpdate=Promise.resolve();
@@ -47,19 +47,19 @@ function applySnapshotLanguage(value){
 function renderUpdateResult(){
  const version=snapshot?.version||'…';
  $('oot-update-description').textContent=automaticCheckFailed?t('管理中心 {version} · 更新检查暂不可用',{version}):t('管理中心 {version}',{version});
+ $('oot-update-result').hidden=!release;
+ $('oot-install-update').hidden=!release?.available||updatePhase==='installed';
  if(!release)return;
- $('oot-update-result').hidden=false;
  const titles={waiting:'更新已下载，等待 Office 退出',installed:'更新安装完成'};
  $('oot-update-result-title').textContent=titles[updatePhase]?t(titles[updatePhase]):release.available?t('发现新版本 {version}',{version:release.version}):t('当前无需更新');
  const notes={downloaded:'更新已下载，安装前会重新校验。',waiting:'你的文档不会被关闭。保持管理中心打开后将继续；已开启自动安装时也会在后台继续。',installed:'关闭并重新打开管理中心即可使用新版。'};
  $('oot-update-result-note').textContent=notes[updatePhase]?t(notes[updatePhase]):release.available?t('更新清单已验签；下载后核对 SHA-256，安装前检查 Office。'):t('所选通道版本：{version}。',{version:release.version||t('暂无可用版本')});
- $('oot-install-update').hidden=!release.available||updatePhase==='installed';
 }
 root.querySelectorAll('[data-brand]').forEach(image=>image.src='./assets/brand.png');
 root.querySelectorAll('button,a,input,select,label').forEach(control=>control.classList.add('cursor-interaction'));
 function toast(message,error=false){toastState={message,error};renderToast();}
 function renderToast(){if(!toastState)return;root.querySelectorAll('[data-toast]').forEach(item=>{item.textContent=toastState.error?errorText(toastState.message):t(toastState.message);item.classList.toggle('is-error',toastState.error);});}
-function setBusy(value){busy=value;root.setAttribute('aria-busy',String(value));root.querySelectorAll('button,input,select').forEach(control=>{if(!control.closest('.o-window-tools'))control.disabled=value;});if(!value){$('oot-panel-color').disabled=state.style!=='panel';$('oot-sidebar-edge').disabled=state.position===1||state.position===3;$('oot-reset-bar-color').disabled=!state.customBarColor;$('oot-document-choice').disabled=!officeDocuments?.length;$('oot-clear-documents').disabled=officeDocuments===null;renderEnvironment();}}
+function setBusy(value){busy=value;root.setAttribute('aria-busy',String(value));root.querySelectorAll('button,input,select').forEach(control=>{if(!control.closest('.o-window-tools'))control.disabled=value;});if(!value){$('oot-panel-color').disabled=state.style!=='panel';$('oot-max-rows').disabled=!state.wrapTabs;$('oot-sidebar-edge').disabled=state.position===1||state.position===3;$('oot-reset-bar-color').disabled=!state.customBarColor;renderEnvironment();}}
 async function operation(action,request={},message=t('正在处理…')){
  if(busy)return null;setBusy(true);toast(message);
  try{return await invoke('service',{action,request});}catch(error){toast(String(error),true);return null;}finally{setBusy(false);}
@@ -79,6 +79,34 @@ function route(name){
  if(name==='guide')guide.open(snapshot?.appearance,snapshot?.systemThemes);
  toast('');if(name==='repair')void diagnostics();
 }
+function selectSettingsTab(selected){
+ if(selected.getAttribute('aria-selected')==='true')return;
+ for(const tab of settingsTabs){
+  const active=tab===selected;
+  tab.tabIndex=active?0:-1;
+  tab.setAttribute('aria-selected',String(active));
+  $(tab.getAttribute('aria-controls')).hidden=!active;
+ }
+ $('oot-settings-preview').hidden=selected!==settingsTabs[0]&&selected!==settingsTabs[1];
+ $('oot-settings-scroll').scrollTop=0;
+}
+for(const tab of settingsTabs)tab.addEventListener('click',()=>selectSettingsTab(tab));
+$('oot-settings-tabs').addEventListener('keydown',event=>{
+ const index=settingsTabs.indexOf(event.target);
+ if(index<0||event.altKey||event.ctrlKey||event.metaKey)return;
+ const last=settingsTabs.length-1;
+ let target;
+ switch(event.key){
+  case 'ArrowLeft':target=settingsTabs[index===0?last:index-1];break;
+  case 'ArrowRight':target=settingsTabs[index===last?0:index+1];break;
+  case 'Home':target=settingsTabs[0];break;
+  case 'End':target=settingsTabs[last];break;
+  default:return;
+ }
+ event.preventDefault();
+ selectSettingsTab(target);
+ target.focus();
+});
 function renderPreview(){
  const system=snapshot?.systemThemes;
  const dark=state.theme==='dark'||(state.theme==='system'&&system?.windowsDark)||(state.theme==='auto'&&system?.officeDark);
@@ -197,36 +225,6 @@ $('oot-width-mode').addEventListener('change',event=>{state.widthMode=event.targ
 for(const [key,id] of sharedControls){const control=$(id);control.addEventListener(control.type==='range'?'input':'change',({target})=>{state[key]=target.type==='checkbox'?target.checked:Number(target.value);renderPreview();});}
 $('oot-bar-color').addEventListener('input',({target})=>{state.barColor=target.value.toUpperCase();state.customBarColor=true;renderPreview();});
 $('oot-reset-bar-color').addEventListener('click',()=>{state.barColor=defaults.barColor;state.customBarColor=false;renderPreview();});
-function renderDocumentSettings(){
- const choice=$('oot-document-choice');
- choice.replaceChildren(...(officeDocuments??[]).map(doc=>new Option(doc.title,String(doc.id))));
- if(selectedDocument)choice.value=String(selectedDocument.id);
- choice.disabled=!officeDocuments?.length;
- $('oot-clear-documents').disabled=officeDocuments===null;
- $('oot-document-options').hidden=!selectedDocument;
- if(!selectedDocument)return;
- $('oot-document-locked').checked=selectedDocument.locked;
- $('oot-document-independent').checked=selectedDocument.independent;
- $('oot-document-width').value=selectedDocument.manualTabWidth||'';
-}
-async function changeDocumentSetting(command,value){
- const result=await operation('document-settings',{host:$('oot-document-host').value,command,id:selectedDocument?.id,hwnd:selectedDocument?.hwnd,value});
- if(result){
-  officeDocuments=result.documents;
-  selectedDocument=officeDocuments.find(doc=>doc.id===selectedDocument?.id)??officeDocuments.find(doc=>doc.id===result.activeId)??officeDocuments[0];
-  if(command!=='read')toast(t('设置已保存，正在运行的加载项会自动同步。'));
- }
- renderDocumentSettings();
-}
-$('oot-load-documents').addEventListener('click',()=>changeDocumentSetting('read'));
-$('oot-document-host').addEventListener('change',()=>{officeDocuments=selectedDocument=null;renderDocumentSettings();});
-$('oot-document-choice').addEventListener('change',({target})=>{selectedDocument=officeDocuments.find(doc=>String(doc.id)===target.value);renderDocumentSettings();});
-$('oot-document-locked').addEventListener('change',({target})=>changeDocumentSetting('lock',target.checked));
-$('oot-document-independent').addEventListener('change',({target})=>changeDocumentSetting('independent',target.checked));
-$('oot-apply-document-width').addEventListener('click',()=>{const width=$('oot-document-width');if(width.value&&width.reportValidity())void changeDocumentSetting('width',Number(width.value));});
-$('oot-default-document-width').addEventListener('click',()=>changeDocumentSetting('width',0));
-$('oot-reset-document').addEventListener('click',()=>changeDocumentSetting('reset'));
-$('oot-clear-documents').addEventListener('click',()=>{if(window.confirm(t('清除所选应用已记住的文件设置？')))void changeDocumentSetting('reset-all');});
 $('oot-max-rows').addEventListener('change',event=>{state.maxTabRows=Number(event.target.value);renderPreview();});
 $('oot-overflow-mode').addEventListener('change',event=>{state.wrapTabs=event.target.value==='wrap';renderPreview();});
 $('oot-auto-hide').addEventListener('change',event=>{state.autoHide=event.target.checked;renderPreview();});
@@ -311,7 +309,7 @@ async function savePreferences(changed){
  if(changed==='autoDownload'){if($('oot-auto-download').checked)$('oot-auto-check').checked=true;else $('oot-auto-install').checked=false;}
  if(changed==='autoInstall'&&$('oot-auto-install').checked){$('oot-auto-check').checked=true;$('oot-auto-download').checked=true;}
  const request={autoCheck:$('oot-auto-check').checked,autoDownload:$('oot-auto-download').checked,autoInstall:$('oot-auto-install').checked,updateChannel:$('oot-update-channel').value};
- const result=await operation('preferences',request,t('正在保存更新偏好…'));if(result){setSnapshot(result);if(changed==='updateChannel'){release=null;await window.__TAURI__.event.emit('check-update',currentLocale());}toast(t('更新偏好已保存。'));}else if(snapshot)setSnapshot(snapshot);
+ const result=await operation('preferences',request,t('正在保存更新偏好…'));if(result){setSnapshot(result);if(changed==='updateChannel'){release=null;renderUpdateResult();await window.__TAURI__.event.emit('check-update',currentLocale());}toast(t('更新偏好已保存。'));}else if(snapshot)setSnapshot(snapshot);
 }
 for(const [key,id] of [['autoCheck','oot-auto-check'],['autoDownload','oot-auto-download'],['autoInstall','oot-auto-install']])$(id).addEventListener('change',()=>savePreferences(key));
  $('oot-update-channel').addEventListener('change',()=>savePreferences('updateChannel'));
@@ -337,7 +335,7 @@ root.addEventListener('keydown',event=>{if($('oot-uninstall-dialog').hidden)retu
 for(const [id,action] of [['review-minimize','minimize'],['review-maximize','toggleMaximize'],['review-close','close']])$(id).addEventListener('click',()=>frame[action]().catch(error=>toast(String(error),true)));
 for(const part of root.querySelectorAll('.o-bar,.o-bar>img,.o-bar-name,.o-bar-caption'))part.setAttribute('data-tauri-drag-region','');
 root.querySelectorAll('a[href]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();invoke('open_external',{url:link.href}).catch(error=>toast(String(error),true));}));
-createIcons({icons:{ArrowUpRight,Check,CircleArrowUp,CircleCheck,CodeXml,House,Info,Minus,PackageCheck,SlidersHorizontal,Square,Star,Wrench,X}});
+createIcons({icons:{ArrowUpRight,Check,CircleArrowUp,CircleCheck,CodeXml,Globe,House,Info,Minus,SlidersHorizontal,Square,Star,Wrench,X}});
 async function initialize(){
 renderPreview();setBusy(true);
 try{

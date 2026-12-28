@@ -8,7 +8,7 @@
 
 ### 创建并使用
 
-在管理中心 **外观与交互** 中开启 **自动加入混合 Office 标签组**，或在设置引导中选择 **跨应用混合组** 并应用。两个不同的 Office 应用打开普通文档后，会自动建立一个混合组。之后打开的文档会自动加入，原有手动组保留。手动退出的文档在本次打开期间留在组外，仍可手动加回。关闭开关后停止自动加入，已形成的组继续保留到退出或关闭文档。
+在管理中心 **外观与交互 → 布局与行为** 中开启 **自动加入混合 Office 标签组**，或在设置引导中选择 **跨应用混合组** 并应用。两个不同的 Office 应用打开普通文档后，会自动建立一个混合组。之后打开的文档会自动加入，原有手动组保留。手动退出的文档在本次打开期间留在组外，仍可手动加回。关闭开关后停止自动加入，已形成的组继续保留到退出或关闭文档。
 
 1. 安装 openOfficeTab 后，打开你想加入同一组的 Word、Excel 或 PowerPoint 文档。
 2. 在 **openOfficeTab 功能区 → 标签与窗口 → 混合 Office 标签组…**，或标签栏“…”菜单中选择同名命令，再选择另一个文档。第三个文档可以继续加入；选择已有组中的文档会合并整个源组。管理中心 **概览 → 混合 Office 标签组** 也可选择已打开的应用并打开分组选择器。也可将标签拖到另一个 Office 的窗口内标签栏。
@@ -50,7 +50,7 @@ Mixed Office groups are a stable feature as of 0.3.3. Native Word, Excel and Pow
 
 ### Create and use a group
 
-Enable **Automatically join mixed Office group** under **Appearance** in the management center, or select **Mixed Office group** in the setup guide and apply it. Opening standard documents in two different Office apps creates the group. Further documents can then join it automatically. Existing manual groups stay intact. A document you remove stays outside until reopened or added back manually. Turning off the setting stops new automatic joins and keeps existing groups for the current session.
+Enable **Automatically join mixed Office group** under **Appearance → Layout & behavior** in the management center, or select **Mixed Office group** in the setup guide and apply it. Opening standard documents in two different Office apps creates the group. Further documents can then join it automatically. Existing manual groups stay intact. A document you remove stays outside until reopened or added back manually. Turning off the setting stops new automatic joins and keeps existing groups for the current session.
 
 1. Install openOfficeTab and open the Word, Excel, or PowerPoint documents you want to group.
 2. Choose **openOfficeTab Ribbon → Tabs and windows → Mixed Office group…**, or the same command in the tab bar's **…** menu, then select another document. Add the third document the same way; merging existing groups retains all source members. In the management center, **Overview → Mixed Office group**, select an already-open application and open the document chooser. Dropping a tab onto another Office window's internal tab bar also joins them.

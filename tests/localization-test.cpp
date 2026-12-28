@@ -83,7 +83,26 @@ int wmain(){
         assert(GetMenuItemID(menu.handle(), 1) == tabmenu::mixedGroupCommand);
         assert(tabmenu::dockPositionForCommand(tabmenu::managementCommand) == -1);
         assert(tabmenu::dockPositionForCommand(tabmenu::mixedGroupCommand) == -1);
-        for (UINT command : {tabmenu::dockLeftCommand, tabmenu::dockTopCommand, tabmenu::dockRightCommand, tabmenu::dockBottomCommand}) {
+        const auto directSubmenu = [](HMENU parent, UINT id) -> HMENU {
+            for (int index = 0; index < GetMenuItemCount(parent); ++index) {
+                MENUITEMINFOW item{sizeof(item), MIIM_ID | MIIM_SUBMENU};
+                if (GetMenuItemInfoW(parent, index, TRUE, &item) && item.wID == id) return item.hSubMenu;
+            }
+            return nullptr;
+        };
+        const auto preferences = directSubmenu(menu.handle(), tabmenu::tabSettingsMenu);
+        assert(preferences);
+        const auto positions = directSubmenu(preferences, tabmenu::tabPositionMenu);
+        const UINT directions[] = {tabmenu::dockTopCommand, tabmenu::dockBottomCommand,
+            tabmenu::dockLeftCommand, tabmenu::dockRightCommand};
+        constexpr int positionCount = static_cast<int>(_countof(directions));
+        assert(positions && GetMenuItemCount(positions) == positionCount);
+        for (int index = 0; index < positionCount; ++index) {
+            MENUITEMINFOW direction{sizeof(direction), MIIM_ID | MIIM_STATE};
+            assert(GetMenuItemInfoW(positions, index, TRUE, &direction));
+            const auto command = directions[index];
+            assert(direction.wID == command);
+            assert(((direction.fState & MFS_CHECKED) != 0) == (command == tabmenu::dockRightCommand));
             assert(commands.count(command) == 1);
         }
         assert(tabmenu::dockPositionForCommand(tabmenu::dockLeftCommand) == 0);
@@ -112,7 +131,7 @@ int wmain(){
     auto api=ribbon.as<IDispatch>();for(auto entry:{std::pair<const wchar_t*,DISPID>{L"SetLanguage",44},{L"GetLabel",45},{L"RibbonLoaded",46}}){LPOLESTR name=const_cast<LPOLESTR>(entry.first);DISPID id=0;assert(SUCCEEDED(api->GetIDsOfNames(IID_NULL,&name,1,0,&id))&&id==entry.second);}
     LPOLESTR imageName=const_cast<LPOLESTR>(L"GetImage");DISPID imageId=0;
     assert(SUCCEEDED(api->GetIDsOfNames(IID_NULL,&imageName,1,0,&imageId))&&imageId==52);
-    for(auto id:{L"ootGroup",L"ootMixed",L"ootRestore",L"ootRecover"}){
+    for(auto id:{L"ootGroup",L"ootMixed",L"ootRestore",L"ootRecover",L"ootPinnedGroups"}){
         Ptr<RibbonControlDispatch> control(new RibbonControlDispatch(id),false);
         Var argument(static_cast<IDispatch*>(control.get())),picture;
         DISPPARAMS args{&argument.v,nullptr,1,0};

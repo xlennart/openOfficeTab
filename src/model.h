@@ -2,9 +2,9 @@
 #include "com.h"
 #include "diagnostic-trace.h"
 #include "storage.h"
+#include "visual-workspace.h"
 #include "localization.h"
 #include "rename.h"
-#include "mixed-office.h"
 #include "mixed-office.h"
 enum class Host {Word,Excel,PowerPoint};
 struct View {
@@ -13,6 +13,8 @@ struct View {
     Ptr<IDispatch> window,document;
     Ptr<IUnknown> identity;
     std::wstring title,path;
+    visualgroups::DocumentKey visualKey{},previousVisualKey{};
+    bool previousVisualTemporary=false;
     bool saved=true,readOnly=false,locked=false,independent=false;
     unsigned groupId=1,lastGroupId=1;
     int manualTabWidth=0; // DIP, remembered by saved file; 0 uses the shared width policy.
@@ -53,6 +55,8 @@ struct Settings {
     bool load();bool save()const;bool synchronize();
 };
 class EventSink;
+namespace tabmenu {class Menu;}
+struct VisualMenu {std::vector<visualgroups::Id> choices;};
 class Session : public std::enable_shared_from_this<Session> {
 public:
     Ptr<IDispatch> app,factory;
@@ -66,6 +70,8 @@ public:
     std::map<std::wstring,storage::FilePreference> pendingPreferences;
     std::vector<std::wstring> pendingRecent;
     std::vector<std::shared_ptr<View>> views;
+    visualgroups::Workspace visualGroups;
+    ULONGLONG lastVisualPoll=0;
     std::vector<Pane> panes;
     std::shared_ptr<tabsearch::Popup> tabSearch;
     bool sidebarCollapsed=false;
@@ -80,6 +86,11 @@ public:
     bool pendingNewDocument=false;
     bool queuedNewDocument=false;
     unsigned queuedNewGroup=1;
+    visualgroups::Id queuedVisualGroup=0,pendingVisualGroup=0;
+    unsigned long long queuedVisualRoot=0,pendingVisualRoot=0,pendingVisualMixed=0;
+    Ptr<IUnknown> pendingVisualDocument;
+    ULONGLONG pendingVisualSince=0;
+    bool checkedPinnedStartup=false;
     ULONGLONG pendingNewSince=0;
     unsigned long long pendingCloseId=0;
     bool pendingCloseAccepted=false;
@@ -151,10 +162,12 @@ public:
     bool close(unsigned long long id,bool fromFrame=false);
     bool save(unsigned long long id,bool saveAs=false);
     documentrename::Result renameFile(unsigned long long id,const std::wstring& name);
+    documentrename::Result relocateDocument(unsigned long long id,const std::wstring& oldPath,
+        const std::wstring& newPath,visualgroups::Id visualGroup=0);
     void renameDialog(HWND owner,unsigned long long id);
-    void create(bool independent=false,HWND owner=nullptr);void open();void quitIfEmpty();void finishClose();void nativeClose();
+    void create(bool independent=false,HWND owner=nullptr,visualgroups::Id group=0);void open();void quitIfEmpty();void finishClose();void nativeClose();
     void batchClose(std::vector<unsigned long long> ids,bool fromFrame=false);
-    void saveAll(HWND owner=nullptr);void reorder(unsigned long long from,unsigned long long to);
+    void saveAll(HWND owner=nullptr);void reorder(unsigned long long from,unsigned long long to,int edge=0);
     void sortTabsByName(unsigned long long id,HWND owner=nullptr);
     void toggleGroup();void restore(bool suspendAutomaticMixing=false);void toggleVisible();void toggleSidebar();void changed();
     void updateSidebarHover();
@@ -184,6 +197,26 @@ public:
     bool setViewWidth(unsigned long long id,int width);
     void widthDialog(HWND owner);void showDiagnostics(HWND owner);void exportDiagnostics(HWND owner);
     void menu(HWND owner,unsigned long long id,POINT pt);
+    std::vector<std::shared_ptr<View>> rawTabViews(HWND root)const;
+    visualgroups::State visualProjection(const std::vector<std::shared_ptr<View>>& tabs)const;
+    void initializeVisualKey(View& view,const std::wstring& oldPath);
+    void pollVisualGroups();
+    void populateVisualMenu(tabmenu::Menu& menu,VisualMenu& visual,HWND root,visualgroups::Id id)const;
+    bool visualMenuCommand(const VisualMenu& menu,HWND owner,visualgroups::Id id,UINT command);
+    void visualGroupMenu(HWND owner,HWND root,visualgroups::Id id,POINT pt);
+    void collectVisualGroupFiles(HWND root,visualgroups::Id id);
+    void editVisualGroupName(HWND root,visualgroups::Id id);
+    void renameVisualGroup(HWND root,visualgroups::Id id,const std::wstring& name);
+    void pinnedVisualMenu(HWND owner,POINT point);
+    void setVisualPin(HWND owner,visualgroups::Id id,visualgroups::Pin mode);
+    void openVisualGroup(HWND owner,visualgroups::Id id,bool startup);
+    void processVisualSession();
+    bool editVisualGroups(HWND owner,const std::function<bool(visualgroups::Workspace&)>& edit,bool notify=true);
+    void expandVisualTab(const View& view);
+    void toggleVisualGroup(HWND root,visualgroups::Id id);
+    void moveVisualGroup(HWND root,visualgroups::Id id,visualgroups::Id target,bool after);
+    void moveVisualTab(HWND root,visualgroups::Id id,visualgroups::Id destination,visualgroups::Id target=0,bool after=false);
+    void joinVisualTabs(HWND root,visualgroups::Id from,visualgroups::Id target,visualgroups::Id expectedGroup);
     void options(HWND owner,POINT pt);
     bool searchTabs(HWND owner);
     bool queueTabSearchEnter(HWND control);
@@ -193,7 +226,7 @@ public:
     void report(const ComError& e);
     void persistView(const View& view);void initializePreference(View& view,bool isNew,const std::wstring& oldPath);
     void pollPersistence();void flushPersistence(unsigned milliseconds=0);bool resetFilePreferences(unsigned long long id);bool resetAllFilePreferences();
-    std::vector<std::wstring> recentlyClosed()const;bool reopenClosed(unsigned index);bool reopenPath(const std::wstring& path);bool clearRecentlyClosed();
+    std::vector<std::wstring> recentlyClosed()const;bool reopenClosed(unsigned index);bool reopenPath(const std::wstring& path,bool notifyMissing=true);bool clearRecentlyClosed();
     void rememberClosed(const std::wstring& path);void recentMenu(HWND owner,POINT point);
 };
 class EventSink:public IDispatch {

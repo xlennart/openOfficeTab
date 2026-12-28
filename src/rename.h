@@ -32,7 +32,7 @@ inline bool validStem(const std::wstring& name,const std::wstring& suffix){
 inline std::wstring target(const std::wstring& path,const std::wstring& name){
     auto slash=path.find_last_of(L"\\/");return slash==std::wstring::npos?L"":path.substr(0,slash+1)+name+extension(path);
 }
-enum class Result {failed,renamed,reopenFailed,originalRetained};
+enum class Result {failed,renamed,reopenFailed,originalRetained,groupUpdateFailed};
 
 inline bool isPptx(const std::wstring& path) {
     auto suffix = extension(path);

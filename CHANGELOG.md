@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.4.0
+
+- 新增可折叠的视觉标签组，支持拖动成组、组内重命名、固定和恢复。 / Added collapsible visual tab groups with drag-to-group, inline renaming, pinning and reopening.
+- 组内已保存的文档可集中复制到一个文件夹，也可选择移动。 / Collect saved group documents in one folder by copying or moving them.
+- 重整管理中心的设置布局，并将四个停靠方向归入「标签位置」。 / Reorganized the management center and grouped the four docking directions under **Tab position**.
+- [版本说明 / Release notes](docs/release-notes-v0.4.0.md)
+
 ## 0.3.3
 
 - 文档列表支持按文件名搜索和键盘切换，可在管理中心配置打开搜索的快捷键。 / Search tabs by file name, switch with the keyboard, and assign a search shortcut in the management center.

@@ -17,7 +17,7 @@ public:
     std::shared_ptr<View> remote(uint64_t)const;
     bool contains(HWND)const;
     bool request(Session&,uint64_t,Command,HWND);
-    bool reorder(Session&,uint64_t,uint64_t);
+    bool reorder(Session&,uint64_t,uint64_t,int edge=0);
     void sortByName(Session&,HWND,uint64_t);
     bool drop(Session&,uint64_t,POINT);
     bool joinInto(Session&,uint64_t,HWND);

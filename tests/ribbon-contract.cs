@@ -34,7 +34,8 @@ internal static class RibbonContract {
         var expected=new Dictionary<string,int> {
             {"ootNew",6},{"ootNewIndependent",20},{"ootOpen",15},{"ootRename",51},{"ootSave",13},{"ootRecent",41},
             {"ootShow",8},{"ootGroup",7},{"ootMixed",50},{"ootDetach",19},{"ootJoin",29},{"ootRestore",9},
-            {"ootCenter",47},{"ootWidth",28},{"ootSettings",10},{"ootRefresh",1},{"ootDiagnose",26},{"ootExport",27},{"ootRecover",25}
+            {"ootCenter",47},{"ootWidth",28},{"ootSettings",10},{"ootRefresh",1},{"ootDiagnose",26},{"ootExport",27},{"ootRecover",25},
+            {"ootPinnedGroups",53}
         };
         var results=new List<object>();
         try {
@@ -55,7 +56,8 @@ internal static class RibbonContract {
                     Require(elements.All(e=>e.Name.Namespace==ns),"Foreign UI element namespace.");
                     string[] identifiers=elements.Attributes("id").Select(a=>a.Value).ToArray();
                     Require(identifiers.Length==identifiers.Distinct(StringComparer.Ordinal).Count(),"Duplicate control ID.");
-                    Require(elements.Count(e=>e.Name.LocalName=="group")==3,"Unexpected group count.");
+                    Require(elements.Count(e=>e.Name.LocalName=="group")==4,"Unexpected group count.");
+                    Require(elements.Single(e=>(string)e.Attribute("id")=="ootPinnedGroups").Parent.Attribute("id").Value=="ootVisualGroups","Pinned groups must be in the visual groups section.");
                     var buttons=elements.Where(e=>e.Name==ns+"button").ToArray();
                     Require(buttons.Length==expected.Count,"A command was added or removed without auditing its contract.");
                     foreach(var element in elements.Where(e=>e.Name==ns+"button"||e.Name==ns+"group")) {
@@ -70,7 +72,7 @@ internal static class RibbonContract {
                     var images=elements.Attributes("imageMso").Select(a=>a.Value).Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
                     Require(images.All(s=>!String.IsNullOrWhiteSpace(s)),"Empty image identifier.");
                     File.WriteAllText(Path.Combine(output,host+".xml"),xml);
-                    results.Add(new { host=host, buttons=buttons.Length, groups=3, images=images, callbacksResolved=true });
+                    results.Add(new { host=host, buttons=buttons.Length, groups=4, images=images, callbacksResolved=true });
                 } finally { Marshal.FreeBSTR(value); Marshal.FreeBSTR(id); }
             }
         } finally { if(dispatch!=IntPtr.Zero)Marshal.Release(dispatch);if(ribbon!=IntPtr.Zero)Marshal.Release(ribbon);Marshal.Release(factory); }

@@ -32,6 +32,10 @@ Run 会验证 EXE、ZIP、QA 包及两种 DLL 哈希，按实际 Office PE 位�
 
 专项复测使用 `-Suite mixed-office`，仅在统一 EXE 与 DLL 哈希相同时联合复用已通过的常规生命周期证据，原失败轮保留。`-Action Inspect -JobId <当前任务>` 只回收运行中客机的原生/UIA 状态，不启动已关机虚拟机；输出仍属于私有证据。
 
+连接中断后先用原 `JobId` 执行 `-Action Collect`。没有终态时，修复环境后以新 `JobId` 执行 `-Action Run -ResumeFromJobId <原任务>`，继续使用同一候选目录。宿主机轮询时在 `resume-checkpoint.json` 保存已收到的阶段，客机硬停后仍可复用。续跑只接受同一虚拟机、EXE、ZIP、两种 DLL、实际 Office/Windows 环境及阶段输入的通过记录。报告将跳过的原通过项记为 `reused`，保留原运行 ID 和进程证据；终态回收仍按证据索引验文件大小和哈希。旧报告没有检查点时，使用具体专项补测并在发版核对时引用原证据。
+
+如果前台自动输入明确失败，补测可加 `-OfficeFocusWaitSeconds 90`。等脚本打印混合组阶段后查看来宾画面，只点本轮测试文档。执行器仅接受已核对的 Office 窗口和 PID，并继续实际分组断言。已通过的阶段不因锁屏、驱动遮挡或传输中断而重跑。锁屏或未知进程在上传前阻塞。
+
 文件名排序专项用 `-Suite group-sort`，可用 `-SortHosts` 指定需补测的宿主。实际操作标签右键菜单，检查扩展名前的数字顺序、当前文档、另一组顺序和 Office 进程退出。`-ProbeWordWorkspace` 只在固定来宾的 Word 试件中记录导航窗格几何与透明效果取样，并恢复临时设置。专项结果仍绑定实际载荷哈希。
 
 使用 `-Suite word-appearance` 单独复测 Word 的融合和灰色独立标签。专项记录点击按下、切换成功后的屏幕取色。`-WordOfficeTheme black` 在客机启动 Word 前暂将 Windows 应用配色切为深色、Office 主题切为跟随系统，测试收尾恢复两项原设置。
@@ -89,6 +93,10 @@ Run binds hashes for the unified EXE, ZIP, QA overlay and both DLLs, checks actu
 The development branch also serially runs `tests/mixed-office-runtime.ps1 -Architecture x86` and `tests/powerpoint-live-rename-runtime.ps1 -Architecture x86`. They check three-host mixed groups, shared widths and group window behavior, plus native regular/Strict PPTX rename dialogs, retained editing windows, and post-exit content/format. Both scripts travel in the QA overlay. Unrun or preflight-blocked stages do not count as passed.
 
 Use `-Suite mixed-office` for focused retests only with identical unified EXE/DLL hashes and matching passed lifecycle evidence; retain original failed runs. `-Action Inspect -JobId <current-job>` collects native/UIA state from a running guest without starting a stopped VM. Its output remains private evidence.
+
+After a transport interruption, run `-Action Collect` with the original `JobId` first. If it has no terminal result, resolve the blocker, then use `-Action Run -ResumeFromJobId <previous-job>` with a new job ID and the same candidate directory. The host records already received stages in `resume-checkpoint.json` so they remain available if the guest stops. Reuse matches the VM, EXE, ZIP, both DLLs, Office/Windows environment and stage inputs. Reports mark prior passes as `reused` with the original job and process evidence. Terminal collection still verifies length and hashes against the evidence index. For older reports without a checkpoint, run the relevant focused suite and cite the earlier evidence in the release record.
+
+After an explicit foreground-driver failure, use `-OfficeFocusWaitSeconds 90` for a targeted fallback. Once the runner reports the mixed-group stage, inspect the guest and click only its owned test document. The test confirms the exact Office frame and PID before continuing the actual grouping assertions. Resolve locked desktops and unknown processes before any payload upload.
 
 Use `-Suite group-sort` for focused file-name sorting and `-SortHosts` to select hosts for a retest. The test selects the tab context-menu command and verifies numeric suffix order, the active document, the order in another group, and Office process exit. `-ProbeWordWorkspace` records navigation pane geometry and transparency samples with the guest's Word fixtures and restores temporary settings. Results remain bound to the loaded payload hash.
 

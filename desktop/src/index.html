@@ -16,7 +16,7 @@
     <div class="o-side-foot">为当前用户安装<br>无需管理员权限<br><br>开源软件 · MIT 许可证<br><a class="o-signature" href="https://github.com/xlennart" target="_blank" rel="noopener noreferrer">made by @xlennart</a></div>
    </aside>
    <div class="o-install-main" id="oot-install-ready">
-    <div class="o-language-slot" id="oot-install-language"><label class="o-language"><span id="oot-language-label">界面语言</span><select id="oot-language" aria-labelledby="oot-language-label"><option value="0">跟随系统</option></select></label></div>
+    <div class="o-language-slot" id="oot-install-language"><label class="o-language"><span id="oot-language-label">界面语言</span><i data-lucide="globe" class="o-language-icon" aria-hidden="true"></i><select id="oot-language" aria-labelledby="oot-language-label"><option value="0">跟随系统</option></select></label></div>
     <header><h1>开始使用文档标签</h1><p class="o-sub">为你的 Office，添一份从容。</p></header>
     <div class="o-environment" id="oot-env"><i data-lucide="circle-check" class="o-icon" aria-hidden="true"></i><div><strong id="oot-env-title">正在检查安装环境…</strong><p class="o-env-note" id="oot-env-note">正在读取本机状态。</p></div></div>
     <div><h3>启用这些 Office 应用</h3><div class="o-select-hosts"><label class="o-host-choice"><input type="checkbox" data-install-host="Word" checked><span class="o-letter o-word">W</span>Word</label><label class="o-host-choice"><input type="checkbox" data-install-host="Excel" checked><span class="o-letter o-excel">X</span>Excel</label><label class="o-host-choice"><input type="checkbox" data-install-host="PowerPoint" checked><span class="o-letter o-powerpoint">P</span>PowerPoint</label></div></div>
@@ -36,60 +36,145 @@
    </div>
   </section>
   <section class="o-center" id="oot-center" aria-label="独立管理中心" hidden>
-   <nav class="o-nav" aria-label="管理中心导航"><button data-route="overview" aria-current="page" type="button"><i data-lucide="house" class="o-icon" aria-hidden="true"></i>概览</button><button data-route="appearance" type="button"><i data-lucide="sliders-horizontal" class="o-icon" aria-hidden="true"></i>外观与交互</button><button data-route="repair" type="button"><i data-lucide="wrench" class="o-icon" aria-hidden="true"></i>诊断与修复</button><button data-route="updates" type="button"><i data-lucide="circle-arrow-up" class="o-icon" aria-hidden="true"></i>关于与更新</button><div class="o-nav-foot"><div class="o-language-slot" id="oot-center-language"></div><div class="o-nav-copy">原生 Office 文档标签<br>设置、维护，一处管理。<br><a class="o-signature" href="https://github.com/xlennart" target="_blank" rel="noopener noreferrer">made by @xlennart</a></div></div></nav>
+    <nav class="o-nav" aria-label="管理中心导航">
+     <button data-route="overview" aria-current="page" type="button"><i data-lucide="house" class="o-icon" aria-hidden="true"></i>概览</button>
+     <button data-route="appearance" type="button"><i data-lucide="sliders-horizontal" class="o-icon" aria-hidden="true"></i>外观与交互</button>
+     <button data-route="repair" type="button"><i data-lucide="wrench" class="o-icon" aria-hidden="true"></i>诊断与修复</button>
+     <button data-route="updates" type="button"><i data-lucide="circle-arrow-up" class="o-icon" aria-hidden="true"></i>关于与更新</button>
+     <div class="o-nav-foot">
+      <div class="o-language-slot" id="oot-center-language"></div>
+      <div class="o-nav-copy"><a class="o-signature" href="https://github.com/xlennart" target="_blank" rel="noopener noreferrer">made by @xlennart</a></div>
+     </div>
+    </nav>
    <main class="o-center-main" id="oot-page-overview">
     <div class="o-page-scroll">
-    <header><div class="o-title-row"><div><h1>让文档，井然有序</h1><p class="o-sub">管理你的 Office 标签与使用偏好。</p></div><span class="o-pill">当前用户</span></div><div class="o-status-line"><i data-lucide="circle-check" class="o-icon" aria-hidden="true"></i>组件已安装，等待下次启动 Office</div></header>
-    <section class="o-plain-row" id="oot-mixed-controls" aria-label="混合 Office 标签组"><label for="oot-mixed-host">混合 Office 标签组</label><div class="o-right-actions"><select id="oot-mixed-host" aria-label="Office 应用"><option value="Word">Word</option><option value="Excel">Excel</option><option value="PowerPoint">PowerPoint</option></select><button class="o-btn" id="oot-mixed-open" type="button">选择文档分组…</button></div></section>
+    <header class="o-overview-heading">
+     <h1>概览</h1>
+     <div class="o-status-line"><i data-lucide="circle-check" class="o-icon" aria-hidden="true"></i>组件已安装，等待下次启动 Office</div>
+    </header>
     <div class="o-apps" id="oot-app-cards"><div class="o-app-card"><div class="o-app-title"><span class="o-letter o-word">W</span>Word</div><div class="o-app-desc"><span>正在读取注册状态…</span><span>正在读取运行状态…</span></div><label class="o-toggle"><input type="checkbox" data-enabled-host="Word" checked><span>启用标签</span></label></div><div class="o-app-card"><div class="o-app-title"><span class="o-letter o-excel">X</span>Excel</div><div class="o-app-desc"><span>正在读取注册状态…</span><span>正在读取运行状态…</span></div><label class="o-toggle"><input type="checkbox" data-enabled-host="Excel" checked><span>启用标签</span></label></div><div class="o-app-card"><div class="o-app-title"><span class="o-letter o-powerpoint">P</span>PowerPoint</div><div class="o-app-desc"><span>正在读取注册状态…</span><span>正在读取运行状态…</span></div><label class="o-toggle"><input type="checkbox" data-enabled-host="PowerPoint" checked><span>启用标签</span></label></div></div>
-    <div><div class="o-plain-row"><div><strong>做成你喜欢的样子</strong><p>调整标签主题、宽度、样式与关闭习惯。</p></div><div class="o-right-actions"><button class="o-btn" data-route="guide" type="button">设置引导</button><button class="o-btn" data-route="appearance" type="button">外观设置</button></div></div><div class="o-plain-row"><div><strong>标签没有显示？</strong><p>检查 Office 加载状态，导出脱敏诊断或修复组件。</p></div><div class="o-right-actions"><a class="o-btn" href="https://github.com/xlennart/openOfficeTab/issues/new/choose" target="_blank" rel="noopener noreferrer">到 GitHub 反馈</a><button class="o-btn" data-route="repair" type="button">检查加载</button></div></div></div>
+    <div class="o-center-card o-overview-actions">
+     <section class="o-plain-row" id="oot-mixed-controls" aria-label="混合 Office 标签组">
+      <label for="oot-mixed-host">混合 Office 标签组</label>
+      <div class="o-right-actions">
+       <select id="oot-mixed-host" aria-label="Office 应用"><option value="Word">Word</option><option value="Excel">Excel</option><option value="PowerPoint">PowerPoint</option></select>
+       <button class="o-btn" id="oot-mixed-open" type="button">选择文档分组…</button>
+      </div>
+     </section>
+     <div class="o-plain-row">
+      <strong>外观与交互</strong>
+      <div class="o-right-actions"><button class="o-btn" data-route="guide" type="button">设置引导</button><button class="o-btn" data-route="appearance" type="button">外观设置</button></div>
+     </div>
+     <div class="o-plain-row">
+      <strong>诊断与修复</strong>
+      <div class="o-right-actions"><a class="o-btn" href="https://github.com/xlennart/openOfficeTab/issues/new/choose" target="_blank" rel="noopener noreferrer">到 GitHub 反馈</a><button class="o-btn" data-route="repair" type="button">检查加载</button></div>
+     </div>
+     <section class="o-plain-row" id="oot-settings-transfer" aria-labelledby="oot-settings-transfer-label">
+      <strong id="oot-settings-transfer-label">设置迁移</strong>
+      <div class="o-right-actions">
+       <button class="o-btn" id="oot-export-settings" type="button">导出设置</button>
+       <button class="o-btn" id="oot-import-settings" type="button">导入设置</button>
+      </div>
+     </section>
+    </div>
     </div>
     <div class="o-bottom"><span class="o-note"><i data-lucide="info" class="o-icon" aria-hidden="true"></i>启用或停用在下次启动对应应用时生效。</span><button class="o-btn o-primary" id="oot-apply-hosts" type="button">应用更改</button><span class="o-toast" data-toast aria-live="polite"></span></div>
    </main>
    <main class="o-center-main" id="oot-page-appearance" hidden>
-    <header><h1>外观与交互</h1><p class="o-sub">先看看效果，再决定怎么用。</p></header>
-    <div class="o-preview"><div class="o-preview-toolbar"><span>即时预览</span><div class="o-host-tabs" aria-label="预览宿主"><button data-preview-host="Word" aria-pressed="true" type="button">Word</button><button data-preview-host="Excel" aria-pressed="false" type="button">Excel</button><button data-preview-host="PowerPoint" aria-pressed="false" type="button">PowerPoint</button></div></div><div class="o-sample" id="oot-sample" data-theme="auto" data-style="open"><div class="o-file-tabs" id="oot-file-tabs" role="tablist" aria-label="文档标签预览"></div><div class="o-sample-content" id="oot-preview-content" role="tabpanel"><p class="o-sample-title" id="oot-sample-title">会议纪要.docx</p><div class="o-sample-lines" aria-hidden="true"><span></span><span></span><span></span></div></div></div><div class="o-preview-caption">外观设置在 Word、Excel 和 PowerPoint 间共享。</div></div>
-    <div class="o-settings-grid"><div><span class="o-control-label">标签主题</span><div class="o-segment" aria-label="标签主题"><button data-theme="auto" aria-pressed="true" type="button">跟随 Office</button><button data-theme="light" aria-pressed="false" type="button">浅色</button><button data-theme="dark" aria-pressed="false" type="button">深色</button><button data-theme="system" aria-pressed="false" type="button">跟随系统</button></div></div><div><span class="o-control-label">标签样式</span><div class="o-segment" aria-label="标签样式"><button data-style="open" aria-pressed="true" type="button">融合开口</button><button data-style="panel" aria-pressed="false" type="button">独立标签</button></div></div><div><label class="o-control-label" for="oot-width-mode">宽度策略</label><select class="o-field" id="oot-width-mode"><option value="shrink">自动压缩</option><option value="fixed">固定宽度</option><option value="title">按标题调整</option></select></div><div><label class="o-control-label" for="oot-overflow-mode">标签过多时</label><select class="o-field" id="oot-overflow-mode"><option value="wrap">自动多行</option><option value="scroll">单行滚动</option></select></div>
-<div><label class="o-control-label" for="oot-max-rows">最多显示行数</label><select class="o-field" id="oot-max-rows"><option value="2">2 行</option><option value="3">3 行</option><option value="4">4 行（推荐）</option><option value="5">5 行</option><option value="6">6 行</option></select></div><div><div class="o-control-head"><label for="oot-tab-width">默认标签宽度</label><output class="o-number" id="oot-width-value">120 DIP</output></div><input class="o-range" id="oot-tab-width" type="range" min="80" max="360" step="4" value="120"></div></div>
-    <div class="o-inline-switches"><label class="o-toggle"><input type="checkbox" id="oot-visible">显示标签栏</label><label class="o-toggle"><input type="checkbox" id="oot-group">单任务栏模式</label><label class="o-toggle"><input type="checkbox" id="oot-auto-mixed-group">自动加入混合 Office 标签组</label><label class="o-toggle"><input type="checkbox" id="oot-auto-hide">单标签时自动隐藏</label><label class="o-toggle"><input type="checkbox" id="oot-double-close">双击标签关闭文档</label><label class="o-toggle"><input type="checkbox" id="oot-bold-active">加粗当前标签标题</label><label class="o-toggle"><input type="checkbox" id="oot-accent-hover">悬停时突出强调线</label><label class="o-toggle"><input type="checkbox" id="oot-sidebar-edge">在窗口边缘唤出已收起的侧栏</label></div>
-    <div class="o-settings-grid">
-     <div><label class="o-control-label" for="oot-position">标签栏位置</label><select class="o-field" id="oot-position"><option value="1">文档上方</option><option value="3">文档下方</option><option value="0">标签置于左侧</option><option value="2">标签置于右侧</option></select></div>
-     <div><div class="o-control-head"><label for="oot-sidebar-width">侧栏宽度</label><output class="o-number" id="oot-sidebar-width-value">120 DIP</output></div><input class="o-range" id="oot-sidebar-width" type="range" min="80" max="360" step="1" value="120"></div>
-     <div><label class="o-control-label" for="oot-frame-close">关闭同应用组的窗口时</label><select class="o-field" id="oot-frame-close"><option value="0">每次询问</option><option value="1">只关闭当前文档</option><option value="2">关闭本组全部文档</option></select></div>
-     <div><label class="o-control-label" for="oot-accent-position">强调线位置</label><select class="o-field" id="oot-accent-position"><option value="1">强调线：顶部</option><option value="0">强调线：底部</option><option value="2">强调线：无</option></select></div>
-     <div><label class="o-control-label" for="oot-bar-color">标签栏颜色</label><div class="o-shortcut-field"><input class="o-field" type="color" id="oot-bar-color" value="#f0f0f0"><button class="o-btn" id="oot-reset-bar-color" type="button">恢复默认颜色</button></div></div>
-     <div><label class="o-control-label" for="oot-panel-color">独立标签栏配色</label><select class="o-field" id="oot-panel-color"><option value="white">白栏灰签</option><option value="gray">灰栏白签</option></select></div>
-     <div><label class="o-control-label" for="oot-center-theme">管理中心主题</label><select class="o-field" id="oot-center-theme"><option value="0">浅色</option><option value="1">跟随系统</option><option value="2">跟随 Office</option></select></div>
-     <div><span class="o-control-label" id="oot-shortcut-next-label">切换到下一个标签</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-next" type="button" data-shortcut="shortcutNext" aria-labelledby="oot-shortcut-next-label oot-shortcut-next" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-next-clear" type="button" data-clear-shortcut="shortcutNext" aria-labelledby="oot-shortcut-next-clear oot-shortcut-next-label">清除</button></div></div>
-     <div><span class="o-control-label" id="oot-shortcut-previous-label">切换到上一个标签</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-previous" type="button" data-shortcut="shortcutPrevious" aria-labelledby="oot-shortcut-previous-label oot-shortcut-previous" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-previous-clear" type="button" data-clear-shortcut="shortcutPrevious" aria-labelledby="oot-shortcut-previous-clear oot-shortcut-previous-label">清除</button></div></div>
-     <div><span class="o-control-label" id="oot-shortcut-toggle-label">显示或隐藏标签栏</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-toggle" type="button" data-shortcut="shortcutToggle" aria-labelledby="oot-shortcut-toggle-label oot-shortcut-toggle" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-toggle-clear" type="button" data-clear-shortcut="shortcutToggle" aria-labelledby="oot-shortcut-toggle-clear oot-shortcut-toggle-label">清除</button></div></div>
-     <div><span class="o-control-label" id="oot-shortcut-sidebar-label">收起或展开侧边标签栏</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-sidebar" type="button" data-shortcut="shortcutSidebar" aria-labelledby="oot-shortcut-sidebar-label oot-shortcut-sidebar" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-sidebar-clear" type="button" data-clear-shortcut="shortcutSidebar" aria-labelledby="oot-shortcut-sidebar-clear oot-shortcut-sidebar-label">清除</button></div></div>
-     <div><span class="o-control-label" id="oot-shortcut-search-label">搜索标签</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-search" type="button" data-shortcut="shortcutSearch" aria-labelledby="oot-shortcut-search-label oot-shortcut-search" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-search-clear" type="button" data-clear-shortcut="shortcutSearch" aria-labelledby="oot-shortcut-search-clear oot-shortcut-search-label">清除</button></div></div>
+    <header class="o-settings-header">
+     <h1>外观与交互</h1>
+     <div class="o-settings-tabs" id="oot-settings-tabs" role="tablist" aria-label="设置分类">
+      <button type="button" role="tab" id="oot-settings-tab-style" aria-selected="true" aria-controls="oot-settings-panel-style">标签外观</button>
+      <button type="button" role="tab" id="oot-settings-tab-layout" aria-selected="false" aria-controls="oot-settings-panel-layout" tabindex="-1">布局与行为</button>
+      <button type="button" role="tab" id="oot-settings-tab-shortcuts" aria-selected="false" aria-controls="oot-settings-panel-shortcuts" tabindex="-1">快捷键</button>
+     </div>
+    </header>
+    <div class="o-page-scroll" id="oot-settings-scroll">
+     <div class="o-preview" id="oot-settings-preview"><div class="o-preview-toolbar"><span>即时预览</span><div class="o-host-tabs" aria-label="预览宿主"><button data-preview-host="Word" aria-pressed="true" type="button">Word</button><button data-preview-host="Excel" aria-pressed="false" type="button">Excel</button><button data-preview-host="PowerPoint" aria-pressed="false" type="button">PowerPoint</button></div></div><div class="o-sample" id="oot-sample" data-theme="auto" data-style="open"><div class="o-file-tabs" id="oot-file-tabs" role="tablist" aria-label="文档标签预览"></div><div class="o-sample-content" id="oot-preview-content" role="tabpanel"><p class="o-sample-title" id="oot-sample-title">会议纪要.docx</p><div class="o-sample-lines" aria-hidden="true"><span></span><span></span></div></div></div></div>
+     <div class="o-settings-panel" id="oot-settings-panel-style" role="tabpanel" aria-labelledby="oot-settings-tab-style" data-settings-panel>
+      <section class="o-setting-group">
+       <div class="o-setting-card">
+        <div class="o-setting"><span class="o-control-label">标签主题</span><div class="o-segment" role="group" aria-label="标签主题"><button data-theme="auto" aria-pressed="true" type="button">跟随 Office</button><button data-theme="light" aria-pressed="false" type="button">浅色</button><button data-theme="dark" aria-pressed="false" type="button">深色</button><button data-theme="system" aria-pressed="false" type="button">跟随系统</button></div></div>
+        <div class="o-setting"><span class="o-control-label">标签样式</span><div class="o-segment" role="group" aria-label="标签样式"><button data-style="open" aria-pressed="true" type="button">融合开口</button><button data-style="panel" aria-pressed="false" type="button">独立标签</button></div></div>
+        <div class="o-setting"><label class="o-control-label" for="oot-panel-color">独立标签栏配色</label><select class="o-field" id="oot-panel-color"><option value="white">白栏灰签</option><option value="gray">灰栏白签</option></select></div>
+        <div class="o-setting"><label class="o-control-label" for="oot-bar-color">标签栏颜色</label><div class="o-shortcut-field"><input class="o-field" type="color" id="oot-bar-color" value="#f0f0f0"><button class="o-btn" id="oot-reset-bar-color" type="button">恢复默认颜色</button></div></div>
+        <div class="o-setting"><label class="o-control-label" for="oot-accent-position">强调线位置</label><select class="o-field" id="oot-accent-position"><option value="1">强调线：顶部</option><option value="0">强调线：底部</option><option value="2">强调线：无</option></select></div>
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-accent-hover"><span>悬停时突出强调线</span></label>
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-bold-active"><span>加粗当前标签标题</span></label>
+       </div>
+      </section>
+      <section class="o-setting-group">
+       <div class="o-setting-card">
+        <div class="o-setting"><label class="o-control-label" for="oot-center-theme">管理中心主题</label><select class="o-field" id="oot-center-theme"><option value="0">浅色</option><option value="1">跟随系统</option><option value="2">跟随 Office</option></select></div>
+       </div>
+      </section>
+     </div>
+     <div class="o-settings-panel" id="oot-settings-panel-layout" role="tabpanel" aria-labelledby="oot-settings-tab-layout" data-settings-panel hidden>
+      <section class="o-setting-group">
+       <div class="o-setting-card">
+        <div class="o-setting"><label class="o-control-label" for="oot-position">标签栏位置</label><select class="o-field" id="oot-position"><option value="1">文档上方</option><option value="3">文档下方</option><option value="0">标签置于左侧</option><option value="2">标签置于右侧</option></select></div>
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-visible"><span>显示标签栏</span></label>
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-auto-hide"><span>单标签时自动隐藏</span></label>
+       </div>
+      </section>
+      <section class="o-setting-group">
+       <h2>横向标签栏</h2>
+       <div class="o-setting-card">
+        <div class="o-setting"><label class="o-control-label" for="oot-width-mode">宽度策略</label><select class="o-field" id="oot-width-mode"><option value="shrink">自动压缩</option><option value="fixed">固定宽度</option><option value="title">按标题调整</option></select></div>
+        <div class="o-setting"><label for="oot-tab-width">默认标签宽度</label><div class="o-setting-range"><input class="o-range" id="oot-tab-width" type="range" min="80" max="360" step="4" value="120"><output class="o-number" id="oot-width-value">120 DIP</output></div></div>
+        <div class="o-setting"><label class="o-control-label" for="oot-overflow-mode">标签过多时</label><select class="o-field" id="oot-overflow-mode"><option value="wrap">自动多行</option><option value="scroll">单行滚动</option></select></div>
+        <div class="o-setting"><label class="o-control-label" for="oot-max-rows">最多显示行数</label><select class="o-field" id="oot-max-rows"><option value="2">2 行</option><option value="3">3 行</option><option value="4">4 行（推荐）</option><option value="5">5 行</option><option value="6">6 行</option></select></div>
+       </div>
+      </section>
+      <section class="o-setting-group">
+       <h2>侧边标签栏</h2>
+       <div class="o-setting-card">
+        <div class="o-setting"><label for="oot-sidebar-width">侧栏宽度</label><div class="o-setting-range"><input class="o-range" id="oot-sidebar-width" type="range" min="80" max="360" step="1" value="120"><output class="o-number" id="oot-sidebar-width-value">120 DIP</output></div></div>
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-sidebar-edge"><span>在窗口边缘唤出已收起的侧栏</span></label>
+       </div>
+      </section>
+      <section class="o-setting-group">
+       <h2>分组与关闭</h2>
+       <div class="o-setting-card">
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-group"><span>单任务栏模式</span></label>
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-auto-mixed-group"><span>自动加入混合 Office 标签组</span></label>
+        <label class="o-toggle o-setting-switch"><input type="checkbox" id="oot-double-close"><span>双击标签关闭文档</span></label>
+        <div class="o-setting"><label class="o-control-label" for="oot-frame-close">关闭同应用组的窗口时</label><select class="o-field" id="oot-frame-close"><option value="0">每次询问</option><option value="1">只关闭当前文档</option><option value="2">关闭本组全部文档</option></select></div>
+       </div>
+      </section>
+     </div>
+     <div class="o-settings-panel" id="oot-settings-panel-shortcuts" role="tabpanel" aria-labelledby="oot-settings-tab-shortcuts" data-settings-panel hidden>
+      <section class="o-setting-group">
+       <div class="o-setting-card">
+        <div class="o-setting"><span class="o-control-label" id="oot-shortcut-search-label">搜索标签</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-search" type="button" data-shortcut="shortcutSearch" aria-labelledby="oot-shortcut-search-label oot-shortcut-search" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-search-clear" type="button" data-clear-shortcut="shortcutSearch" aria-labelledby="oot-shortcut-search-clear oot-shortcut-search-label">清除</button></div></div>
+        <div class="o-setting"><span class="o-control-label" id="oot-shortcut-next-label">切换到下一个标签</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-next" type="button" data-shortcut="shortcutNext" aria-labelledby="oot-shortcut-next-label oot-shortcut-next" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-next-clear" type="button" data-clear-shortcut="shortcutNext" aria-labelledby="oot-shortcut-next-clear oot-shortcut-next-label">清除</button></div></div>
+        <div class="o-setting"><span class="o-control-label" id="oot-shortcut-previous-label">切换到上一个标签</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-previous" type="button" data-shortcut="shortcutPrevious" aria-labelledby="oot-shortcut-previous-label oot-shortcut-previous" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-previous-clear" type="button" data-clear-shortcut="shortcutPrevious" aria-labelledby="oot-shortcut-previous-clear oot-shortcut-previous-label">清除</button></div></div>
+        <div class="o-setting"><span class="o-control-label" id="oot-shortcut-toggle-label">显示或隐藏标签栏</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-toggle" type="button" data-shortcut="shortcutToggle" aria-labelledby="oot-shortcut-toggle-label oot-shortcut-toggle" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-toggle-clear" type="button" data-clear-shortcut="shortcutToggle" aria-labelledby="oot-shortcut-toggle-clear oot-shortcut-toggle-label">清除</button></div></div>
+        <div class="o-setting"><span class="o-control-label" id="oot-shortcut-sidebar-label">收起或展开侧边标签栏</span><div class="o-shortcut-field"><button class="o-btn" id="oot-shortcut-sidebar" type="button" data-shortcut="shortcutSidebar" aria-labelledby="oot-shortcut-sidebar-label oot-shortcut-sidebar" aria-pressed="false">未设置</button><button class="o-btn" id="oot-shortcut-sidebar-clear" type="button" data-clear-shortcut="shortcutSidebar" aria-labelledby="oot-shortcut-sidebar-clear oot-shortcut-sidebar-label">清除</button></div></div>
+       </div>
+      </section>
+     </div>
     </div>
-    <div class="o-plain-row"><strong>设置迁移</strong><div class="o-right-actions"><button class="o-btn" id="oot-export-settings" type="button">导出设置</button><button class="o-btn" id="oot-import-settings" type="button">导入设置</button></div></div>
-    <details class="o-document-settings">
-     <summary>文档标签设置</summary>
-     <div class="o-settings-grid">
-      <div><label class="o-control-label" for="oot-document-host">Office 应用</label><select class="o-field" id="oot-document-host"><option value="Word">Word</option><option value="Excel">Excel</option><option value="PowerPoint">PowerPoint</option></select></div>
-      <div><label class="o-control-label" for="oot-document-choice">文档</label><select class="o-field" id="oot-document-choice" disabled></select></div>
-     </div>
-     <div class="o-right-actions"><button class="o-btn" id="oot-load-documents" type="button">读取打开的文档</button><button class="o-btn o-danger" id="oot-clear-documents" type="button" disabled>清除本应用已记住的文件设置</button></div>
-     <div id="oot-document-options" hidden>
-      <div class="o-inline-switches"><label class="o-toggle"><input type="checkbox" id="oot-document-locked">锁定标签</label><label class="o-toggle"><input type="checkbox" id="oot-document-independent">在独立窗口中显示</label></div>
-      <div class="o-settings-grid"><div><label class="o-control-label" for="oot-document-width">此文档的标签宽度（DIP）</label><input class="o-field" type="number" id="oot-document-width" min="80" max="360" step="1"></div>
-       <div class="o-right-actions"><button class="o-btn" id="oot-apply-document-width" type="button">应用设置</button><button class="o-btn" id="oot-default-document-width" type="button">恢复默认</button><button class="o-btn" id="oot-reset-document" type="button">重置此文件的标签设置</button></div></div>
-     </div>
-    </details>
     <div class="o-bottom"><button class="o-link" id="oot-reset-appearance" type="button">恢复默认</button><div class="o-right-actions"><button class="o-btn" id="oot-cancel-appearance" type="button">取消更改</button><button class="o-btn o-primary" id="oot-apply-appearance" type="button">应用设置</button></div><span class="o-toast" data-toast aria-live="polite"></span></div>
    </main>
    <main class="o-center-main" id="oot-page-repair" hidden>
-    <header><h1>诊断与修复</h1><p class="o-sub">先检查状态，再选择需要的恢复操作。</p></header>
-    <div class="o-diagnostic"><div class="o-plain-row"><strong>Office 位数</strong><span>尚未检查</span></div><div class="o-plain-row"><strong>已安装组件</strong><span>尚未检查</span></div><div class="o-plain-row"><strong>实际运行载荷</strong><span id="oot-loaded-state">等待 Office 启动后核对</span></div></div>
-    <div class="o-right-actions" style="justify-content:flex-start"><button class="o-btn o-primary" id="oot-run-diagnostics" type="button">重新检查</button><button class="o-btn" id="oot-export-preview" type="button">导出诊断与日志</button><a class="o-btn" href="https://github.com/xlennart/openOfficeTab/issues/new/choose" target="_blank" rel="noopener noreferrer">到 GitHub 反馈</a></div>
+    <div class="o-page-scroll">
+    <header><h1>诊断与修复</h1></header>
+    <div class="o-diagnostic">
+     <div class="o-plain-row"><strong>Office 位数</strong><span>尚未检查</span></div>
+     <div class="o-plain-row"><strong>已安装组件</strong><span>尚未检查</span></div>
+     <div class="o-plain-row"><strong>实际运行载荷</strong><span id="oot-loaded-state">等待 Office 启动后核对</span></div>
+     <div class="o-diagnostic-actions"><button class="o-btn o-primary" id="oot-run-diagnostics" type="button">重新检查</button><button class="o-btn" id="oot-export-preview" type="button">导出诊断与日志</button><a class="o-btn" href="https://github.com/xlennart/openOfficeTab/issues/new/choose" target="_blank" rel="noopener noreferrer">到 GitHub 反馈</a></div>
+    </div>
     <pre class="o-json" id="oot-diagnostic-preview" hidden>{ "host": "Word", "architecture": "x64", "installed": true,
   "loadedPayload": "not_running", "documentDataIncluded": false }</pre>
-    <div><div class="o-plain-row"><div><strong>修复加载组件</strong><p>重新配置组件。保存并退出 Office 后进行。</p></div><button class="o-btn" id="oot-repair" type="button">修复</button></div><div class="o-plain-row"><div><strong>重新运行安装向导</strong><p>添加 Office 应用组件或重新安装管理中心。</p></div><button class="o-btn" data-route="installer" type="button">打开安装器</button></div><div class="o-plain-row"><div><strong>移除 openOfficeTab</strong><p>默认保留设置与文件历史，便于以后重新使用。</p></div><button class="o-btn o-danger" id="oot-uninstall" type="button">卸载</button></div></div>
-    <div class="o-bottom"><span class="o-note">诊断不包含文档名称、路径、正文或账号。</span><span class="o-toast" data-toast aria-live="polite"></span></div>
+    <div class="o-center-card">
+     <div class="o-plain-row"><strong>修复加载组件</strong><button class="o-btn" id="oot-repair" type="button">修复</button></div>
+     <div class="o-plain-row"><strong>重新运行安装向导</strong><button class="o-btn" data-route="installer" type="button">打开安装器</button></div>
+     <div class="o-plain-row"><strong>移除 openOfficeTab</strong><button class="o-btn o-danger" id="oot-uninstall" type="button">卸载</button></div>
+    </div>
+    </div>
+    <div class="o-bottom"><span class="o-toast" data-toast aria-live="polite"></span></div>
    </main>
    <main class="o-center-main" id="oot-page-guide" hidden>
     <div class="o-page-scroll">
@@ -147,17 +232,31 @@
    </main>
    <main class="o-center-main" id="oot-page-updates" hidden>
     <div class="o-page-scroll">
-    <header class="o-about"><img class="o-brand" data-brand alt=""><div><h1>openOfficeTab</h1><p class="o-sub">原生 Office 文档标签 · 开源，让办公更顺手。</p></div></header>
-    <div class="o-update-box"><div class="o-update-top"><div class="o-update-state"><i data-lucide="package-check" class="o-icon" aria-hidden="true"></i><div><strong id="oot-update-heading" style="font-weight:500">版本与更新</strong><p class="o-small" id="oot-update-description">管理中心版本</p></div></div><div class="o-right-actions"><button class="o-btn" id="oot-check-update" type="button">检查更新</button></div></div><div class="o-update-detail" id="oot-update-result" aria-live="polite" hidden><div><strong id="oot-update-result-title" style="font-weight:500">发现可用更新</strong><p class="o-small" id="oot-update-result-note">包含兼容性与稳定性改进。</p></div><button class="o-btn o-primary" id="oot-install-update" type="button">查看更新</button></div></div>
+    <div class="o-update-box">
+     <div class="o-update-summary">
+      <div class="o-update-version">
+       <h1 id="oot-update-heading">版本与更新</h1>
+       <p class="o-small" id="oot-update-description">管理中心版本</p>
+      </div>
+      <div class="o-update-result" id="oot-update-result" aria-live="polite" hidden>
+       <strong id="oot-update-result-title"></strong>
+       <p class="o-small" id="oot-update-result-note"></p>
+      </div>
+      <div class="o-right-actions">
+       <button class="o-btn" id="oot-check-update" type="button">检查更新</button>
+       <button class="o-btn o-primary" id="oot-install-update" type="button" hidden>查看更新</button>
+      </div>
+     </div>
+    </div>
     <div class="o-update-preferences">
      <div class="o-plain-row"><label for="oot-update-channel">更新通道</label><div class="o-right-actions"><span title="Beta 版用于测试，稳定性仍待验证。切换通道不会自动降级。" tabindex="0" role="img" aria-label="更新通道说明"><i data-lucide="info" class="o-icon" aria-hidden="true"></i></span><select id="oot-update-channel" aria-label="更新通道"><option value="stable">正式版</option><option value="beta">Beta 版</option></select></div></div>
-     <div class="o-plain-row"><div><strong>自动检查更新</strong><p>管理中心打开时检查所选通道的更新。</p></div><label class="o-toggle"><input type="checkbox" id="oot-auto-check" aria-label="自动检查更新"></label></div>
-     <div class="o-plain-row"><div><strong>自动下载更新</strong><p>后台下载并校验更新，安装前保留确认。</p></div><label class="o-toggle"><input type="checkbox" id="oot-auto-download" aria-label="自动下载更新"></label></div>
-     <div class="o-plain-row"><div><strong>自动安装更新</strong><p>退出 Office 后自动安装，保留设置。</p></div><label class="o-toggle"><input type="checkbox" id="oot-auto-install" aria-label="自动安装更新"></label></div>
+     <label class="o-plain-row o-toggle"><strong>自动检查更新</strong><input type="checkbox" id="oot-auto-check"></label>
+     <label class="o-plain-row o-toggle"><strong>自动下载更新</strong><input type="checkbox" id="oot-auto-download"></label>
+     <label class="o-plain-row o-toggle"><strong>自动安装更新</strong><input type="checkbox" id="oot-auto-install"></label>
     </div>
-    <div class="o-community"><i data-lucide="heart" class="o-icon" aria-hidden="true"></i><div class="o-community-copy"><strong>支持项目</strong></div><div class="oot-support-actions"><a class="o-btn o-star-btn" href="https://github.com/xlennart/openOfficetab" target="_blank" rel="noopener noreferrer"><i data-lucide="star" class="o-icon" aria-hidden="true"></i>在 GitHub 上点 Star<i data-lucide="arrow-up-right" class="o-icon" aria-hidden="true"></i></a><a class="o-btn" href="https://afdian.com/a/xlennart?utm_source=copylink&amp;utm_medium=link" target="_blank" rel="noopener noreferrer"><i data-lucide="heart" class="o-icon" aria-hidden="true"></i>爱发电赞助<i data-lucide="arrow-up-right" class="o-icon" aria-hidden="true"></i></a></div></div>
+    <div class="o-community o-update-support"><strong>支持项目</strong><div class="oot-support-actions"><a class="o-btn o-star-btn" href="https://github.com/xlennart/openOfficetab" target="_blank" rel="noopener noreferrer"><i data-lucide="star" class="o-icon" aria-hidden="true"></i>在 GitHub 上点 Star<i data-lucide="arrow-up-right" class="o-icon" aria-hidden="true"></i></a><a class="o-btn" href="https://afdian.com/a/xlennart?utm_source=copylink&amp;utm_medium=link" target="_blank" rel="noopener noreferrer">爱发电赞助<i data-lucide="arrow-up-right" class="o-icon" aria-hidden="true"></i></a></div></div>
+    </div>
     <div class="o-footer-links"><a href="https://github.com/xlennart/openOfficetab" target="_blank" rel="noopener noreferrer"><i data-lucide="code-xml" class="o-icon" aria-hidden="true"></i>GitHub 项目</a><a href="https://github.com/xlennart/openOfficetab/releases" target="_blank" rel="noopener noreferrer">发布说明<i data-lucide="arrow-up-right" class="o-icon" aria-hidden="true"></i></a><a href="https://github.com/xlennart/openOfficetab/issues" target="_blank" rel="noopener noreferrer">反馈问题<i data-lucide="arrow-up-right" class="o-icon" aria-hidden="true"></i></a><span class="o-small">MIT 许可证</span><a class="o-signature" href="https://github.com/xlennart" target="_blank" rel="noopener noreferrer">made by @xlennart</a></div>
-    </div>
     <div class="o-bottom"><span class="o-note">更新不会强制关闭你的文档。</span><span class="o-toast" data-toast aria-live="polite"></span></div>
    </main>
   </section>

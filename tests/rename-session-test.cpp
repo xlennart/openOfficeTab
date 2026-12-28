@@ -174,7 +174,35 @@ void run(Host host, const wchar_t* suffix, int format, int sequence){
     view->identity=window.as<IUnknown>();view->path=original;view->manualTabWidth=196;view->locked=true;
     session->views.push_back(view);session->activeId=1;assert(session->refresh());
     using documentrename::Result;
-    if(format==3||format==4){
+    const auto folder=root+L"\\collected";
+    const auto moved=folder+L"\\original"+suffix;
+    if(sequence>=9){
+        assert(CreateDirectoryW(folder.c_str(),nullptr));
+        const storage::Store store(root);
+        const auto appHost=static_cast<unsigned>(host);
+        const auto key=visualgroups::documentKey(appHost,original);
+        assert(session->visualGroups.commit(store,[&](auto& workspace){
+            if(!workspace.create(key,L"Collection"))return false;
+            const auto group=workspace.group(key);
+            return workspace.setPin(group,visualgroups::Pin::manual)&&workspace.rememberPinnedFile(key,appHost,original);
+        }));
+        const auto group=session->visualGroups.group(key);
+        session->find(1)->locked=false;
+        assert(session->relocateDocument(1,original,moved,group)==Result::failed&&saves==0&&closes==0);
+        saved=true;
+        writeFile(moved,"collision");
+        assert(session->relocateDocument(1,original,moved,group)==Result::failed&&closes==0);
+        assert(readFile(moved)=="collision"&&readFile(original)==originalBytes&&DeleteFileW(moved.c_str()));
+        cancelClose=true;
+        assert(session->relocateDocument(1,original,moved,group)==Result::failed&&open&&exists(original)&&!exists(moved));
+        cancelClose=false;
+        assert(session->relocateDocument(1,original,moved,group)==Result::renamed&&open&&path==moved);
+        assert(saves==0&&saveAsCalls==0&&!exists(original)&&readFile(moved)==originalBytes);
+        visualgroups::Workspace reloaded;
+        assert(reloaded.refresh(store)&&reloaded.group(key)==0);
+        assert(reloaded.group(visualgroups::documentKey(appHost,moved))==group);
+        assert(reloaded.pinnedFiles(group,appHost)==std::vector<std::wstring>{moved});
+    }else if(format==3||format==4){
         assert(session->renameFile(1,L"rejected")==Result::failed&&saves==0&&closes==0&&open);
         assert(readFile(original)==originalBytes&&!exists(file(L"rejected")));
     }else if(format==1||format==2){
@@ -256,9 +284,10 @@ void run(Host host, const wchar_t* suffix, int format, int sequence){
     }
     session.reset();
     DestroyWindow(native);
+    if(sequence>=9)assert(DeleteFileW(moved.c_str())&&RemoveDirectoryW(folder.c_str()));
     for(auto name:{L"original",L"renamed",L"existing",L"appeared-during-save",L"appeared-after-close",L"outside-backup"})
         DeleteFileW(file(name).c_str());
-    for(auto name:{L"settings.ini",L"documents.ini"})DeleteFileW((root+L"\\"+name).c_str());
+    for(auto name:{L"settings.ini",L"documents.ini",L"visual-groups.ini"})DeleteFileW((root+L"\\"+name).c_str());
     assert(RemoveDirectoryW(root.c_str()));
 }
 
@@ -273,6 +302,9 @@ int main(){
     run(Host::PowerPoint,L".PPTX",2,6);
     run(Host::PowerPoint,L".pptx",3,7);
     run(Host::PowerPoint,L".pptx",4,8);
+    run(Host::Word,L".docx",0,9);
+    run(Host::Excel,L".xlsx",0,10);
+    run(Host::PowerPoint,L".pptx",1,11);
     CoUninitialize();
-    std::cout<<"Native no-overwrite rename, Office cancellation/reopen, file identity, and PowerPoint package formats passed.\n";
+    std::cout<<"Native rename, folder move, cancellation/reopen, visual group paths and PowerPoint package formats passed.\n";
 }

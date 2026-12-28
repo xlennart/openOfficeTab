@@ -1,11 +1,14 @@
-param([ValidateSet('x64','x86')][string]$Architecture='x64',[string]$OutputDirectory)
+param([ValidateSet('x64','x86')][string]$Architecture='x64',[string]$OutputDirectory,
+      [ValidateSet('Word','Excel','PowerPoint')][string[]]$Hosts=@('Word','Excel','PowerPoint'))
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'scripts/desktop-context.ps1')
-if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Architecture=$Architecture;OutputDirectory=$OutputDirectory}){return}
+if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Architecture=$Architecture;OutputDirectory=$OutputDirectory;Hosts=$Hosts}){return}
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $root 'scripts/office-architecture.ps1');Initialize-OotArchitecture
-if(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue){throw 'Existing Office processes preserved.'}
+$processNames=@{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}
+$selected=@($Hosts|Select-Object -Unique)
+if(Get-Process -Name @($selected|ForEach-Object {$processNames[$_]}) -ErrorAction SilentlyContinue){throw 'Existing Office processes preserved.'}
 if(-not $OutputDirectory){$OutputDirectory=Join-Path $root ('artifacts/ribbon-runtime-'+[guid]::NewGuid().ToString('N'))}
 $run=[IO.Path]::GetFullPath($OutputDirectory);New-Item -ItemType Directory $run|Out-Null
 $candidate=(Resolve-Path (Join-Path $root "dist/$Architecture/openOfficetab.dll")).Path
@@ -33,13 +36,13 @@ try{
   if(-not $key){throw 'Existing installed registration required.'}
   try{$backups+=@{path=$path;value=$key.GetValue('')};$backups|Export-Clixml (Join-Path $run 'registration-before.xml');$key.SetValue('',$candidate)}finally{$key.Dispose()}
  }
- foreach($hostName in 'Word','Excel','PowerPoint'){
+ foreach($hostName in $selected){
   $app=$null;$docs=$null;$doc=$null;$addin=$null;$api=$null;$officePid=0;$started=$null
   $row=@{host=$hostName;loaded=$false;labels=$false;ribbonVisible=$false;exited=$false}
   try{
    Progress 'create' $hostName
    $app=New-Object -ComObject ($hostName+'.Application')
-   $name=@{Word='WINWORD';Excel='EXCEL';PowerPoint='POWERPNT'}[$hostName]
+   $name=$processNames[$hostName]
    $process=@(Get-Process $name);if($process.Count -ne 1){throw 'Ambiguous Office instance.'}
    $officePid=$process[0].Id;$started=$process[0].StartTime.ToUniversalTime();$row.pid=$officePid;$row.startedUtc=$started.ToString('o');$row.officeVersion=$process[0].FileVersion
    $row|ConvertTo-Json|Set-Content (Join-Path $run ($hostName+'-owner.json'))
@@ -63,7 +66,7 @@ try{
    $tab.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select();Start-Sleep -Milliseconds 500
    if(-not [RibbonWindow]::IsWindowEnabled($window)){throw 'A modal dialog blocked the Ribbon.'}
    $row.ribbonVisible=$tab.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
-   $commands=@('ootGroup','ootMixed','ootRestore','ootRecover');$labels=@()
+   $commands=@('ootGroup','ootMixed','ootRestore','ootRecover','ootPinnedGroups');$labels=@()
    foreach($id in $commands){$probe=New-Object RibbonLabelProbe;$probe.Id=$id;$label=$api.GetLabel($probe);if(-not $label){throw 'Missing command label.'};$labels+=$label}
    $row.labels=$true;$row.labelValues=$labels
    if([RibbonWindow]::GetForegroundWindow() -ne $window){$row.screenshot='blocked-foreground-mismatch'}else{

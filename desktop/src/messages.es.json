@@ -410,5 +410,11 @@
   "文档窗口已变化，请重新读取。": "La ventana del documento ha cambiado. Vuelve a cargar los documentos abiertos.",
   "无法应用文档标签设置。": "No se pudo aplicar la configuración de la pestaña del documento.",
   "文档": "Documento",
-  "侧栏宽度": "Ancho de la barra lateral"
+  "侧栏宽度": "Ancho de la barra lateral",
+  "布局与行为": "Diseño y comportamiento",
+  "快捷键": "Atajos",
+  "设置分类": "Categorías de ajustes",
+  "横向标签栏": "Barra de pestañas horizontal",
+  "侧边标签栏": "Barra lateral",
+  "分组与关闭": "Agrupación y cierre"
 }

@@ -31,3 +31,7 @@
 - Coordinate overlapping PRs in the review. Update the later PR against the merged `main` and repeat affected checks on the combined code.
 
 See the [development guide](docs/development.md) and [runtime test workflow](docs/runtime-test-workflow.md) for build and test procedures.
+
+## Version numbers
+
+Use the next minor version (`0.x.0`) for new functionality and the next patch version for bug fixes or small usability improvements. For example, after `0.4.0` the next feature release is `0.5.0` and the next patch is `0.4.1`.

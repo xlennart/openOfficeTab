@@ -410,5 +410,11 @@
   "文档窗口已变化，请重新读取。": "Das Dokumentfenster hat sich geändert. Laden Sie die geöffneten Dokumente neu.",
   "无法应用文档标签设置。": "Die Dokumenttab-Einstellungen konnten nicht angewendet werden.",
   "文档": "Dokument",
-  "侧栏宽度": "Breite der Seitenleiste"
+  "侧栏宽度": "Breite der Seitenleiste",
+  "布局与行为": "Layout und Verhalten",
+  "快捷键": "Tastenkürzel",
+  "设置分类": "Einstellungskategorien",
+  "横向标签栏": "Horizontale Tableiste",
+  "侧边标签栏": "Seitenleiste",
+  "分组与关闭": "Gruppieren und Schließen"
 }

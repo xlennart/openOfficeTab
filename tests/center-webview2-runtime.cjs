@@ -12,6 +12,8 @@ let page,browser;
  await page.locator('#oot-design[data-language-ready="true"]').waitFor();
  const idle=()=>page.waitForFunction(()=>document.querySelector('#oot-design').getAttribute('aria-busy')==='false');
  const state=()=>page.evaluate(()=>window.__TAURI__.core.invoke('service',{action:'state',request:{}}));
+ const settingsTab=section=>page.locator('#oot-settings-tab-'+section);
+ const openSettings=section=>settingsTab(section).click();
  const catalogDir=path.join(__dirname,'../desktop/src');
  const languages=JSON.parse(fs.readFileSync(path.join(catalogDir,'languages.json'),'utf8'));
  const picker=page.locator('#oot-language');
@@ -70,14 +72,27 @@ let page,browser;
    assert(sponsorGeometry.hit&&sponsorGeometry.x>=0&&sponsorGeometry.x+sponsorGeometry.width<=sponsorGeometry.viewportWidth+1&&sponsorGeometry.y>=0&&sponsorGeometry.y+sponsorGeometry.height<=sponsorGeometry.viewportHeight+1,'Sponsor button must fit and receive pointer input');
    for(const selector of ['#review-minimize','#review-maximize','#review-close']){
     const button=page.locator(selector);assert((await button.getAttribute('aria-label')).length>0);
-    await page.mouse.move(200,150);const normal=await button.evaluate(e=>getComputedStyle(e).backgroundColor);
-    await button.hover();const hover=await button.evaluate(e=>getComputedStyle(e).backgroundColor);
-    assert.notEqual(hover,normal,'Window button hover must cover its control');
+    await page.mouse.move(200,150);
+    await page.waitForFunction(key=>!document.querySelector(key).matches(':hover'),selector,{timeout:3000});
+    const normal=await button.evaluate(el=>getComputedStyle(el).backgroundColor);
+    await button.hover();
+    await page.waitForFunction(({key,normal})=>{
+     const control=document.querySelector(key);
+     return control.matches(':hover')&&getComputedStyle(control).backgroundColor!==normal;
+    },{key:selector,normal},{timeout:3000});
    }
    report.sponsorChecks??=[];report.sponsorChecks.push({size,language,geometry:sponsorGeometry,passed:true});
    await page.screenshot({path:path.join(jobRoot,`${size}-${language}.png`)});
    report.checks.push({size,language,saved,geometry,passed:true});save();
    await page.locator('.o-nav [data-route="overview"]').click();await idle();
+   for(const action of ['export','import']){
+    const control=page.locator('#oot-settings-transfer #oot-'+action+'-settings');
+    await control.evaluate(el=>el.scrollIntoView({block:'center'}));
+    assert(await control.evaluate(el=>{
+     const box=el.getBoundingClientRect();
+     return box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    }),action+' settings must be reachable in Overview');
+   }
    await page.locator('#oot-mixed-host').selectOption('PowerPoint');
    assert.equal(await page.locator('#oot-mixed-open').innerText(),copy.mixed);
    await page.locator('#oot-mixed-open').click();await idle();
@@ -88,17 +103,37 @@ let page,browser;
    await page.screenshot({path:path.join(jobRoot,`mixed-${size}-${language}.png`)});
    report.mixedChecks??=[];report.mixedChecks.push({size,language,geometry:mixedGeometry,noOfficeMessage:true});save();
    await page.locator('.o-nav [data-route="appearance"]').click();await idle();
+   await openSettings('style');
+   assert.equal(await page.locator('#oot-settings-tabs [role="tab"]').count(),3);
+   assert.equal(await page.locator('#oot-page-appearance :is(#oot-document-host,#oot-import-settings,#oot-export-settings)').count(),0);
+   const tabGeometry=await page.locator('#oot-settings-tabs').evaluate(tabs=>{
+    const rail=tabs.getBoundingClientRect();
+    const card=document.querySelector('#oot-settings-panel-style .o-setting-card').getBoundingClientRect();
+    const widths=[...tabs.querySelectorAll('[role="tab"]')].map(tab=>tab.getBoundingClientRect().width);
+    return {left:Math.abs(rail.left-card.left),right:Math.abs(rail.right-card.right),widthSpread:Math.max(...widths)-Math.min(...widths)};
+   });
+   assert(tabGeometry.left<=1&&tabGeometry.right<=1&&tabGeometry.widthSpread<=1,
+    'All three settings tabs must be equal and the rail must span the settings cards');
+   assert(!(await settingsTab('style').evaluate(tab=>getComputedStyle(tab).boxShadow)).includes('inset'),
+    'The selected settings tab must have no inset accent line');
+   assert.equal(await page.locator('.o-nav [aria-current="page"]').evaluate(tab=>getComputedStyle(tab,'::before').content),'none');
+   await settingsTab('style').press('ArrowRight');
+   assert.equal(await settingsTab('layout').getAttribute('aria-selected'),'true');
+   assert(await settingsTab('layout').evaluate(el=>document.activeElement===el));
+   assert.equal(await page.locator('[data-settings-panel]:visible').count(),1);
    await page.locator('#oot-max-rows').scrollIntoViewIfNeeded();
    const overflowGeometry=await page.locator('#oot-max-rows').evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth>innerWidth+1};});
    assert(!overflowGeometry.overflow&&overflowGeometry.left>=0&&overflowGeometry.right<=overflowGeometry.width+1&&overflowGeometry.top>=0&&overflowGeometry.bottom<=overflowGeometry.height+1);
    await page.screenshot({path:path.join(jobRoot,`overflow-${size}-${language}.png`)});
    report.overflowGeometry??=[];report.overflowGeometry.push({size,language,...overflowGeometry});save();
+   await openSettings('style');
    await page.locator('#oot-page-appearance button[data-theme="light"]').click();
    await page.locator('#oot-page-appearance button[data-style="panel"]').click();
    await page.locator('#oot-panel-color').selectOption('white');
    assert.equal(await page.locator('#oot-sample').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(255, 255, 255)');
    assert.equal(await page.locator('#oot-file-tabs [aria-selected="true"]').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(237, 237, 237)');
-   for(const selector of ['#oot-panel-color','#oot-shortcut-toggle','#oot-shortcut-toggle-clear']){
+   for(const [section,selector] of [['style','#oot-panel-color'],['shortcuts','#oot-shortcut-toggle'],['shortcuts','#oot-shortcut-toggle-clear']]){
+    await openSettings(section);
     const control=page.locator(selector);
     await control.evaluate(el=>el.scrollIntoView({block:'center'}));
     const fits=await control.evaluate(el=>{
@@ -107,6 +142,29 @@ let page,browser;
     });
     assert(fits,selector+' must fit and receive pointer input');
    }
+   assert(await page.locator('#oot-settings-preview').isHidden());
+   await openSettings('layout');
+   const footerGeometry=await page.locator('#oot-settings-scroll').evaluate(scroll=>{
+    const footer=scroll.nextElementSibling;
+    const apply=footer.querySelector('#oot-apply-appearance');
+    const bottom=()=>footer.getBoundingClientRect().bottom;
+    const before=bottom();
+    scroll.scrollTop=scroll.scrollHeight;
+    const after=bottom();
+    const last=scroll.querySelector('[data-settings-panel]:not([hidden]) #oot-frame-close');
+    const hit=element=>{
+     const box=element.getBoundingClientRect();
+     return element.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    };
+    return {before,after,height:innerHeight,scrollBottom:scroll.getBoundingClientRect().bottom,
+     footerTop:footer.getBoundingClientRect().top,lastBottom:last.getBoundingClientRect().bottom,
+     atEnd:scroll.scrollTop>0&&scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight-1,
+     lastHit:hit(last),applyHit:hit(apply)};
+   });
+   assert(Math.abs(footerGeometry.before-footerGeometry.height)<=1&&Math.abs(footerGeometry.after-footerGeometry.height)<=1,
+    'Settings footer must stay flush with the bottom before and after scrolling');
+   assert(Math.abs(footerGeometry.scrollBottom-footerGeometry.footerTop)<=1&&footerGeometry.lastBottom<=footerGeometry.scrollBottom&&footerGeometry.atEnd&&footerGeometry.lastHit&&footerGeometry.applyHit,
+    'Last setting and Apply must remain independently clickable at the end of the list');
    await page.locator('#oot-cancel-appearance').click();
    await page.locator('.o-nav [data-route="updates"]').click();await idle();
   }
@@ -137,6 +195,7 @@ let page,browser;
  await page.locator('[data-guide-exit]').click();
  assert.deepEqual((await state()).appearance,originalAppearance,'Cancelling the guide must preserve settings');
  await page.locator('.o-nav [data-route="appearance"]').click();await idle();
+ await openSettings('layout');
  await page.locator('#oot-overflow-mode').selectOption('wrap');
  await page.locator('#oot-max-rows').selectOption('3');
  await page.locator('#oot-apply-appearance').click();await idle();
@@ -146,6 +205,7 @@ let page,browser;
  await page.locator('#oot-apply-appearance').click();await idle();
  assert.equal((await state()).appearance.wrapTabs,false);
  const appearance=(await state()).appearance;
+ await openSettings('style');
  await page.locator('#oot-bold-active').setChecked(!appearance.boldActiveTab);
  await page.locator('#oot-accent-hover').setChecked(!appearance.accentHover);
  assert.equal(await page.locator('#oot-sample').getAttribute('data-accent-hover'),String(!appearance.accentHover));
@@ -159,6 +219,7 @@ let page,browser;
  await page.locator('#oot-panel-color').selectOption('gray');
  assert.deepEqual(await colors(),['rgb(237, 235, 233)','rgb(255, 255, 255)']);
  // Reset in the form before assigning distinct keys, even with pre-existing shortcut settings.
+ await openSettings('shortcuts');
  for(const action of ['next','previous','toggle'])await page.locator('#oot-shortcut-'+action+'-clear').click();
  const nextShortcut=page.locator('#oot-shortcut-next'),previousShortcut=page.locator('#oot-shortcut-previous');
  await nextShortcut.click();await nextShortcut.press('Control+ArrowRight');

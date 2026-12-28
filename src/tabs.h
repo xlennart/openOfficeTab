@@ -2,6 +2,7 @@
 #include "model.h"
 #include <gdiplus.h>
 #include "ribbon-shadow.h"
+#include "visual-drag.h"
 // Windowed, locally implemented ActiveX control. Office owns the task pane container.
 class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     public IOleInPlaceActiveObject,public IOleControl,public IViewObject2,
@@ -20,6 +21,9 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     int sidebarClip=1000,sidebarClipStart=1000,sidebarClipTarget=1000;
     ULONGLONG sidebarAnimationStart=0;
     std::vector<std::pair<unsigned long long,RECT>> hit;
+    std::vector<std::pair<visualgroups::Id,RECT>> groupHit;
+    visualgroups::Id pressedGroup=0,hoverGroup=0;
+    std::map<visualgroups::Id,std::pair<bool,ULONGLONG>> groupTransitions;
     RECT addRect{},listRect{},settingsRect{};
     unsigned long long pressed=0,hover=0;
     int hoverButton=0;
@@ -27,6 +31,24 @@ class Tabs final:public IDispatch,public IOleObject,public IOleInPlaceObject,
     bool hasOverflow=false;
     POINT down{};
     bool dragging=false,pressedClose=false;
+    visualgroups::GroupDwell groupDwell;
+    visualgroups::Id editGroup=0;
+    HWND groupNameEdit=nullptr,groupNamePreviousFocus=nullptr;
+    HFONT groupNameFont=nullptr;
+    HBRUSH groupNameBrush=nullptr;
+    bool composingGroupName=false;
+    void placeGroupName();
+    void finishGroupName(bool accept,bool restoreFocus);
+    static LRESULT CALLBACK groupNameProc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
+    visualgroups::GroupDropTarget groupDropAt(POINT)const;
+    void observeGroupDrop(POINT);
+    void tickGroupDrop();
+    void clearGroupDrop();
+    void showGroupDropHint(const RECT&,const wchar_t* label);
+    void hideGroupDropHint();
+    HWND groupDropHint=nullptr;
+    std::wstring groupDropLabel;
+    POINT groupDropAnchor{};
     unsigned long long resizing=0;
     bool resizingSidebar=false;
     LONG resizeScreenX=0;
@@ -43,6 +65,8 @@ public:
     Tabs(){objects++;Gdiplus::GdiplusStartupInput input;Gdiplus::GdiplusStartup(&graphicsToken,&input,nullptr);} ~Tabs(){destroy();if(graphicsToken)Gdiplus::GdiplusShutdown(graphicsToken);objects--;}
     void destroy();void paint(HDC dc,RECT rc);void click(UINT msg,WPARAM wp,LPARAM lp);
     unsigned long long at(POINT p)const;
+    visualgroups::Id groupAt(POINT p)const;
+    unsigned long long reorderAt(POINT point)const;
     unsigned long long edgeAt(POINT p)const;
     bool sidebarEdgeAt(POINT p)const;
     bool closeAt(POINT p)const;
@@ -56,7 +80,7 @@ public:
     DISPATCH_STUBS
     HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID,LPOLESTR*,UINT,LCID,DISPID*)override{return DISP_E_UNKNOWNNAME;}
     HRESULT STDMETHODCALLTYPE Invoke(DISPID,REFIID,LCID,WORD,DISPPARAMS*,VARIANT*,EXCEPINFO*,UINT*)override{return DISP_E_MEMBERNOTFOUND;}
-    void STDMETHODCALLTYPE Bind(Session* s,HWND h)override{session=s;hostWindow=h;if(NativeWindow())InvalidateRect(NativeWindow(),nullptr,FALSE);}
+    void STDMETHODCALLTYPE Bind(Session* s,HWND h)override{if(s!=session||h!=hostWindow)finishGroupName(false,false);session=s;hostWindow=h;if(NativeWindow())InvalidateRect(NativeWindow(),nullptr,FALSE);}
     HWND STDMETHODCALLTYPE NativeWindow()override{return hwnd?hwnd:oleHwnd;}
     HWND STDMETHODCALLTYPE OleWindow()override{return oleHwnd;}
     bool STDMETHODCALLTYPE Mount(HWND)override;
@@ -74,6 +98,7 @@ public:
     void layoutSeam();static LRESULT CALLBACK seamProc(HWND,UINT,WPARAM,LPARAM);bool shadowTarget(int& top);ribbonshadow::Controller ribbonShadow;
     HWND STDMETHODCALLTYPE SeamWindow()override{return seamWindow;}
     bool STDMETHODCALLTYPE DocumentListAnchor(RECT& button, RECT& bar)override;
+    bool STDMETHODCALLTYPE BeginVisualGroupName(unsigned long long)override;
     // IOleObject
     HRESULT STDMETHODCALLTYPE SetClientSite(IOleClientSite* s)override{site=Ptr<IOleClientSite>(s);return S_OK;}
     HRESULT STDMETHODCALLTYPE GetClientSite(IOleClientSite** s)override{if(!s)return E_POINTER;*s=site.get();if(*s)(*s)->AddRef();return S_OK;}

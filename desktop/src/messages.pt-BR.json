@@ -410,5 +410,11 @@
   "文档窗口已变化，请重新读取。": "A janela do documento mudou. Recarregue os documentos abertos.",
   "无法应用文档标签设置。": "Não foi possível aplicar as configurações da guia do documento.",
   "文档": "Documento",
-  "侧栏宽度": "Largura da barra lateral"
+  "侧栏宽度": "Largura da barra lateral",
+  "布局与行为": "Layout e comportamento",
+  "快捷键": "Atalhos",
+  "设置分类": "Categorias de configurações",
+  "横向标签栏": "Barra horizontal de abas",
+  "侧边标签栏": "Barra lateral",
+  "分组与关闭": "Agrupamento e fechamento"
 }

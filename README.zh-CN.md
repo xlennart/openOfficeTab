@@ -15,7 +15,7 @@
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**正式版 [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3)** · 文档列表支持按文件名搜索，侧栏标签更高，标签菜单改用圆角。[发布说明](docs/release-notes-v0.3.3.md)
+**正式版 [0.4.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.4.0)** · 新增可折叠、可固定和恢复的视觉标签组，重整管理中心。 [发布说明](docs/release-notes-v0.4.0.md)
 
 **测试版：[0.3.2-beta.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1)。** 更新标签强调线，Word 标签栏可尝试匹配工作区底色。[测试版说明](docs/release-notes-v0.3.2-beta.1.md)
 
@@ -35,7 +35,7 @@ openOfficeTab 为桌面版 Word、Excel 和 PowerPoint 提供文档标签。标�
 
 安装器与管理中心仍为 x64，同一安装包包含两种 Office 插件。见 [架构与测试说明](docs/office-x86.md)。
 
-32 位 Office 在 VMware 虚拟机中测试：Windows 11 企业版评估版 LTSC 26100（64 位），Microsoft 365 Apps 16.0.20625.20142（32 位）。此环境不覆盖所有 Office 版本。如遇问题，请按[故障报告模板](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml)提供复现步骤、Office 版本与位数，附上导出的脱敏诊断日志，必要时附视频。
+32 位 Office 在 VMware 虚拟机中测试：Windows 11 企业版评估版 LTSC 26100（64 位），Microsoft 365 Apps 16.0.20625.20254（32 位）。此环境不覆盖所有 Office 版本。如遇问题，请按[故障报告模板](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml)提供复现步骤、Office 版本与位数，附上导出的脱敏诊断日志，必要时附视频。
 
 ## 看看效果
 
@@ -111,7 +111,7 @@ openOfficeTab 为桌面版 Word、Excel 和 PowerPoint 提供文档标签。标�
 | 文件偏好 | 记住文件的手动宽度和独立窗口选择，跨重启保留；提供重置入口 |
 | 界面语言 | 十种界面语言，默认跟随 Windows，也可手动选择并跨重启保留 |
 | 侧边标签栏 | 支持左右停靠、拖动调宽，可用箭头或自定义快捷键收起；可设为靠近窗口边缘时临时浮出，文档区域宽度保持不变 |
-| 设置迁移 | 在管理中心的 **外观与交互** 中，可通过 JSON 导出和导入语言、标签外观及快捷键等偏好 |
+| 设置迁移 | 在管理中心的 **概览** 中，可通过 JSON 导出和导入语言、标签外观及快捷键等偏好 |
 | 设置同步 | 语言、单任务栏、明暗主题、关闭偏好、外观、颜色与默认宽度同步到已打开的 Office 实例 |
 | 管理中心 | 整合组件安装、外观设置、诊断修复与更新；从功能区直接进入管理页 |
 | 诊断与日志 | 导出脱敏操作时间线作为 issue 附件；恢复标签栏与窗口，保留文档编辑 |
@@ -124,19 +124,19 @@ openOfficeTab 为桌面版 Word、Excel 和 PowerPoint 提供文档标签。标�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.3.3-setup-x64.exe`。
+1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.4.0-setup-x64.exe`。
 2. 保存文档并退出 Word、Excel、PowerPoint。
 3. 双击安装程序，在安装页选择组件后点击 **安装**。
 4. 重新打开 Office 文档，标签栏会出现在功能区下方。
 
 安装按当前 Windows 用户注册，无需管理员权限。安装程序不会替你关闭 Office 窗口。
 
-也可下载 `openOfficetab-0.3.3-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
+也可下载 `openOfficetab-0.4.0-win-x64.zip`，完整解压后运行 `Install.cmd`。ZIP 包与 EXE 安装相同的插件；源码可从仓库获取。
 
 Release 附有 `SHA256SUMS.txt`。安装程序尚未做代码签名，可先核对文件校验值，或自行从源码构建。
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.4.0-setup-x64.exe -Algorithm SHA256
 ```
 
 ### 卸载
@@ -278,6 +278,7 @@ powershell -NoProfile -File .\scripts\uninstall.ps1 -RemoveSettings
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| [0.4.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.4.0) | 2026-12-28 | 新增可折叠、可固定和恢复的视觉标签组，重整管理中心。 |
 | [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) | 2026-12-26 | 文档列表支持按文件名搜索，增高侧栏标签，加宽边缘唤出区域，统一标签菜单圆角。 |
 | [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) | 2026-12-22 | 左右侧栏、拖动调宽、收起与边缘唤出、集中标签设置、JSON 设置迁移及 Word 工作区配色改进。 |
 | [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | 十种界面语言、自定义标签快捷键、独立标签栏配色、管理中心主题和活动标签加粗。 |

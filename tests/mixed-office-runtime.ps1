@@ -1,8 +1,8 @@
-﻿param([ValidateSet('x64','x86')][string]$Architecture='x64',[switch]$Automatic)
+﻿param([ValidateSet('x64','x86')][string]$Architecture='x64',[switch]$Automatic,[ValidateRange(0,120)][int]$FocusWaitSeconds)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'scripts/desktop-context.ps1')
-if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Architecture=$Architecture;Automatic=[bool]$Automatic}){return}
+if(Invoke-DesktopContextScript -ScriptPath $PSCommandPath -Arguments @{Architecture=$Architecture;Automatic=[bool]$Automatic;FocusWaitSeconds=$FocusWaitSeconds}){return}
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $root 'scripts/office-architecture.ps1');Initialize-OotArchitecture
 if(@(Get-Process WINWORD,EXCEL,POWERPNT -ErrorAction SilentlyContinue).Count){throw 'Existing Office processes preserved. Close Office before the isolated mixed-group test.'}
@@ -91,6 +91,18 @@ function Focus-ExposedFixture {
   [MixedProbe]::Front($fixture.handle,$fixture.pid);Start-Sleep -Milliseconds 300
   if([MixedProbe]::GetForegroundWindow().ToInt64() -in @($frames.handle)){return}
   if([MixedProbe]::EstablishForeground($fixture.handle,$fixture.pid)){return}
+ }
+ if($FocusWaitSeconds){
+  $expires=[DateTime]::UtcNow.AddSeconds($FocusWaitSeconds)
+  $signal=Join-Path $run ('awaiting-office-focus-'+[guid]::NewGuid().ToString('N')+'.json')
+  @{status='waiting-for-office-focus';deadlineUtc=$expires.ToString('o');fixtures=$frames}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $signal -Encoding UTF8
+  do{
+   $front=[MixedProbe]::GetForegroundWindow().ToInt64()
+   foreach($fixture in $frames){
+    if($front -eq $fixture.handle -and [MixedProbe]::Pid($front) -eq $fixture.pid -and ![MixedProbe]::Concealed($front)){return}
+   }
+   Start-Sleep -Milliseconds 100
+  }while([DateTime]::UtcNow -lt $expires)
  }
  throw 'Driver blocked: no owned fixture accepted foreground focus'
 }
@@ -192,11 +204,21 @@ try{
   Start-Sleep -Milliseconds 150
  }while([DateTime]::UtcNow -lt $restoreUntil)
  Assert-True (@($restored|Where-Object {$_}).Count -eq 0) 'Restore did not settle across all group windows'
- $slot=[MixedProbe]::Bounds([long]$active.views[0].hwnd)
- Assert-True ([MixedProbe]::Move([long]$active.views[0].hwnd,($slot[0]+24),($slot[1]+24),($slot[2]-$slot[0]),($slot[3]-$slot[1]))) 'Test window move failed'
- Start-Sleep -Milliseconds 900
- $movedBounds=[MixedProbe]::Bounds([long]$active.views[0].hwnd)
- foreach($api in $apis){$state=Read-State $api;Assert-True (-not [MixedProbe]::IsZoomed([IntPtr][long]$state.views[0].hwnd)) 'Restore did not follow selected window';Assert-True (([MixedProbe]::Bounds([long]$state.views[0].hwnd) -join ',') -eq ($movedBounds -join ',')) 'Moved group bounds differ'}
+ $activeHandle=[long]$active.views[0].hwnd
+ Assert-True ([MixedProbe]::GetForegroundWindow().ToInt64() -eq $activeHandle) 'Driver blocked: the moved fixture is no longer in the foreground'
+ $slot=[MixedProbe]::Bounds($activeHandle)
+ $requested=@($slot|ForEach-Object {$_+24})
+ Assert-True ([MixedProbe]::Move($activeHandle,$requested[0],$requested[1],($slot[2]-$slot[0]),($slot[3]-$slot[1]))) 'Test window move failed'
+ $moveUntil=[DateTime]::UtcNow.AddSeconds(6)
+ do {
+  $positions=@(foreach($api in $apis){
+   $state=Read-State $api;$handle=[long]$state.views[0].hwnd
+   @{host=$state.host;zoomed=[MixedProbe]::IsZoomed([IntPtr]$handle);bounds=([MixedProbe]::Bounds($handle) -join ',')}
+  })
+  if(@($positions|Where-Object {$_.zoomed -or $_.bounds -ne ($requested -join ',')}).Count -eq 0){break}
+  Start-Sleep -Milliseconds 150
+ }while([DateTime]::UtcNow -lt $moveUntil)
+ Assert-True (@($positions|Where-Object {$_.zoomed -or $_.bounds -ne ($requested -join ',')}).Count -eq 0) ('Moved group bounds differ: '+($positions|ConvertTo-Json -Compress))
  $results+=@{name='group maximize restore and native window move';status='passed'}
  # Close only the current, saved fixture through the real frame command.
  [MixedProbe]::PostMessage([IntPtr][long]$active.views[0].hwnd,0x10,[IntPtr]::Zero,[IntPtr]::Zero)|Out-Null

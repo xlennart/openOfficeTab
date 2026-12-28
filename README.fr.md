@@ -15,7 +15,7 @@ Gratuit · Open source · C++ natif · Office de bureau pour Windows
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **Français** · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**Version stable [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3)** · Recherche par nom de fichier dans la liste des documents, onglets latéraux plus hauts et menus arrondis. [Notes de version](docs/release-notes-v0.3.3.md)
+**Version stable [0.4.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.4.0)** · Groupes d’onglets repliables à épingler et à rouvrir, et centre de gestion remanié. [Notes de version](docs/release-notes-v0.4.0.md)
 
 [Télécharger](https://github.com/xlennart/openOfficeTab/releases/latest) · [Guide utilisateur](#guide-utilisateur) · [Historique des versions](#historique-des-versions) · [Signaler un problème](https://github.com/xlennart/openOfficeTab/issues) · [Développement](docs/development.md)
 
@@ -33,7 +33,7 @@ Le complément, le programme d’installation, le centre de gestion et la fenêt
 
 Le programme d’installation et le centre de gestion restent en x64 ; les DLL pour Office 32 bits et 64 bits sont toutes deux incluses. Consultez les [notes d’architecture et de test](docs/office-x86.en.md) (en anglais).
 
-Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation LTSC build 26100 (64 bits) et Microsoft 365 Apps 16.0.20625.20142 (32 bits). Ce test ne couvre pas toutes les versions d’Office. Merci d’utiliser le [modèle de rapport de bogue](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), en indiquant les étapes de reproduction, la version et l’architecture (32/64 bits) d’Office ainsi que les diagnostics nettoyés exportés ; ajoutez une vidéo si c’est utile.
+Office 32 bits a été testé sous VMware avec Windows 11 Enterprise Evaluation LTSC build 26100 (64 bits) et Microsoft 365 Apps 16.0.20625.20254 (32 bits). Ce test ne couvre pas toutes les versions d’Office. Merci d’utiliser le [modèle de rapport de bogue](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), en indiquant les étapes de reproduction, la version et l’architecture (32/64 bits) d’Office ainsi que les diagnostics nettoyés exportés ; ajoutez une vidéo si c’est utile.
 
 ## Captures d’écran
 
@@ -109,19 +109,19 @@ La commande Tout enregistrer et les fermetures en lot ne concernent que le group
 
 ## Installation
 
-1. Téléchargez `openOfficetab-0.3.3-setup-x64.exe` depuis les [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
+1. Téléchargez `openOfficetab-0.4.0-setup-x64.exe` depuis les [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Enregistrez votre travail et quittez complètement Word, Excel et PowerPoint, y compris d’éventuelles anciennes instances en arrière-plan.
 3. Lancez le programme d’installation, sélectionnez les composants, puis cliquez sur **Installer**.
 4. Réouvrez un document Office. La barre d’onglets apparaît sous le ruban.
 
 L’installation s’effectue par utilisateur Windows et ne nécessite pas de droits d’administrateur. Le programme d’installation ne ferme pas les fenêtres Office à votre place.
 
-Vous pouvez aussi télécharger `openOfficetab-0.3.3-win-x64.zip`, extraire l’intégralité du package et exécuter `Install.cmd`. Le ZIP et l’EXE installent le même complément.
+Vous pouvez aussi télécharger `openOfficetab-0.4.0-win-x64.zip`, extraire l’intégralité du package et exécuter `Install.cmd`. Le ZIP et l’EXE installent le même complément.
 
 Les versions publiées incluent `SHA256SUMS.txt`. Le programme d’installation n’est pas signé numériquement ; vous pouvez vérifier sa somme de contrôle ou compiler depuis les sources.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.4.0-setup-x64.exe -Algorithm SHA256
 ```
 
 ### Désinstallation
@@ -276,6 +276,7 @@ La langue, l’apparence, la couleur, la largeur par défaut, le mode barre des 
 
 | Version | Date | Points marquants |
 | :--- | :--- | :--- |
+| [0.4.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.4.0) | 2026-12-28 | Groupes d’onglets repliables à épingler et à rouvrir, et centre de gestion remanié. |
 | [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) | 2026-12-26 | Recherche par nom de fichier, onglets latéraux plus hauts, zone d’activation élargie et menus arrondis. |
 | [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) | 2026-12-22 | Barres latérales redimensionnables et repliables, affichage au bord de la fenêtre, réglages centralisés, transfert JSON et meilleure harmonisation des couleurs dans Word. |
 | [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | Dix langues, tri par nom de fichier, raccourcis et palettes de la barre d’onglets. |

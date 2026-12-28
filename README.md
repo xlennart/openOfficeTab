@@ -15,7 +15,7 @@ Free · Open source · Native C++ · Windows desktop Office
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-**Stable [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3)** · Search by file name in the document list, taller sidebar tabs, and rounded tab menus. [Release notes](docs/release-notes-v0.3.3.md)
+**Stable [0.4.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.4.0)** · Collapsible visual tab groups with pinning and reopening, plus a redesigned management center. [Release notes](docs/release-notes-v0.4.0.md)
 
 **Beta: [0.3.2-beta.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2-beta.1).** Updated tab underlines and workspace color matching in Word. [Beta notes](docs/release-notes-v0.3.2-beta.1.md)
 
@@ -35,7 +35,7 @@ Downloads: [GitHub Releases](https://github.com/xlennart/openOfficeTab/releases/
 
 The installer and management center remain x64; both Office DLLs are included. See the [architecture and test notes](docs/office-x86.en.md).
 
-32-bit Office is tested in VMware on Windows 11 Enterprise Evaluation LTSC build 26100 (64-bit), Microsoft 365 Apps 16.0.20625.20142 (32-bit). This does not cover every Office version. Please use the [bug-report template](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), including reproduction steps, Office version/bitness and exported redacted diagnostics; add a video when useful.
+32-bit Office is tested in VMware on Windows 11 Enterprise Evaluation LTSC build 26100 (64-bit), Microsoft 365 Apps 16.0.20625.20254 (32-bit). This does not cover every Office version. Please use the [bug-report template](https://github.com/xlennart/openOfficeTab/issues/new?template=bug_report.yml), including reproduction steps, Office version/bitness and exported redacted diagnostics; add a video when useful.
 
 ## Screenshots
 
@@ -100,7 +100,7 @@ Version 0.2.3 incorporates the diagnostic Beta changes. Intermittent issue #5 st
 | File preferences | Remember each saved file's manual tab width and independent-window preference across restarts, with reset options. |
 | Interface language | Ten interface languages or automatic selection from the Windows display language. |
 | Side tab bar | Dock left or right, drag to resize, and collapse with the arrow or a configurable shortcut. Optional edge reveal shows a collapsed sidebar without moving the document area. |
-| Settings transfer | In the management center, open **Appearance** to export and import language, appearance, and shortcut preferences as JSON. |
+| Settings transfer | In the management center, open **Overview** to export and import language, appearance, and shortcut preferences as JSON. |
 | Settings sync | Sync language, single-taskbar mode, theme, window-close preference, appearance, color, and default width across running Office instances. |
 | Diagnostics and recovery | Inspect loading, export sanitized diagnostics, and recover tabs and windows. The installer can inspect and repair registration. |
 | Tab locking | Prevent accidental closing from the tab bar. |
@@ -111,19 +111,19 @@ Save All and bulk closing apply only to the current tab group. They exclude inde
 
 ## Installation
 
-1. Download `openOfficetab-0.3.3-setup-x64.exe` from [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
+1. Download `openOfficetab-0.4.0-setup-x64.exe` from [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Save your work and fully exit Word, Excel, and PowerPoint, including any old background instances.
 3. Run the installer and select the components and click **Install**.
 4. Open an Office document again. The tab bar appears below the ribbon.
 
 Installation is per Windows user and does not require administrator privileges. The installer does not close Office windows for you.
 
-Alternatively, download `openOfficetab-0.3.3-win-x64.zip`, extract the entire package, and run `Install.cmd`. The ZIP and EXE install the same add-in.
+Alternatively, download `openOfficetab-0.4.0-win-x64.zip`, extract the entire package, and run `Install.cmd`. The ZIP and EXE install the same add-in.
 
 Releases include `SHA256SUMS.txt`. The installer is not code-signed; you can verify its checksum or build from source.
 
 ```powershell
-Get-FileHash .\openOfficetab-0.3.3-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\openOfficetab-0.4.0-setup-x64.exe -Algorithm SHA256
 ```
 
 ### Uninstall
@@ -277,6 +277,7 @@ Language, appearance, color, default width, single-taskbar mode, theme, and titl
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| [0.4.0](https://github.com/xlennart/openOfficeTab/releases/tag/v0.4.0) | 2026-12-28 | Collapsible visual tab groups with pinning and reopening, plus a redesigned management center. |
 | [0.3.3](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.3) | 2026-12-26 | File-name search in the document list, taller sidebar tabs, a wider edge reveal area, and rounded tab menus. |
 | [0.3.2](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.2) | 2026-12-22 | Resizable left and right sidebars, collapse and edge reveal, consolidated tab settings, JSON settings transfer, and refined workspace color matching in Word. |
 | [0.3.1](https://github.com/xlennart/openOfficeTab/releases/tag/v0.3.1) | 2026-12-13 | Ten interface languages, configurable tab shortcuts, separate-panel palettes, management center theme and bold active tabs. |

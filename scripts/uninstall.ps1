@@ -68,7 +68,7 @@ foreach($architecture in 'x64','x86'){
 # Delete only our explicitly resolved bin directory, after validating its identity.
 $expected=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'openOfficetab\bin'))
 if(Test-Path -LiteralPath $bin){$resolved=(Resolve-Path -LiteralPath $bin).Path;if($resolved -ne $expected){throw (Get-OotText '卸载路径校验失败。' 'Uninstall directory identity check failed.' 'Impossible de vérifier le dossier de désinstallation.')};Remove-Item -LiteralPath $resolved -Recurse -Force}
-if($RemoveSettings){foreach($name in 'settings.ini','documents.ini','runtime.log'){$file=Join-Path $installRoot $name;if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file -Force}}}
+if($RemoveSettings){foreach($name in 'settings.ini','documents.ini','visual-groups.ini','runtime.log'){$file=Join-Path $installRoot $name;if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file -Force}}}
 Remove-OotUpdateTask
 Remove-OotDesktop
 foreach($name in 'cache','updates'){$path=Join-Path $installRoot $name;if(Test-Path -LiteralPath $path){$resolved=(Resolve-Path -LiteralPath $path).Path;if([IO.Path]::GetDirectoryName($resolved) -ne [IO.Path]::GetFullPath($installRoot)){throw 'Uninstall cache identity check failed.'};Remove-Item -LiteralPath $resolved -Recurse -Force}}

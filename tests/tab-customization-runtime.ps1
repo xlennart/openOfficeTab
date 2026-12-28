@@ -45,6 +45,8 @@ public static class OotTestShortcut {
  [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
  [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window,IntPtr dc);
  [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc,int x,int y);
+ [DllImport("gdi32.dll",SetLastError=true)] static extern bool BitBlt(IntPtr target,int x,int y,int width,int height,IntPtr source,int left,int top,uint flags);
+ [DllImport("dwmapi.dll")] static extern int DwmFlush();
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int size);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr window,uint message,IntPtr wParam,string setting,uint flags,uint timeout,out UIntPtr result);
  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -135,13 +137,33 @@ public static class OotTestShortcut {
    if(GetAncestor(WindowFromPoint(point),2)!=new IntPtr(handle))
     throw new InvalidOperationException("The Office preview sample is obscured.");
   }
-  using(var bitmap=new Bitmap(area.Width,area.Height)) {
-   using(var graphics=Graphics.FromImage(bitmap)) graphics.CopyFromScreen(area.Location,Point.Empty,area.Size);
+  using(var bitmap=new Bitmap(area.Width,area.Height))
+  using(var graphics=Graphics.FromImage(bitmap)) {
    int panelCount=0,selectedCount=0;
-   for(int y=0;y<bitmap.Height;y++)for(int x=0;x<bitmap.Width;x++){
-    int color=bitmap.GetPixel(x,y).ToArgb()&0xFFFFFF;
-    if(color==panel)panelCount++;
-    if(color==selected)selectedCount++;
+   for(int attempt=0;attempt<5;attempt++){
+    if(GetForegroundWindow()!=new IntPtr(handle))throw new InvalidOperationException("The Office preview lost foreground before capture.");
+    DwmFlush();
+    if(attempt==0)graphics.CopyFromScreen(area.Location,Point.Empty,area.Size);
+    else {
+     var screen=GetDC(IntPtr.Zero);
+     if(screen==IntPtr.Zero)throw new InvalidOperationException("Could not read the interactive screen.");
+     try {
+      var target=graphics.GetHdc();
+      try {
+       const uint sourceCopyWithLayers=0x40cc0020;
+       if(!BitBlt(target,0,0,area.Width,area.Height,screen,area.Left,area.Top,sourceCopyWithLayers))
+        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+      }finally{graphics.ReleaseHdc(target);}
+     }finally{ReleaseDC(IntPtr.Zero,screen);}
+    }
+    panelCount=0;selectedCount=0;
+    for(int y=0;y<bitmap.Height;y++)for(int x=0;x<bitmap.Width;x++){
+     int color=bitmap.GetPixel(x,y).ToArgb()&0xFFFFFF;
+     if(color==panel)panelCount++;
+     if(color==selected)selectedCount++;
+    }
+    if(panelCount>=40&&selectedCount>=40)break;
+    Thread.Sleep(180);
    }
    bitmap.Save(png,ImageFormat.Png);
    return new[]{panelCount,selectedCount};
