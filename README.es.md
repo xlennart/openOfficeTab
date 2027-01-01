@@ -14,6 +14,15 @@ En 0.3.2, la barra de pestañas puede colocarse a la izquierda o a la derecha, c
 
 ## Instalación y actualizaciones
 
+**WinGet (Administrador de paquetes de Windows):** el identificador del paquete de openOfficeTab es `xlennart.openOfficeTab`. Guarda tus documentos y cierra Word, Excel y PowerPoint antes de instalar o actualizar. Cuando el paquete esté disponible en tu origen de WinGet, ejecuta el comando correspondiente. Las versiones de WinGet pueden tardar más en publicarse que en GitHub Releases; si el paquete o la última versión aún no están disponibles, usa la instalación manual de abajo.
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**Instalación manual:**
+
 1. Guarda tus archivos y cierra Word, Excel, PowerPoint y el centro de administración de openOfficeTab.
 2. Ejecuta `openOfficetab-0.4.0-setup-x64.exe` y elige los componentes de Office. Para usar el ZIP, extráelo por completo y ejecuta `Install.cmd`.
 3. Vuelve a abrir un documento en Office. La barra de pestañas aparece debajo de la cinta de opciones. El instalador selecciona el complemento de 32 o 64 bits según tu Office.

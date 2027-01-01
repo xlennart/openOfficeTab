@@ -14,6 +14,15 @@ Na versão 0.3.2, a barra de abas pode ser encaixada à esquerda ou à direita, 
 
 ## Instalação e atualização
 
+**WinGet (Gerenciador de Pacotes do Windows):** o ID do pacote do openOfficeTab é `xlennart.openOfficeTab`. Salve os documentos e feche o Word, Excel e PowerPoint antes de instalar ou atualizar. Quando o pacote estiver disponível na sua fonte do WinGet, execute o comando correspondente abaixo. As versões no WinGet podem chegar depois do GitHub Releases; se o pacote ou a versão mais recente ainda não estiver disponível, use a instalação manual abaixo.
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**Instalação manual:**
+
 1. Salve seus arquivos e feche o Word, Excel, PowerPoint e a central de gerenciamento do openOfficeTab.
 2. Execute `openOfficetab-0.4.0-setup-x64.exe` e selecione os componentes do Office. Se baixar o ZIP, extraia todos os arquivos e execute `Install.cmd`.
 3. Reabra um documento no Office. A barra de guias aparece abaixo da faixa de opções. O instalador escolhe o suplemento de acordo com a arquitetura do Office.

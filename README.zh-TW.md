@@ -14,6 +14,15 @@
 
 ## 安裝與更新
 
+**WinGet（Windows 套件管理員）：** openOfficeTab 的套件 ID 為 `xlennart.openOfficeTab`。安裝或更新前請儲存文件並關閉 Word、Excel、PowerPoint。待 WinGet 來源同步後，即可執行相應指令。WinGet 版本可能晚於 GitHub Releases；若暫時找不到套件或最新版，請使用下方的手動安裝方式。
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**手動安裝：**
+
 1. 儲存文件，關閉 Word、Excel、PowerPoint 與 openOfficeTab 管理中心。
 2. 執行 `openOfficetab-0.4.0-setup-x64.exe`，選擇要安裝的 Office 元件。若下載 ZIP，請完整解壓縮後執行 `Install.cmd`。
 3. 重新開啟 Office 文件。標籤列會出現在功能區下方。安裝器會依 Office 的位元版本選擇增益集。

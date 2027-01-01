@@ -14,6 +14,15 @@
 
 ## 설치 및 업데이트
 
+**WinGet(Windows 패키지 관리자):** openOfficeTab의 패키지 ID는 `xlennart.openOfficeTab`입니다. 설치 또는 업데이트하기 전에 문서를 저장하고 Word, Excel, PowerPoint를 종료하세요. WinGet 원본에서 패키지를 사용할 수 있게 되면 아래의 해당 명령을 실행하세요. WinGet 버전은 GitHub Releases보다 늦게 게시될 수 있으므로 패키지나 최신 버전이 아직 없다면 아래의 수동 설치 방법을 이용하세요.
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**수동 설치:**
+
 1. 문서를 저장하고 Word, Excel, PowerPoint 및 openOfficeTab 관리 센터를 종료합니다.
 2. `openOfficetab-0.4.0-setup-x64.exe`를 실행하고 설치할 Office 구성 요소를 선택합니다. ZIP을 받았다면 전체 압축을 푼 뒤 `Install.cmd`를 실행합니다.
 3. Office 문서를 다시 열면 리본 아래에 탭 표시줄이 나타납니다. 설치 프로그램이 Office의 비트 버전에 맞는 추가 기능을 설치합니다.

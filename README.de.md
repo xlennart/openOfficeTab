@@ -14,6 +14,15 @@ In 0.3.2 lässt sich die Tab-Leiste links oder rechts andocken, in der Breite an
 
 ## Installation und Updates
 
+**WinGet (Windows-Paket-Manager):** Die Paket-ID von openOfficeTab lautet `xlennart.openOfficeTab`. Speichern Sie Ihre Dokumente und beenden Sie Word, Excel und PowerPoint vor der Installation oder Aktualisierung. Sobald das Paket in Ihrer WinGet-Quelle verfügbar ist, verwenden Sie den jeweiligen Befehl unten. WinGet-Versionen können später als GitHub Releases erscheinen; falls das Paket oder die neueste Version noch nicht verfügbar ist, verwenden Sie die manuelle Installation unten.
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**Manuelle Installation:**
+
 1. Speichern Sie Ihre Dateien und beenden Sie Word, Excel, PowerPoint und das openOfficeTab-Verwaltungscenter.
 2. Führen Sie `openOfficetab-0.4.0-setup-x64.exe` aus und wählen Sie die Office-Komponenten aus. Beim ZIP-Paket entpacken Sie zuerst alle Dateien und starten dann `Install.cmd`.
 3. Öffnen Sie wieder ein Office-Dokument. Die Tab-Leiste erscheint unter dem Menüband. Der Installer wählt die zur Office-Architektur passende DLL.

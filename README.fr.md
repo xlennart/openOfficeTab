@@ -109,6 +109,15 @@ La commande Tout enregistrer et les fermetures en lot ne concernent que le group
 
 ## Installation
 
+**WinGet (gestionnaire de packages Windows) :** l’identifiant du package openOfficeTab est `xlennart.openOfficeTab`. Enregistrez vos documents et quittez Word, Excel et PowerPoint avant l’installation ou la mise à jour. Exécutez la commande appropriée ci-dessous dès que le package est disponible dans votre source WinGet. Les versions WinGet peuvent être publiées après celles de GitHub Releases ; si le package ou la dernière version n’est pas encore disponible, utilisez l’installation manuelle ci-dessous.
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**Installation manuelle :**
+
 1. Téléchargez `openOfficetab-0.4.0-setup-x64.exe` depuis les [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Enregistrez votre travail et quittez complètement Word, Excel et PowerPoint, y compris d’éventuelles anciennes instances en arrière-plan.
 3. Lancez le programme d’installation, sélectionnez les composants, puis cliquez sur **Installer**.

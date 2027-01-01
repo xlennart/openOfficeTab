@@ -14,6 +14,15 @@
 
 ## インストールと更新
 
+**WinGet（Windows パッケージ マネージャー）：** openOfficeTab のパッケージ ID は `xlennart.openOfficeTab` です。インストールや更新の前にドキュメントを保存し、Word、Excel、PowerPoint を終了してください。WinGet のソースでパッケージが利用可能になったら、以下の該当するコマンドを実行してください。WinGet への公開は GitHub Releases より遅れる場合があります。パッケージや最新版が見つからない場合は、以下の手動インストールを利用してください。
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**手動インストール：**
+
 1. ファイルを保存し、Word、Excel、PowerPoint と openOfficeTab 管理センターを終了します。
 2. `openOfficetab-0.4.0-setup-x64.exe` を実行し、利用する Office アプリを選びます。ZIP 版を使う場合は、すべてのファイルを展開してから `Install.cmd` を実行します。
 3. Office でドキュメントを開き直すと、リボンの下にタブバーが表示されます。アドインは Office のビット数に合わせてインストールされます。

@@ -124,6 +124,15 @@ openOfficeTab 为桌面版 Word、Excel 和 PowerPoint 提供文档标签。标�
 
 ## 安装
 
+**WinGet（Windows 程序包管理器）：** openOfficeTab 的包 ID 为 `xlennart.openOfficeTab`。安装或升级前请保存文档并退出 Word、Excel、PowerPoint。待 WinGet 源同步后，可执行相应命令。WinGet 版本可能晚于 GitHub Releases；若暂时无法找到软件包或最新版，请使用下文的手动安装方式。
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**手动安装：**
+
 1. 从 [Releases](https://github.com/xlennart/openOfficeTab/releases/latest) 下载 `openOfficetab-0.4.0-setup-x64.exe`。
 2. 保存文档并退出 Word、Excel、PowerPoint。
 3. 双击安装程序，在安装页选择组件后点击 **安装**。

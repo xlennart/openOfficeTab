@@ -111,6 +111,15 @@ Save All and bulk closing apply only to the current tab group. They exclude inde
 
 ## Installation
 
+**WinGet (Windows Package Manager):** openOfficeTab's package ID is `xlennart.openOfficeTab`. Save your work and close Word, Excel and PowerPoint before installing or upgrading. Once the package is available in your WinGet source, run the appropriate command below. WinGet versions may lag behind GitHub Releases; if the package or latest version is not yet available, use the manual installer below.
+
+```powershell
+winget install --id xlennart.openOfficeTab -e
+winget upgrade --id xlennart.openOfficeTab -e
+```
+
+**Manual installation:**
+
 1. Download `openOfficetab-0.4.0-setup-x64.exe` from [Releases](https://github.com/xlennart/openOfficeTab/releases/latest).
 2. Save your work and fully exit Word, Excel, and PowerPoint, including any old background instances.
 3. Run the installer and select the components and click **Install**.
